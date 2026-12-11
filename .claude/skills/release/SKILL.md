@@ -50,6 +50,6 @@ Confirm new hardware writes have an entry in `docs/write-policy.md` saying how t
 
 ## 7. Tag
 - Fetch and read the merged commit: `gh pr view <number> --json mergeCommit`. A rebase merge gives it a new SHA, so tag that commit, not the branch's.
-- If `git diff --quiet <branch-sha> <merged-sha>` (the tree is exactly the one CI passed; `main` did not move in between), tag at once. Otherwise wait for the `ci`, `coverage-and-e2e` and `quality` runs of the merged commit on `main` to succeed first, as in step 6.
+- If `git diff --quiet <branch-sha> <merged-sha>` (the tree is exactly the one CI passed; `main` did not move in between), tag at once. Otherwise test the merged commit first: a push to `main` runs only the coverage job, so start `gh workflow run ci.yml --ref main` and `gh workflow run quality.yml --ref main`, and wait for those runs and the coverage run of the merged commit to succeed, as in step 6.
 - `git tag -a v<version> -m "<version>" <merged-sha>` then `git push origin v<version>`. The tag must equal the version in the three files (`release.yml` fails otherwise).
 - Report: the tag, the commit, what the audit covered and found, what you fixed, and what stays unverified. The release workflow builds a draft release and its last job (`publish`) publishes it when every build succeeded; if a build failed it stays a draft for the user (see `docs/release-checklist.md`, Updates). Never publish a release by hand yourself.
