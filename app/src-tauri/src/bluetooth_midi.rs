@@ -106,6 +106,7 @@ mod ios {
     /// framework is loaded here (once; loading it again is a no-op).
     pub fn picker_class() -> Option<&'static AnyClass> {
         // SAFETY: a system framework path, loaded lazily; the handle is kept for the life of the app.
+        // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage (reviewed Apple FFI; SAFETY above)
         unsafe {
             dlopen(
                 c"/System/Library/Frameworks/CoreAudioKit.framework/CoreAudioKit".as_ptr(),
@@ -126,12 +127,14 @@ mod ios {
         };
         // SAFETY: tauri hands over the window's live root view controller, used only on the main thread.
         let mut top: Retained<UIViewController> =
+            // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage (reviewed Apple FFI; SAFETY above)
             unsafe { Retained::retain(host.as_ptr()) }.expect("non-null view controller");
         // Present over whatever is already up (a sheet of our own, say), never from a controller that is presenting.
         while let Some(next) = top.presentedViewController() {
             top = next;
         }
         // SAFETY: CABTMIDICentralViewController is a UITableViewController subclass; `new` returns a +1 object.
+        // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage (reviewed Apple FFI; SAFETY above)
         let picker: Retained<UIViewController> = unsafe { msg_send![class, new] };
         let nav = UINavigationController::initWithRootViewController(
             UINavigationController::alloc(mtm),
@@ -148,6 +151,7 @@ mod ios {
             on_close();
         });
         // SAFETY: the block lives as long as the action that copies it.
+        // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage (reviewed Apple FFI; SAFETY above)
         let action = unsafe { UIAction::actionWithHandler(RcBlock::as_ptr(&handler), mtm) };
         let done = UIBarButtonItem::initWithBarButtonSystemItem_primaryAction(
             UIBarButtonItem::alloc(mtm),
