@@ -16,6 +16,18 @@ describe("headphones setting", () => {
   });
 });
 
+describe("MIDI channel setting", () => {
+  it("shows the pedal's channel 0 to 15 as 1 to 16, keeping the values sent unchanged", () => {
+    const t = new Tree(fx.nodes as any);
+    const n = t.get("root\\settings\\misc\\midi_a")!;
+    expect(n.meta.options[0]).toBe("0");
+    expect(n.meta.options.at(-1)).toBe("15");
+    expect(n.meta.options.map((o: string) => settingOption(n, o))).toEqual(Array.from({ length: 16 }, (_, i) => String(i + 1)));
+    // anything that is not a channel number is shown as it is
+    expect(settingOption(n, "OMNI")).toBe("OMNI");
+  });
+});
+
 describe("settings sections", () => {
   it("lists every section and drops groups without nodes", () => {
     const s = settingsSections(new Tree(fx.nodes as any));
