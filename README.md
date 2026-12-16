@@ -42,6 +42,10 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.9
+
+- **Bluetooth MIDI… in the MIDI bridge** ([guide](docs/guide/settings-midi.md)): on iPad and iPhone it opens Apple's Bluetooth MIDI screen inside the app, which is where iPadOS connects Bluetooth MIDI controllers (not Settings > Bluetooth); on a Mac it opens Audio MIDI Setup. The controller is then listed as a bridge input. Not yet tried with a real Bluetooth MIDI controller or on a real iPad.
+
 ## New in 0.9.8
 
 - **Unit report from the start screen** (*Trouble connecting?*, [guide](docs/guide/settings-midi.md#about-updates-and-diagnostics)): pick USB, Bluetooth or Wi-Fi and the app reads the unit once without connecting and notes what failed, so a unit it cannot use still gives you something to send. Read only. Not yet tried on a real unit.

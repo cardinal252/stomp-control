@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.9 - 2026-12-16
+
 ### Added
 - **Bluetooth MIDI… in the MIDI bridge.** On iPad and iPhone it opens Apple's Bluetooth MIDI screen inside the app, which is where iPadOS connects Bluetooth MIDI controllers (not Settings > Bluetooth); on macOS it opens Audio MIDI Setup. The port list is read again afterwards. Not tried with a real Bluetooth MIDI controller or on a real iPad.
 
