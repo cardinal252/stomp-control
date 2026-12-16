@@ -3717,8 +3717,11 @@ name = "stompstation-control"
 version = "0.9.8"
 dependencies = [
  "base64 0.23.1",
+ "block2",
  "getrandom 0.4.3",
  "midir",
+ "objc2",
+ "objc2-ui-kit",
  "open",
  "serde",
  "serde_json",

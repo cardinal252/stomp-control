@@ -577,6 +577,28 @@ export async function bridgeStart(exclude: string[], rules: BridgeRuleDto[], on:
 export const bridgeSetRules = (rules: BridgeRuleDto[]) => (inTauri() ? invoke<void>("bridge_set_rules", { rules }) : Promise.resolve());
 export const bridgeStop = () => (inTauri() ? invoke<void>("bridge_stop") : Promise.resolve());
 
+/**
+ * How this device connects a Bluetooth MIDI controller: `picker` is Apple's Bluetooth MIDI screen inside the app
+ * (iPad, iPhone), `system` opens Audio MIDI Setup (macOS), `none` leaves it to the system's Bluetooth settings.
+ */
+export type BluetoothMidi = "picker" | "system" | "none";
+export async function bluetoothMidiKind(): Promise<BluetoothMidi> {
+  return inTauri() ? invoke<BluetoothMidi>("bluetooth_midi_kind") : "none";
+}
+
+/** Open the Bluetooth MIDI screen; `closed` runs when the iPad's screen is closed (macOS has no such moment). */
+export async function openBluetoothMidi(closed: () => void): Promise<void> {
+  if (!inTauri()) throw new Error("Bluetooth MIDI needs the app");
+  const { listen } = await import("@tauri-apps/api/event");
+  const off = await listen("bluetooth-midi-closed", () => { off(); closed(); });
+  try {
+    await invoke<void>("bluetooth_midi_open");
+  } catch (e) {
+    off();
+    throw e;
+  }
+}
+
 /** Peak levels in dB per channel (-110 is silence); `null` where the pedal reports nothing for a channel. */
 export interface Meters { inputs: (number | null)[]; outputs: (number | null)[]; /** Pedal changes found by the same read (the pedal gives each change to the first read). */ changes?: ValueChange[] }
 
