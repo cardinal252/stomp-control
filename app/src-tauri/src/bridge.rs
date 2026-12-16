@@ -380,9 +380,20 @@ pub(crate) fn stop_in(b: &BridgeState) -> Result<(), String> {
 #[tauri::command]
 pub async fn bridge_ports() -> Result<Vec<String>, String> {
     // coverage: async command wrapper; `input_names` is called by a test.
-    tauri::async_runtime::spawn_blocking(input_names)
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(|| {
+        crate::trail::begin("midi: list ports");
+        let r = input_names();
+        crate::trail::done(
+            "midi: list ports",
+            match &r {
+                Ok(p) => format!("{} ports", p.len()),
+                Err(e) => format!("failed: {}", stomp_core::diag::safe(e)),
+            },
+        );
+        r
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Start listening on every MIDI input except those named in `exclude`, with these rules (replacing any running
@@ -402,7 +413,12 @@ pub async fn bridge_start<R: Runtime>(
             &exclude,
             rules,
             input_names,
-            connect_at,
+            |index, name, shared| {
+                // Port numbers only: a port's name can be a person's device name.
+                crate::trail::around(&format!("midi: open port {}", index + 1), || {
+                    connect_at(index, name, shared)
+                })
+            },
         )?;
         spawn_worker(
             app.clone(),

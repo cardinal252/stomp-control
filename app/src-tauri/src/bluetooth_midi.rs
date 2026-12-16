@@ -51,14 +51,24 @@ pub async fn bluetooth_midi_open<R: Runtime>(webview: tauri::Webview<R>) -> Resu
 
 #[cfg(target_os = "ios")]
 fn open<R: Runtime>(webview: tauri::Webview<R>) -> Result<(), String> {
-    let class = ios::picker_class().ok_or("This device has no Bluetooth MIDI screen")?;
+    // Each step is in the crash trail (`crate::trail`): if the system screen takes the app down, the next
+    // diagnostics report says where.
+    let class = crate::trail::around("bluetooth midi: load CoreAudioKit", || {
+        ios::picker_class().ok_or("This device has no Bluetooth MIDI screen")
+    })?;
     let app = webview.app_handle().clone();
     webview
         .with_webview(move |w| {
             let host = w.view_controller();
-            ios::present(host, class, move || {
+            crate::trail::begin("bluetooth midi: show screen");
+            let shown = ios::present(host, class, move || {
+                crate::trail::done("bluetooth midi: screen open", "closed with Done");
                 let _ = app.emit(CLOSED_EVENT, ());
             });
+            crate::trail::done("bluetooth midi: show screen", shown);
+            if shown == "shown" {
+                crate::trail::begin("bluetooth midi: screen open");
+            }
         })
         .map_err(|e| e.to_string())
 }
@@ -118,12 +128,17 @@ mod ios {
 
     /// Present Apple's Bluetooth MIDI screen in a sheet with a Done button over `host` (the window's root view
     /// controller). Runs on the main thread (`with_webview` calls it there). `on_close` runs when Done is tapped.
-    pub fn present(host: *mut c_void, class: &AnyClass, on_close: impl Fn() + 'static) {
+    /// Returns what happened, for the crash trail: "shown", or why not.
+    pub fn present(
+        host: *mut c_void,
+        class: &AnyClass,
+        on_close: impl Fn() + 'static,
+    ) -> &'static str {
         let Some(mtm) = MainThreadMarker::new() else {
-            return;
+            return "not on the main thread";
         };
         let Some(host) = NonNull::new(host.cast::<UIViewController>()) else {
-            return;
+            return "no view controller";
         };
         // SAFETY: tauri hands over the window's live root view controller, used only on the main thread.
         let mut top: Retained<UIViewController> =
@@ -160,6 +175,7 @@ mod ios {
         );
         picker.navigationItem().setRightBarButtonItem(Some(&done));
         top.presentViewController_animated_completion(&nav, true, None);
+        "shown"
     }
 }
 

@@ -6,8 +6,11 @@ use stomp_core::diag;
 
 /// What the report says about the app and where it runs. No device details.
 pub(crate) fn report_header() -> String {
+    let stopped = crate::trail::previous_unfinished()
+        .map(|s| format!("\nthe last run stopped during: {s}"))
+        .unwrap_or_default();
     format!(
-        "StompStation Control {} ({}, {} {})\nbluetooth scan on open: {}",
+        "StompStation Control {} ({}, {} {})\nbluetooth scan on open: {}{stopped}",
         env!("CARGO_PKG_VERSION"),
         if cfg!(debug_assertions) {
             "debug"

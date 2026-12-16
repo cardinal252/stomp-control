@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- **Diagnostics say where the app was when it crashed.** Opening the MIDI bridge, listing and opening MIDI ports and showing the iPad's Bluetooth MIDI screen are written, step by step, to a small file that survives a crash; after a restart the diagnostics log starts with the step that never finished. Added for a reported crash in the MIDI bridge on iPad, which is not reproduced or fixed yet.
+- **CI no longer pulls Docker images** for cargo deny and Semgrep (Docker Hub was refusing GitHub's runners).
+
 ### Fixed
 - **The pedal's MIDI channel is shown as 1 to 16** (Settings > MIDI), not 0 to 15 as the pedal stores it. The value sent is unchanged: channel 1 is still the pedal's 0.
 

@@ -11,6 +11,7 @@ mod firmware;
 mod meters;
 mod session;
 mod tone3000;
+mod trail;
 mod tuner;
 mod unit_report;
 mod updater;
@@ -43,6 +44,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State, WindowEvent};
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     init_from_env(std::env::var("STOMPSTATION_DIAG").ok().as_deref());
+    trail::on_panic();
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_dialog::init());
@@ -55,6 +57,16 @@ pub fn run() {
         .manage(tone3000::Tone3000State::default())
         .manage(updater::UpdateState::default())
         .manage(firmware::FirmwareState::default())
+        .setup(|app| {
+            // coverage: app start; `trail` is tested on its own.
+            if let Ok(dir) = app.path().app_data_dir() {
+                trail::init(&dir);
+                if let Some(step) = trail::previous_unfinished() {
+                    stomp_core::diag::log("step", format!("the last run stopped during: {step}"));
+                }
+            }
+            Ok(())
+        })
         .on_page_load(|webview, payload| {
             // A (re)load throws away the page's tuner and bridge listeners: stop the poll thread and the MIDI
             // bridge they fed, so nothing keeps writing to the pedal with no screen to show it.

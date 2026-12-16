@@ -13,6 +13,8 @@ Back to the [guide index](README.md).
 
 **I want to switch from USB to Wi-Fi or Bluetooth without disconnecting.** The USB, Wi-Fi and Bluetooth icons in the bottom bar show which one is in use and what else was found; click one to switch. A pedal that is not found, or a transport the platform does not support, is greyed out.
 
+**The app closes by itself (for example opening the MIDI bridge or Bluetooth MIDI on an iPad).** Open the app again, turn on **Diagnostics** and save the log: its first lines say which step the app was in when it stopped (the app keeps a short list of these steps in a file so that it survives the crash; it holds step names and counts only, never port or device names).
+
 **The pedal is on firmware 2.5.3.** Replies from 2.5.3 start with a `token` line, which the app now drops before reading them. This has not been tried on a 2.5.3 pedal, so a diagnostics log would be welcome if something looks wrong.
 
 **I can see everything but cannot change anything.** Editing is locked. Press the padlock at the bottom right to unlock it. Live mode locks it while it is open and restores it when you leave.
