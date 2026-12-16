@@ -60,6 +60,10 @@ describe("Bluetooth MIDI button", () => {
     expect(screen.queryByTestId("bridge-bluetooth-note")).toBeNull();
     await fireEvent.click(await screen.findByTestId("bridge-bluetooth"));
     expect((await screen.findByTestId("bridge-bluetooth-note")).textContent).toMatch(/Show MIDI Studio/);
+    await fireEvent.click(screen.getByTestId("bridge-bluetooth"));
+    // macOS never says it closed, so nothing waits for it: no listener is left behind per click.
+    await waitFor(() => expect(shell.calls.filter((c) => c === "bluetooth_midi_open").length).toBe(2));
+    expect(shell.handlers.has("bluetooth-midi-closed")).toBe(false);
     shell.ports = ["FootCtrl BLE"];
     await fireEvent.focus(window);
     expect(await screen.findByText("FootCtrl BLE")).toBeTruthy();
