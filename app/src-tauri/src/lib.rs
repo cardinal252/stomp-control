@@ -1,6 +1,7 @@
 //! Tauri shell: owns the device session and exposes read-only commands to the UI.
 //! All protocol logic lives in `stomp-core`; this file is glue.
 
+mod bluetooth_midi;
 mod bridge;
 mod device;
 mod diagnostics;
@@ -112,6 +113,8 @@ pub fn run() {
             download_model,
             assign_knob,
             assign_controller,
+            bluetooth_midi::bluetooth_midi_kind,
+            bluetooth_midi::bluetooth_midi_open,
             bridge::bridge_ports,
             bridge::bridge_start,
             bridge::bridge_set_rules,

@@ -37,11 +37,15 @@ Writing the controllers was confirmed over USB. What the pedal then does when it
 
 **2. MIDI bridge: a controller plugged into your computer.** In the desktop and iPad apps (not Android or the browser demo), **Settings > MIDI > MIDI bridge (live)** listens on the MIDI input ports of your computer (every port is ticked; untick any you do not want) and writes each CC that matches a rule straight to a parameter on the pedal, over the connection you already use. There is no limit of three parameters.
 
-1. Connect a USB MIDI keyboard or controller (or a virtual port) and open the bridge panel. Leave its port ticked (or untick the ports you do not want); **Rescan** looks again. A port plugged in after you press Start is picked up the next time you press Start.
+1. Connect a USB MIDI keyboard or controller (or a virtual port) and open the bridge panel. Leave its port ticked (or untick the ports you do not want); **Rescan** looks again. A port plugged in after you press Start is picked up the next time you press Start. **Bluetooth MIDI…** connects a Bluetooth MIDI controller. On iPad it opens Apple's Bluetooth MIDI screen inside the app: connect controllers there, not in Settings > Bluetooth (iPadOS only offers a Bluetooth MIDI device to apps this way). A controller connected there, or already connected in another app, is a port for every app, so it is listed here when you tap Done. On a Mac it opens Audio MIDI Setup: choose Window > Show MIDI Studio, then Bluetooth, and the controller is listed when you come back to the app. Windows and Linux have no such button: pair the controller in the system's Bluetooth settings, if it offers Bluetooth MIDI. Not yet tried with a real Bluetooth controller.
 2. **Add a rule** for each control: a channel (or *any*), a CC number and a parameter, and the range in percent that the CC's 0 to 127 covers. Press **Learn** on a rule and move the control on your device to fill in its channel and CC.
 3. Press **Start**. Moving a control now moves its parameter on the pedal in real time. **Stop** ends it.
 
 ![MIDI bridge: three MIDI inputs ticked and four rules, one switching the tuner](../screenshots/midi-bridge.png)
+
+![MIDI bridge on iPad: a network session and a Bluetooth MIDI footswitch listed, with the Bluetooth MIDI… button beside Rescan](../screenshots/midi-bluetooth.png)
+
+The iPad screenshot was made in the browser with the app's MIDI calls stood in for: the two ports are examples, not a real Bluetooth controller.
 
 A rule can also target the pedal's global **tuner on/off** switch (CC 127 turns it on, 0 turns it off). It is offered only when the pedal has that node. The tuner's reference pitch and level are not reachable from the bridge. **Export rules…** saves the rules (not the port) as a file, and **Import rules…** on another device adds them after the ones already there, which moves a setup between a desktop, an iPad and an iPhone.
 

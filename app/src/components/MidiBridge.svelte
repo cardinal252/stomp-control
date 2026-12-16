@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { store } from "../lib/store.svelte";
-  import { bridgePorts, inTauri } from "../lib/api";
+  import { bluetoothMidiKind, bridgePorts, inTauri, openBluetoothMidi, type BluetoothMidi } from "../lib/api";
   import { bridgeTargets } from "../lib/midimap";
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
@@ -15,7 +15,23 @@
     try { ports = await bridgePorts(); portError = ""; } catch (e) { portError = e instanceof Error ? e.message : String(e); }
   }
   const listening = $derived(ports.filter((p) => !store.bridgeOff.includes(p)).length);
-  onMount(() => { if (desktop) void refreshPorts(); });
+  // Bluetooth MIDI: Apple's screen inside the app on iPad, Audio MIDI Setup on macOS (then the ports are listed again
+  // when this window is back in front), nothing elsewhere.
+  let bluetooth = $state<BluetoothMidi>("none");
+  let inSystemTool = $state(false);
+  async function openBluetooth() {
+    portError = "";
+    try {
+      await openBluetoothMidi(() => void refreshPorts());
+      inSystemTool = bluetooth === "system";
+    } catch (e) { portError = e instanceof Error ? e.message : String(e); }
+  }
+  const backInFront = () => { if (inSystemTool && !store.bridgeOn) void refreshPorts(); };
+  onMount(() => {
+    if (!desktop) return;
+    void refreshPorts();
+    void bluetoothMidiKind().then((k) => (bluetooth = k), () => {});
+  });
   const set = (i: number, patch: Partial<(typeof store.bridgeRules)[number]>) => store.setBridgeRules(store.bridgeRules.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const add = () => store.setBridgeRules([...store.bridgeRules, { channel: null, cc: 1, target: "", min: 0, max: 100 }]);
   let fileInput = $state<HTMLInputElement>();
@@ -37,6 +53,8 @@
   const remove = (i: number) => store.setBridgeRules(store.bridgeRules.filter((_, k) => k !== i));
 </script>
 
+<svelte:window onfocus={backInFront} />
+
 <div data-testid="midi-bridge" class="wrap">
   <h3>{t("prefs.bridge.title")}</h3>
   {#if !desktop}
@@ -46,6 +64,9 @@
       <div class="row">
         <span class="grow">{ports.length ? t("prefs.bridge.listenOn") : t("prefs.bridge.noInput")}</span>
         <button type="button" data-testid="bridge-rescan" disabled={store.bridgeOn} onclick={refreshPorts}>{t("prefs.bridge.rescan")}</button>
+        {#if bluetooth !== "none"}
+          <button type="button" data-testid="bridge-bluetooth" disabled={store.bridgeOn} onclick={openBluetooth}>{t("prefs.bridge.bluetooth")}</button>
+        {/if}
         {#if store.bridgeOn}
           <button type="button" data-testid="bridge-toggle" onclick={() => store.stopBridge()}>{t("prefs.bridge.stop")}</button>
         {:else}
@@ -85,6 +106,8 @@
         {#if store.bridgeSeen}<span class="num" data-testid="bridge-seen">{t("prefs.bridge.last", { channel: store.bridgeSeen.channel, cc: store.bridgeSeen.cc, value: store.bridgeSeen.value })}</span>{/if}</div>
     </div>
     {#if store.bridgeError || portError || fileError}<p class="note err" data-testid="bridge-error">{fileError || store.bridgeError || portError}</p>{/if}
+    {#if bluetooth === "picker"}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothPicker")}</p>{/if}
+    {#if inSystemTool}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothSystem")}</p>{/if}
     <p class="note" data-testid="bridge-note">{t("prefs.bridge.note")}</p>
   {/if}
 </div>

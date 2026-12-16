@@ -32,6 +32,12 @@ stomp-core = { path = "../../crates/core", default-features = false, features = 
 # MIDI input for the bridge (any CC to any parameter): CoreMIDI (macOS and iOS), WinMM and ALSA. Android has no backend.
 midir = "0.11"
 
+# Apple's Bluetooth MIDI screen (src/bluetooth_midi.rs).
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "UIAction", "UIMenuElement", "UIBarButtonItem", "UIBarItem", "UINavigationController", "UINavigationItem", "UIViewController", "UIResponder"] }
+
 # USB serial exists on desktop only.
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
 stomp-core = { path = "../../crates/core", default-features = false, features = ["serial"] }
