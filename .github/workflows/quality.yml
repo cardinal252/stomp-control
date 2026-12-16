@@ -56,9 +56,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      # Installed as a binary rather than the action's Docker image: Docker Hub rate-limits the shared runners.
+      - uses: taiki-e/install-action@v2
         with:
-          command: check advisories bans
+          tool: cargo-deny
+      - run: cargo deny check advisories bans
 
   pnpm-audit:
     name: pnpm audit (non-blocking)
@@ -119,11 +121,15 @@ jobs:
   semgrep:
     name: Semgrep
     runs-on: ubuntu-latest
-    container: semgrep/semgrep:latest
+    # Installed from PyPI rather than the semgrep/semgrep Docker image: Docker Hub rate-limits the shared runners.
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install semgrep
       - name: Test project rules
         working-directory: semgrep-rules
         run: semgrep --test .
