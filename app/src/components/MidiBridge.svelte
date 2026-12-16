@@ -22,7 +22,7 @@
   async function openBluetooth() {
     portError = "";
     try {
-      await openBluetoothMidi(() => void refreshPorts());
+      await openBluetoothMidi(bluetooth === "picker" ? () => void refreshPorts() : undefined);
       inSystemTool = bluetooth === "system";
     } catch (e) { portError = e instanceof Error ? e.message : String(e); }
   }

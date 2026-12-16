@@ -586,9 +586,13 @@ export async function bluetoothMidiKind(): Promise<BluetoothMidi> {
   return inTauri() ? invoke<BluetoothMidi>("bluetooth_midi_kind") : "none";
 }
 
-/** Open the Bluetooth MIDI screen; `closed` runs when the iPad's screen is closed (macOS has no such moment). */
-export async function openBluetoothMidi(closed: () => void): Promise<void> {
+/**
+ * Open the Bluetooth MIDI screen. `closed` runs when the iPad's screen is closed; pass it only for `picker`, since
+ * macOS has no such moment and a listener for it would never be removed.
+ */
+export async function openBluetoothMidi(closed?: () => void): Promise<void> {
   if (!inTauri()) throw new Error("Bluetooth MIDI needs the app");
+  if (!closed) return invoke<void>("bluetooth_midi_open");
   const { listen } = await import("@tauri-apps/api/event");
   const off = await listen("bluetooth-midi-closed", () => { off(); closed(); });
   try {
