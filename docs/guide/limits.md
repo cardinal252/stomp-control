@@ -16,7 +16,7 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 | Wi-Fi join (Settings > Device) | The app's own join was tried on a pedal (2026-12-05) and the user reported it worked. Only the `DISCONNECTED` and `CONNECTED` states are known. |
 | Assign a CC to a controller | Tried over USB. What the pedal does with the CC afterwards has not been tested. |
 | Send an IR to an empty IR slot | Tried over USB (2026-12-06). The app cannot delete or rename an IR on the pedal. |
-| MIDI bridge (live writes) | Tried with a CC through the macOS IAC loopback over USB. A physical keyboard has not been tried. It runs on desktop and iPad (CoreMIDI), not Android. Listening on all inputs at once and the tuner on/off rule are untested with real controllers (see below). |
+| MIDI bridge (live writes) | Tried with a CC through the macOS IAC loopback over USB. A physical keyboard has not been tried. It runs on desktop and iPad (CoreMIDI), not Android. **Bluetooth MIDI…** (Apple's Bluetooth MIDI screen on iPad, Audio MIDI Setup on macOS) has not been tried with a real Bluetooth MIDI controller, on a real iPad or in the iOS Simulator. Listening on all inputs at once and the tuner on/off rule are untested with real controllers (see below). |
 | MIDI into the pedal's 3.5 mm jack | Not tried here. The app cannot send to it; the pedal's own CC and program change maps, and what a CC does through a controller, are unconfirmed. Its 3.5 mm MIDI output has no settings. |
 | Global EQ | Tried on a real pedal by the author (firmware 2.2.4). |
 
@@ -38,7 +38,7 @@ Undo, redo and A/B; the whole-pedal backup (**Back up whole pedal…**) and the 
 |---|---|---|
 | macOS | USB, Bluetooth, Wi-Fi | Where the project is developed and tested. In-app updates are desktop only. |
 | Windows, Linux | USB, Bluetooth, Wi-Fi | Built in CI. Not tried on hardware. |
-| iPad | Bluetooth, Wi-Fi (not USB) | Built in CI. Not tried on hardware. MIDI bridge supported (CoreMIDI, not run on an iPad). Updates come through TestFlight. |
+| iPad | Bluetooth, Wi-Fi (not USB) | Built in CI. Not tried on hardware. MIDI bridge supported (CoreMIDI, not run on an iPad), with Apple's Bluetooth MIDI screen for Bluetooth controllers (not run either). Updates come through TestFlight. |
 | Android | Wi-Fi only (Bluetooth and USB are not built) | Built in CI. Not tried on a device. No MIDI bridge. Updates come through the APK. See [android.md](../android.md). |
 | Browser | Demo only | `pnpm dev`. |
 

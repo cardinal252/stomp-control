@@ -60,6 +60,7 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Preset summary (under the preset list): volume, tempo, LED colour and blocks on match the pedal for a few presets (the colour should match the footswitch LED)
 - [ ] Models and IRs: the slot counts match the pedal's own lists
 - [ ] Connect screen over Bluetooth: the signal wording changes when you move the pedal away
+- [ ] Settings > MIDI > MIDI bridge > **Bluetooth MIDI…** with a Bluetooth MIDI controller: on iPad, Apple's screen opens, the controller connects, Done closes it and the controller is listed as an input that moves a parameter after Start; on macOS, Audio MIDI Setup opens and the controller is listed when you come back
 - [ ] Settings > About > Pedal firmware: Check firmware reports the right state for the installed version; the app installs nothing
 
 ## Headphones
