@@ -558,4 +558,36 @@ mod tests {
             .to_string();
         assert!(e.contains("protected"), "{e}");
     }
+
+    /// The AMP Station (the original StompStation) has no router: its effects are fixed `hfolder` items. A chain
+    /// cannot be read from it and no router write can pass, while its parameters and model pickers still validate.
+    #[test]
+    fn amp_station_has_no_chain_and_refuses_router_writes() {
+        let t = Tree::from_browse(include_str!("../../../tests/fixtures/amp_station_tree.txt"))
+            .unwrap();
+        assert!(t.get(ROUTER).is_none());
+        assert!(Chain::from_tree(&t).is_err());
+        let pro = Chain::from_tree(&tree()).unwrap().to_value();
+        assert!(t.validate_router_write(&pro).is_err());
+        assert!(t.validate_write(ROUTER, &pro).is_err());
+        assert!(t
+            .validate_write("root\\app\\amp\\gain", &json!(3.0))
+            .is_ok());
+        assert!(t
+            .validate_write("root\\app\\amp\\on_off", &json!("OFF"))
+            .is_ok());
+        assert_eq!(
+            t.validate_model_select("root\\app\\amp\\amp", "Amp model 2")
+                .unwrap(),
+            "Amp model 2"
+        );
+        assert_eq!(
+            t.validate_model_select("root\\app\\ir\\ir", "IR file 3")
+                .unwrap(),
+            "IR file 3"
+        );
+        assert!(t
+            .validate_model_select("root\\app\\amp\\amp", "IR file 1")
+            .is_err());
+    }
 }

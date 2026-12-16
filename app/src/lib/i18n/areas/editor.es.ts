@@ -52,6 +52,8 @@ export const esEditor: Record<keyof typeof enEditor, string> = {
   "editor.chain.seriesNext": "Ejecutar en serie con el siguiente",
   "editor.chain.special": "ruteo especial",
   "editor.chain.specialTip": "Esta cadena usa un ruteo que la app no entiende. Se conserva tal cual y no se puede editar aquí.",
+  "editor.chain.fixed": "orden fijo",
+  "editor.chain.fixedTip": "Los efectos de esta unidad tienen un orden fijo. Se pueden editar y encender o apagar, pero no mover, añadir ni quitar.",
   "editor.chain.turnOff": "Desactivar",
   "editor.chain.turnOn": "Activar",
   "editor.chain.unlock": "Desbloquear edición",

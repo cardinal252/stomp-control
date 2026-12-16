@@ -1,13 +1,20 @@
 // Signal chain model: `root\app\router` as 14 slots (mirrors crates/core/src/chain.rs).
 // Operations return a NEW chain; nothing here talks to the device.
-import type { Tree } from "./model";
+import { fixedBlocks, type Tree } from "./model";
 import { t } from "./i18n.svelte";
 
 export const ROUTER = "root\\app\\router";
 export const SLOTS = 14;
 
 /** `links[i]` is the token after slot i ("s" in every capture; unexplained, kept verbatim). The last slot has none (""). */
-export interface Chain { slots: string[]; fixed: boolean[]; links: string[] }
+export interface Chain {
+  slots: string[]; fixed: boolean[]; links: string[];
+  /**
+   * A unit without a router (the AMP Station): the chain is built from its fixed effects for display only. Every slot
+   * is locked, nothing in it is ever written (the store writes only what `parseChain` returns, which is null there).
+   */
+  readonly?: boolean;
+}
 
 export const DEFAULT_LINK = "s";
 /**
@@ -30,7 +37,7 @@ export const prevOccupied = (c: Chain, i: number): number => { for (let j = i - 
 export function chainItems(c: Chain): { slots: number[] }[] {
   const items: { slots: number[] }[] = [];
   for (let i = 0; i < SLOTS; i++) {
-    if (!c.slots[i]) { items.push({ slots: [i] }); continue; }
+    if (!c.slots[i]) { if (!c.readonly) items.push({ slots: [i] }); continue; }
     const g = [i];
     for (;;) {
       const last = g[g.length - 1];
@@ -103,6 +110,20 @@ export function parseChain(tree: Tree): Chain | null {
   const fixedFlat: boolean[] = Array.isArray(n.meta.fixed?.[0]) ? n.meta.fixed[0] : [];
   return chainFromValue(n.value, fixedFlat);
 }
+
+/**
+ * The fixed chain of a unit without a router (the AMP Station), for display: its effects in order, every slot locked,
+ * all in series. Null when the unit has a router or no such effects. Never pass this to a write: it is not a router value.
+ */
+export function fixedChain(tree: Tree): Chain | null {
+  const blocks = fixedBlocks(tree).slice(0, SLOTS);
+  if (!blocks.length) return null;
+  const slots = Array.from({ length: SLOTS }, (_, i) => blocks[i] ?? "");
+  return { slots, fixed: slots.map(() => true), links: slots.map((_, i) => (i < SLOTS - 1 ? DEFAULT_LINK : "")), readonly: true };
+}
+
+/** The chain to draw: the router's, or else a unit's fixed chain (read-only). Editing goes through `parseChain` only. */
+export const displayChain = (tree: Tree): Chain | null => parseChain(tree) ?? fixedChain(tree);
 
 export function chainFromValue(value: unknown, fixedFlat: boolean[] = []): Chain {
   const entries = Array.isArray(value) && value.length === 1 ? value[0] : null;

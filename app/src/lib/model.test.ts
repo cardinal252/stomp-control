@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fx from "../../public/tree.json";
-import { Tree, blockParams, chainSlots, currentPreset, footswitchCount, formatFloat, isBlockOn, isEditable, isModelPicker, isProtectedPath, modelOptions, presetLabel, presetList, sliderPos, validateModel, validateWrite, valueFromPos } from "./model";
+import { Tree, blockParams, chainSlots, currentPreset, footswitchCount, formatFloat, isCoreUnit, isBlockOn, isEditable, isModelPicker, isProtectedPath, modelOptions, presetLabel, presetList, sliderPos, validateModel, validateWrite, valueFromPos } from "./model";
 
 const tree = () => new Tree(fx.nodes as any);
 
@@ -41,6 +41,19 @@ describe("presets", () => {
     expect(footswitchCount(named("Mystery"))).toBe(3);
     expect(footswitchCount(new Tree([]))).toBe(3);
     expect(footswitchCount(null)).toBe(3);
+  });
+  it("an AMP Station (the original StompStation) has one footswitch, by name or by its A/B footswitch settings", () => {
+    const unit = (name: string, ab: boolean) => new Tree([
+      { path: "root\\sys\\_name", meta: { type: "item", value: name } },
+      ...(ab ? [{ path: "root\\settings\\footswitch\\footswitch\\slot_a", meta: { type: "enum", options: ["1", "2"], value: "1" } }] : []),
+    ] as any);
+    expect(footswitchCount(unit("AMP Station", false))).toBe(1);
+    expect(footswitchCount(unit("VoidX Device", true))).toBe(1);
+    expect(footswitchCount(unit("StompStation PRO", true))).toBe(3);
+    // one footswitch, but not a Core: the firmware check must not send it to the Core's page
+    expect(isCoreUnit(unit("AMP Station", true))).toBe(false);
+    expect(isCoreUnit(unit("StompStation CORE", false))).toBe(true);
+    expect(isCoreUnit(unit("Core PRO", false))).toBe(false);
   });
 });
 

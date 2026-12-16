@@ -52,6 +52,8 @@ export const itEditor: Record<keyof typeof enEditor, string> = {
   "editor.chain.seriesNext": "Esegui in serie con il successivo",
   "editor.chain.special": "routing speciale",
   "editor.chain.specialTip": "Questa catena usa un routing che l'app non capisce. Resta com'è e qui non si può modificare.",
+  "editor.chain.fixed": "ordine fisso",
+  "editor.chain.fixedTip": "Gli effetti di questa unità sono in un ordine fisso. Si possono modificare e accendere o spegnere, ma non spostare, aggiungere o rimuovere.",
   "editor.chain.turnOff": "Spegni",
   "editor.chain.turnOn": "Accendi",
   "editor.chain.unlock": "Sblocca la modifica",

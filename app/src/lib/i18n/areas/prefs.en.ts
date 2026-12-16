@@ -113,6 +113,7 @@ export const enPrefs = {
   "prefs.fw.unknown": "Could not read the vendor's firmware list",
   "prefs.fw.check": "Check firmware",
   "prefs.fw.openPage": "Open firmware page",
+  "prefs.fw.otherUnit": "The firmware check and install know only the StompStation PRO and Core. This unit ({name}) is neither, so they are not offered here: the PRO's firmware would be the wrong one. Use the vendor's site for this unit's firmware.",
   "prefs.fw.note": "Installing a firmware file here only works in the simulator for now (not tried on a pedal with this app yet). To update a real pedal, use the vendor's page and guide.",
   "prefs.fw.install.title": "Install firmware",
   "prefs.fw.install.hint": "The pedal must be in update mode: switch it off, wait ten seconds, switch it on and hold UPD at the logo. Then choose the .upd file (or the vendor's zip).",

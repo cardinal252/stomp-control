@@ -114,6 +114,7 @@ export const dePrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.fw.unknown": "Die Firmware-Liste des Herstellers konnte nicht gelesen werden",
   "prefs.fw.check": "Firmware prüfen",
   "prefs.fw.openPage": "Firmware-Seite öffnen",
+  "prefs.fw.otherUnit": "Firmware-Prüfung und -Installation kennen nur die StompStation PRO und Core. Dieses Gerät ({name}) ist keins davon, deshalb werden sie hier nicht angeboten: Die Firmware der PRO wäre die falsche. Firmware für dieses Gerät gibt es auf der Website des Herstellers.",
   "prefs.fw.note": "Eine Firmware-Datei hier zu installieren funktioniert vorerst nur im Simulator (mit dieser App noch nicht an einem Pedal getestet). Für ein echtes Pedal die Seite und Anleitung des Herstellers verwenden.",
   "prefs.fw.install.title": "Firmware installieren",
   "prefs.fw.install.hint": "Das Pedal muss im Update-Modus sein: ausschalten, zehn Sekunden warten, einschalten und beim Logo UPD gedrückt halten. Dann die .upd-Datei (oder das ZIP des Herstellers) wählen.",

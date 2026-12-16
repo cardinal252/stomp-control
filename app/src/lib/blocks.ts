@@ -173,7 +173,7 @@ export function blockSub(tree: Tree, path: string): string {
     case "Volume": case "Wah": return t("editor.block.pedal");
     case "Compressor": case "Dynamic Comp": { const n = Number(val("ratio")?.value); return Number.isFinite(n) ? `${n.toFixed(1)}:1` : ""; }
     case "Overdrive": return stripVendor(val("model")?.value);
-    case "Amp": return stripVendor(val("model")?.value);
+    case "Amp": return stripVendor((val("model") ?? val("amp"))?.value); // the AMP Station's picker is `amp\\amp`
     case "Cab IR": return stripVendor(val("ir")?.value);
     case "EQ": {
       const n = [...tree.nodes.keys()].filter((k) => k.startsWith(`${path}\\eq_nbands\\band_`)).length;

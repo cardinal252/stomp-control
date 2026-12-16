@@ -50,9 +50,23 @@ export class Tree {
 
 export interface Slot { index: number; path: string | null; node?: Node }
 
-/** The signal chain: even entries of the router list; "" is an empty slot. */
+/**
+ * Units without a router (the AMP Station, the original StompStation) have their effects as `hfolder` items directly
+ * under `root\\app`, in signal order, and `output` (the master) last. Those effects, without the master, in tree order;
+ * empty when the unit has a router (the PRO) or no such folders.
+ */
+export function fixedBlocks(tree: Tree): string[] {
+  if (tree.get("root\\app\\router")) return [];
+  return tree.children("root\\app").filter((n) => n.type === "item" && n.itemType === "hfolder" && n.name !== "output").map((n) => n.path);
+}
+
+/** True for a unit whose chain is fixed (no router): effects can be edited and switched, never moved, added or removed. */
+export const hasFixedChain = (tree: Tree | null | undefined): boolean => !!tree && fixedBlocks(tree).length > 0;
+
+/** The signal chain: even entries of the router list; "" is an empty slot. Without a router, the fixed effects in order. */
 export function chainSlots(tree: Tree): Slot[] {
   const router = tree.get("root\\app\\router")?.value;
+  if (!router) return fixedBlocks(tree).map((path, index) => ({ index, path, node: tree.get(path) }));
   const flat: string[] = Array.isArray(router) && Array.isArray(router[0]) ? router[0] : [];
   const slots: Slot[] = [];
   for (let i = 0; i < flat.length; i += 2) {
@@ -88,7 +102,29 @@ export function currentPreset(tree: Tree): string { return String(tree.get("root
  */
 export function footswitchCount(tree: Tree | null | undefined): 1 | 3 {
   const name = String(tree?.get("root\\sys\\_name")?.value ?? "");
-  return /\bcore\b/i.test(name) && !/\bpro\b/i.test(name) ? 1 : 3;
+  if (/\bpro\b/i.test(name)) return 3;
+  // The Core by name. The AMP Station (the original StompStation) has one switch that is either bypass or A/B: its
+  // tree has `settings\footswitch` with a preset A and B (user report, firmware 2.5.1), which the PRO does not have.
+  if (/\bcore\b/i.test(name) || /\bamp station\b/i.test(name)) return 1;
+  return tree?.get("root\\settings\\footswitch\\footswitch\\slot_a") ? 1 : 3;
+}
+
+/** Is this a StompStation Core (by its name)? The firmware check uses it to pick the Core's download page. */
+export function isCoreUnit(tree: Tree | null | undefined): boolean {
+  const name = String(tree?.get("root\\sys\\_name")?.value ?? "");
+  return /\bcore\b/i.test(name) && !/\bpro\b/i.test(name);
+}
+
+/**
+ * Which vendor firmware page fits this unit: the PRO's or the Core's, or null for any other unit (the AMP Station,
+ * the original StompStation), whose firmware the app does not know. A unit with no name counts as a PRO unless it has
+ * no router (the AMP Station's layout), as before.
+ */
+export function firmwareFamily(tree: Tree | null | undefined): "pro" | "core" | null {
+  if (isCoreUnit(tree)) return "core";
+  const name = String(tree?.get("root\\sys\\_name")?.value ?? "").trim();
+  if (/\bpro\b/i.test(name)) return "pro";
+  return name || hasFixedChain(tree) ? null : "pro";
 }
 
 /** Label for a preset slot: 01A (bank 1, switch A) with three footswitches, plain 01 with one. */

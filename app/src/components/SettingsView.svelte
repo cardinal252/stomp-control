@@ -4,7 +4,7 @@
   import Diagnostics from "./Diagnostics.svelte";
   import UnitReport from "./UnitReport.svelte";
   import { SECTION_LABELS, navEntries, settingLabel, groupNote, groupTitle, maskId, sectionLabel, settingsSections, type SettingsGroup } from "../lib/settings";
-  import type { Node } from "../lib/model";
+  import { firmwareFamily, type Node } from "../lib/model";
   import SettingsRow from "./SettingsRow.svelte";
   import MidiMap from "./MidiMap.svelte";
   import KnobAssign from "./KnobAssign.svelte";
@@ -34,9 +34,11 @@
   const fwBlock = $derived(hardwareBlock(store.source, "firmwareUpdate"));
   /** The pedal is in update mode: the marker node and the version text both say so (as the backend checks). */
   const fwUpdateMode = $derived((() => { void store.rev; return !!store.tree?.get("root\\sys\\_upd") && store.tree?.get("root\\sys\\_ver")?.value === "Update Mode"; })());
+  /** The vendor's firmware page for this unit: "pro", "core", or null for a unit the check does not know (the AMP Station). */
+  const fwFamily = $derived.by(() => { void store.rev; return firmwareFamily(store.tree); });
   const fwVersion = $derived((() => { const v = sys("_ver"); return v === "–" ? "" : v; })());
   // with "check for updates at start" on, look once per pedal version when About is opened; otherwise only on the button
-  $effect(() => { if (store.devMode && store.settingsSection === 7 && updates.auto && fwVersion && !firmware.resultFor(fwVersion)) void firmware.check(fwVersion, true, store.footswitches === 1); });
+  $effect(() => { if (store.devMode && store.settingsSection === 7 && updates.auto && fwFamily && fwVersion && !firmware.resultFor(fwVersion)) void firmware.check(fwVersion, true, fwFamily === "core"); });
   const deviceId = $derived.by(() => { void store.rev; return maskId(store.tree?.get("root\\sys\\_id")?.value); });
 
   // "Match system" follows the OS live (the page itself does so through CSS; this is for the preview).
@@ -255,12 +257,16 @@
             <div class="row"><span class="lbl">{t("prefs.about.deviceId")}</span><span class="val" data-testid="device-id">{deviceId}</span></div>
           </div></div>
           {#if store.devMode}<div><h3>{t("prefs.fw.title")}</h3><div class="card" data-testid="firmware">
+            {#if !fwFamily}
+              <!-- neither a PRO nor a Core: the PRO's page would be the wrong one, so neither check nor install is offered -->
+              <div class="row"><span class="lbl" data-testid="firmware-other">{t("prefs.fw.otherUnit", { name: sys("_name") })}</span></div>
+            {:else}
             <div class="row">
               <span class="lbl" data-testid="firmware-status">{firmware.line(fwVersion)}</span>
               {#if firmware.resultFor(fwVersion)?.state === "newer"}
-                <button type="button" class="upbt primary" data-testid="firmware-open" onclick={() => firmware.openPage(store.footswitches === 1)}>{t("prefs.fw.openPage")}</button>
+                <button type="button" class="upbt primary" data-testid="firmware-open" onclick={() => firmware.openPage(fwFamily === "core")}>{t("prefs.fw.openPage")}</button>
               {/if}
-              <button type="button" class="upbt" data-testid="firmware-check" disabled={firmware.checking || !fwVersion} onclick={() => firmware.check(fwVersion, false, store.footswitches === 1)}>{firmware.checking ? t("prefs.about.checking") : t("prefs.fw.check")}</button>
+              <button type="button" class="upbt" data-testid="firmware-check" disabled={firmware.checking || !fwVersion} onclick={() => firmware.check(fwVersion, false, fwFamily === "core")}>{firmware.checking ? t("prefs.about.checking") : t("prefs.fw.check")}</button>
             </div>
             {#if inTauri()}
               <div class="row">
@@ -286,6 +292,7 @@
               {:else if firmware.installNote}
                 <div class="row"><span class="lbl" data-testid="fw-note">{firmware.installNote}</span></div>
               {/if}
+            {/if}
             {/if}
           </div><p class="note">{t("prefs.fw.note")}</p></div>{/if}
           {#if inTauri()}

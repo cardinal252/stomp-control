@@ -27,6 +27,20 @@ pub(crate) fn init_from_env(value: Option<&str>) {
     }
 }
 
+/// After a connect: the unit's name and firmware, lines it sent that could not be read, and how its tree differs
+/// from the PRO's (structure only, see `stomp_core::unit_diag`). Nothing is built while diagnostics is off.
+pub(crate) fn log_unit(tree: &stomp_core::node::Tree) {
+    if !diag::enabled() {
+        return;
+    }
+    let Ok(pro) = stomp_core::node::Tree::from_browse(crate::session::SIM_TREE) else {
+        return;
+    };
+    for line in stomp_core::unit_diag::describe(tree, &pro) {
+        diag::log("unit", line);
+    }
+}
+
 #[tauri::command]
 pub fn diagnostics_set(on: bool) {
     diag::set_enabled(on);
@@ -93,6 +107,26 @@ mod tests {
         let off = diagnostics_report();
         assert!(off.starts_with("StompStation Control "), "{off}");
         assert!(!off.contains("; bluetooth scan on open"), "{off}");
+    }
+
+    #[test]
+    fn a_connect_logs_the_unit_and_how_it_differs_from_the_pro() {
+        let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        diagnostics_set(true);
+        let _ = crate::session::open_session("sim", None).expect("sim opens");
+        let log = diagnostics_report();
+        diagnostics_clear();
+        diagnostics_set(false);
+        assert!(
+            log.contains("unit  unit: name StompStation PRO, firmware "),
+            "{log}"
+        );
+        // the simulator is the PRO's own tree: nothing differs
+        assert!(
+            log.contains("0 node(s) only on this unit, 0 PRO node(s) missing"),
+            "{log}"
+        );
+        assert!(!log.contains("only here:"), "{log}");
     }
 }
 

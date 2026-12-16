@@ -5,7 +5,7 @@ import type { Looked, Transport } from "./transports";
 import type { TunerSample } from "./tuner";
 import { GLOBAL_EQ } from "./globalEq";
 import type { ValueChange } from "./model";
-import { Tree, footswitchCount, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
+import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
 import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle } from "./prefs";
@@ -644,7 +644,8 @@ class AppStore {
     const blocked = hardwareBlock(this.source, "chain");
     if (blocked) { this.notice = blocked; return false; }
     const current = parseChain(tree);
-    if (!current) return false;
+    // A unit without a router (the AMP Station) has a fixed chain: nothing is ever written for it.
+    if (!current) { if (hasFixedChain(tree)) this.notice = t("editor.chain.fixedTip"); return false; }
     let next;
     try {
       next = build(current, tree);

@@ -114,6 +114,7 @@ export const nlPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.fw.unknown": "De firmwarelijst van de fabrikant kon niet worden gelezen",
   "prefs.fw.check": "Firmware controleren",
   "prefs.fw.openPage": "Firmwarepagina openen",
+  "prefs.fw.otherUnit": "De firmwarecontrole en -installatie kennen alleen de StompStation PRO en Core. Dit apparaat ({name}) is geen van beide, dus ze worden hier niet aangeboden: de firmware van de PRO zou de verkeerde zijn. Gebruik de website van de fabrikant voor de firmware van dit apparaat.",
   "prefs.fw.note": "Een firmwarebestand hier installeren werkt voorlopig alleen in de simulator (met deze app nog niet op een pedaal geprobeerd). Gebruik voor een echte pedaal de pagina en handleiding van de fabrikant.",
   "prefs.fw.install.title": "Firmware installeren",
   "prefs.fw.install.hint": "De pedaal moet in updatemodus staan: uitzetten, tien seconden wachten, aanzetten en bij het logo UPD ingedrukt houden. Kies dan het .upd-bestand (of de zip van de fabrikant).",
