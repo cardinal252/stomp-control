@@ -42,6 +42,12 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.10
+
+- **StompStation Core and AMP Station** ([guide](docs/guide/limits.md#other-units-core-and-amp-station)): the start screen's Bluetooth scan listens longer while it has not heard a pedal (a Core was missed by the old 3 s scan), and USB pedals are listed as "StompStation" until connected. Not yet tried with a Core.
+- **AMP Station (the original StompStation) in the editor:** it has no router, so its effects show as a fixed, read-only chain. Select a block to edit it or switch it on or off; nothing can be moved, added or removed. It counts as one footswitch, and the firmware check is not offered for it. Not yet tried on a real AMP Station.
+- **Diagnostics describe the connected unit:** the log lists its name and firmware, lines it sent that could not be read, and how its settings differ from a StompStation PRO's (names, types and ranges, never your values), so a unit the app has not been tested on can be supported from a log.
+
 ## New in 0.9.9
 
 - **Bluetooth MIDI… in the MIDI bridge** ([guide](docs/guide/settings-midi.md)): on iPad and iPhone it opens Apple's Bluetooth MIDI screen inside the app, which is where iPadOS connects Bluetooth MIDI controllers (not Settings > Bluetooth); on a Mac it opens Audio MIDI Setup. The controller is then listed as a bridge input. Not yet tried with a real Bluetooth MIDI controller or on a real iPad.

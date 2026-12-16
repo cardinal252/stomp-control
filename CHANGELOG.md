@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.10 - 2026-12-16
+
 ### Added
 - **AMP Station (the original StompStation): the editor shows its effects.** It has no router, so the chain is built from its fixed effects and is read-only: select a block to edit it or switch it on or off; nothing can be moved, added or removed. Not yet tried on a real AMP Station.
 - **Diagnostics describe the connected unit.** After a connect the log lists the unit's name and firmware, lines it sent that could not be read, and how its tree differs from a StompStation PRO's (names, types and ranges, never values). Bluetooth scans log how many devices were heard and how long the pedal took to appear. This is how a Core or AMP Station can be supported from a user's log.

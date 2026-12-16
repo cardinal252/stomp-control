@@ -32,6 +32,14 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 
 Undo, redo and A/B; the whole-pedal backup (**Back up whole pedal…**) and the whole-setup bundle; Dual Amp controls; the Global EQ band resets; the MIDI bridge's tuner rule and listening on several inputs with two physical controllers; in-app updates (none has been installed end to end yet); connection diagnostics; firmware 2.5.3 pedals (the read-reply fix is tested over USB only; Wi-Fi and Bluetooth are not); the interface translations (machine-made drafts, not reviewed by native speakers); PDFs on setlist songs on iPad and Android; a real TONE3000 sign-in and downloads; the Library's Save dialog on Windows and Linux; saving on iPad and Android; the backup's mute (the global volume goes to minimum and back while it runs), the level meters (which meter node is which channel, units and read cost), the preset summary's LED colour read, the Bluetooth signal values on the connect screen, and the firmware check against a real pedal.
 
+## Other units (Core and AMP Station)
+
+The app is built and tested against a StompStation PRO. A **StompStation Core** and an **AMP Station** (the original StompStation) have connected in user reports, but neither has been tried by the developer.
+
+- **Core:** connects over USB and Bluetooth. It counts as one footswitch (presets are numbered without banks), and the firmware check uses the Core's page. Its own settings (output mode, footswitch mode) have not been seen yet.
+- **AMP Station:** connects over Bluetooth; presets, live parameter reads and the tuner worked in a user's log. It has no router, so the chain is fixed: the editor shows its effects in order, read-only (edit and switch blocks, never move, add or remove). It counts as one footswitch, and the firmware check is not offered (the app knows only the PRO's and Core's firmware pages). Parameter, model and IR choices use the same writes as on the PRO but have not been tried on one.
+- If yours is one of these, turn on **Diagnostics**, connect, and send the log: it now lists how the unit differs from a PRO, never your values ([troubleshooting](troubleshooting.md)).
+
 ## Platforms
 
 | Platform | Connection | Status |
