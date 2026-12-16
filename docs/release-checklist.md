@@ -77,5 +77,9 @@ and the factory reset stay hidden: if those two show with Development features o
 ## Bluetooth (repeat briefly)
 - [ ] Connect via Bluetooth, change a parameter, select a preset, open the tuner
 
+## Other units (only if one is at hand; none is owned by the developer)
+- [ ] StompStation Core: start screen lists it over Bluetooth within 6 s; connect over USB and Bluetooth; presets numbered without banks; diagnostics log has `unit` lines
+- [ ] AMP Station: the chain shows its nine effects with a "fixed order" tag; selecting the amp opens its model picker; nothing can be moved or removed; Settings > About explains why there is no firmware check
+
 ## Platforms not covered by this checklist
 iPad (Bluetooth or Wi-Fi), Windows and Linux are built in CI but untested on hardware. The Android APK is built in CI and has never been run on a device ([android.md](android.md)). Languages other than English are machine-made drafts ([i18n.md](i18n.md)); switch Settings > Theme > Language to one and check the footer and Live for clipped text if the UI changed.
