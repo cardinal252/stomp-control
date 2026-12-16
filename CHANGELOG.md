@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- **The pedal's MIDI channel is shown as 1 to 16** (Settings > MIDI), not 0 to 15 as the pedal stores it. The value sent is unchanged: channel 1 is still the pedal's 0.
+
 ## 0.9.10 - 2026-12-16
 
 ### Added

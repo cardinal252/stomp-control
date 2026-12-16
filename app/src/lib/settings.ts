@@ -95,6 +95,9 @@ export function settingOption(n: Node, o: string): string {
   if (name === "headp" && o === "STEREO") return tr("prefs.set.stereo");
   if (name === "headp" && o === "MONO/L") return tr("prefs.set.monoL");
   if (name === "ref") return `${o} Hz`;
+  // The pedal stores its MIDI channel as 0 to 15; musicians count 1 to 16. Only the label changes: the value
+  // written back is still the pedal's own option ("0" is channel 1).
+  if (name === "midi_a" && /^\d+$/.test(o)) return String(Number(o) + 1);
   return o;
 }
 
