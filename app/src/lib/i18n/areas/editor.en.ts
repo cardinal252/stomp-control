@@ -51,6 +51,8 @@ export const enEditor = {
   "editor.chain.seriesNext": "Run in series with next",
   "editor.chain.special": "special routing",
   "editor.chain.specialTip": "This chain uses routing the app does not understand. It is kept as is and cannot be edited here.",
+  "editor.chain.fixed": "fixed order",
+  "editor.chain.fixedTip": "This unit's effects are in a fixed order. They can be edited and switched on or off, but not moved, added or removed.",
   "editor.chain.turnOff": "Turn off",
   "editor.chain.turnOn": "Turn on",
   "editor.chain.unlock": "Unlock editing",

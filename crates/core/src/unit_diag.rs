@@ -1,0 +1,198 @@
+//! What the diagnostics log says about the connected unit: its name and firmware, the lines it sent that could
+//! not be read, and how its tree differs from the StompStation PRO's. This is how a Core, an AMP Station or any
+//! other unit can be understood from a user's log without the developer owning one.
+//!
+//! Only structure is described (path, type, options, range, description): never a node's value or default,
+//! so no preset name, alias, key or id can end up here. Every line still goes through [`crate::diag::log`],
+//! which drops any line that mentions a private path.
+
+use crate::node::{Kind, Node, Tree};
+
+/// Most "only here" lines written for one connect; a unit unlike the PRO can differ in hundreds of nodes.
+pub const ONLY_HERE_MAX: usize = 150;
+/// Most "missing" lines written for one connect (top-most missing paths only).
+pub const MISSING_MAX: usize = 40;
+
+/// The type of a node in a few words, from its metadata only.
+pub fn shape(n: &Node) -> String {
+    let what = match &n.kind {
+        Kind::Item { item_type } => format!("item {item_type}"),
+        Kind::Float { min, max, unit, .. } => format!("float {min}..{max} {unit}"),
+        Kind::Enum { options, .. } => format!("enum [{}]", options.join(", ")),
+        Kind::Action { action_type } => format!("action {action_type}"),
+        Kind::List {
+            item_type, count, ..
+        } => format!("list {item_type} x{count}"),
+        Kind::PList { reference } => format!("plist of {reference}"),
+        Kind::Ctrl { reference, src } => format!("ctrl {src} on {reference}"),
+        Kind::Router => "router".into(),
+        Kind::Array => "array".into(),
+        Kind::Other(t) => format!("type {t}"),
+    };
+    let what = what.trim_end().to_string();
+    if n.desc.is_empty() {
+        what
+    } else {
+        format!("{what} \"{}\"", n.desc)
+    }
+}
+
+fn text(tree: &Tree, path: &str) -> String {
+    tree.get(path)
+        .and_then(|n| n.value.as_str())
+        .unwrap_or("?")
+        .to_string()
+}
+
+/// The lines to log about `unit`, compared with `reference` (the PRO's tree).
+pub fn describe(unit: &Tree, reference: &Tree) -> Vec<String> {
+    let mut out = vec![format!(
+        "unit: name {}, firmware {}, arch {}, {} nodes",
+        text(unit, "root\\sys\\_name"),
+        text(unit, "root\\sys\\_ver"),
+        text(unit, "root\\sys\\_arch"),
+        unit.len()
+    )];
+    for p in unit.skipped() {
+        out.push(format!("skipped (not valid JSON): {p}"));
+    }
+    let only_here: Vec<&Node> = unit
+        .iter()
+        .filter(|n| reference.get(&n.path).is_none())
+        .collect();
+    // a missing branch is listed once, at its top
+    let missing: Vec<&Node> = reference
+        .iter()
+        .filter(|n| unit.get(&n.path).is_none())
+        .filter(|n| n.parent_path().is_none_or(|p| unit.get(p).is_some()))
+        .collect();
+    let missing_all = reference
+        .iter()
+        .filter(|n| unit.get(&n.path).is_none())
+        .count();
+    out.push(format!(
+        "compared with the PRO: {} node(s) only on this unit, {} PRO node(s) missing ({} branch(es))",
+        only_here.len(),
+        missing_all,
+        missing.len()
+    ));
+    for n in only_here.iter().take(ONLY_HERE_MAX) {
+        out.push(format!("only here: {}: {}", n.path, shape(n)));
+    }
+    if only_here.len() > ONLY_HERE_MAX {
+        out.push(format!(
+            "only here: … and {} more",
+            only_here.len() - ONLY_HERE_MAX
+        ));
+    }
+    for n in missing.iter().take(MISSING_MAX) {
+        out.push(format!("missing: {}", n.path));
+    }
+    if missing.len() > MISSING_MAX {
+        out.push(format!(
+            "missing: … and {} more",
+            missing.len() - MISSING_MAX
+        ));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PRO: &str = "root:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"\",\"value\":\"\"}\r\n\
+root\\app:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Application\",\"value\":\"\"}\r\n\
+root\\app\\router:{\"type\":\"router\",\"desc\":\"Router\",\"value\":[[\"\"]]}\r\n\
+root\\settings:{\"type\":\"item\",\"item_type\":\"sfolder\",\"desc\":\"Settings\",\"value\":\"\"}\r\n\
+root\\settings\\misc:{\"type\":\"item\",\"item_type\":\"hfolder\",\"desc\":\"Misc\",\"value\":\"\"}\r\n\
+root\\settings\\misc\\headp:{\"type\":\"enum\",\"desc\":\"Headphones\",\"options\":[\"A\",\"B\"],\"value\":\"A\"}\r\n\
+root\\settings\\misc\\headp\\x:{\"type\":\"float\",\"desc\":\"X\",\"min\":0,\"max\":1,\"value\":0}\r\n\
+root\\sys:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"System\",\"value\":\"\"}\r\n\
+root\\sys\\_name:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Name\",\"value\":\"StompStation PRO\"}\r\n";
+
+    const CORE: &str = "root:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"\",\"value\":\"\"}\r\n\
+root\\app:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Application\",\"value\":\"\"}\r\n\
+root\\app\\router:{\"type\":\"router\",\"desc\":\"Router\",\"value\":[[\"\"]]}\r\n\
+root\\settings:{\"type\":\"item\",\"item_type\":\"sfolder\",\"desc\":\"Settings\",\"value\":\"\"}\r\n\
+root\\settings\\misc:{\"type\":\"item\",\"item_type\":\"hfolder\",\"desc\":\"Misc\",\"value\":\"\"}\r\n\
+root\\settings\\misc\\out_mode:{\"type\":\"enum\",\"desc\":\"Output mode\",\"options\":[\"STEREO\",\"MONO\"],\"def\":\"STEREO\",\"value\":\"MONO\"}\r\n\
+root\\settings\\misc\\level:{\"type\":\"float\",\"desc\":\"Level\",\"min\":-20,\"max\":20,\"unit\":\"dB\",\"value\":3.5}\r\n\
+root\\presets:{\"type\":\"list\",\"item_type\":\"pst_pst\",\"count\":30,\"desc\":\"Presets\",\"value\":[\"My secret song\"]}\r\n\
+root\\sys:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"System\",\"value\":\"\"}\r\n\
+root\\sys\\_name:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Name\",\"value\":\"StompStation CORE\"}\r\n\
+root\\sys\\_ver:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Version\",\"value\":\"1.0.8\"}\r\n\
+root\\sys\\alias:{\"type\":\"item\",\"item_type\":\"string\",\"desc\":\"Alias\",\"value\":\"Nat's pedal\"}\r\n\
+root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n";
+
+    fn tree(s: &str) -> Tree {
+        Tree::from_browse(s).unwrap()
+    }
+
+    #[test]
+    fn a_unit_is_described_by_its_differences_from_the_pro_without_any_value() {
+        let lines = describe(&tree(CORE), &tree(PRO));
+        let all = lines.join("\n");
+        assert_eq!(
+            lines[0],
+            "unit: name StompStation CORE, firmware 1.0.8, arch ?, 12 nodes"
+        );
+        assert!(all.contains("skipped (not valid JSON): root\\ctl\\src"));
+        assert!(all.contains(
+            "only here: root\\settings\\misc\\out_mode: enum [STEREO, MONO] \"Output mode\""
+        ));
+        assert!(all.contains("only here: root\\settings\\misc\\level: float -20..20 dB \"Level\""));
+        assert!(all.contains("only here: root\\presets: list pst_pst x30 \"Presets\""));
+        // the missing branch is named once, at its top
+        assert!(all.contains("missing: root\\settings\\misc\\headp"));
+        assert!(!all.contains("missing: root\\settings\\misc\\headp\\x"));
+        assert!(all.contains("2 PRO node(s) missing (1 branch(es))"));
+        // values and defaults never appear
+        for private in ["My secret song", "Nat's pedal", "3.5", "MONO\"", "def"] {
+            assert!(!all.contains(private), "{private} leaked: {all}");
+        }
+    }
+
+    #[test]
+    fn long_differences_are_cut_with_a_count() {
+        let mut big = String::from(
+            "root:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"\",\"value\":\"\"}\r\n",
+        );
+        for i in 0..ONLY_HERE_MAX + 5 {
+            big.push_str(&format!(
+                "root\\n{i}:{{\"type\":\"item\",\"item_type\":\"x\",\"desc\":\"\",\"value\":\"\"}}\r\n"
+            ));
+        }
+        let lines = describe(&tree(&big), &tree(PRO));
+        assert_eq!(
+            lines
+                .iter()
+                .filter(|l| l.starts_with("only here: root"))
+                .count(),
+            ONLY_HERE_MAX
+        );
+        assert!(lines.contains(&"only here: … and 5 more".to_string()));
+    }
+
+    #[test]
+    fn every_kind_of_node_has_a_short_shape() {
+        let t = tree(
+            "root\\a:{\"type\":\"action\",\"action_type\":\"smp_cfm\",\"desc\":\"Reset\",\"value\":\"idle\"}\r\n\
+root\\b:{\"type\":\"plist\",\"ref\":\"root\\\\presets\",\"desc\":\"Preset\",\"value\":\"x\"}\r\n\
+root\\c:{\"type\":\"ctrl\",\"src\":\"midicc\",\"ref\":\"root\\\\app\\\\on_off\",\"desc\":\"Midi CC\",\"value\":1}\r\n\
+root\\d:{\"type\":\"array\",\"desc\":\"\",\"value\":[]}\r\n\
+root\\e:{\"type\":\"weird\",\"desc\":\"\",\"value\":0}\r\n",
+        );
+        let s: Vec<String> = t.iter().map(shape).collect();
+        assert_eq!(
+            s,
+            [
+                "action smp_cfm \"Reset\"",
+                "plist of root\\presets \"Preset\"",
+                "ctrl midicc on root\\app\\on_off \"Midi CC\"",
+                "array",
+                "type weird",
+            ]
+        );
+    }
+}

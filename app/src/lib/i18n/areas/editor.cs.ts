@@ -52,6 +52,8 @@ export const csEditor: Record<keyof typeof enEditor, string> = {
   "editor.chain.seriesNext": "Spustit sériově s dalším",
   "editor.chain.special": "zvláštní routing",
   "editor.chain.specialTip": "Tento řetězec používá routing, kterému aplikace nerozumí. Zůstává beze změny a nelze ho zde upravovat.",
+  "editor.chain.fixed": "pevné pořadí",
+  "editor.chain.fixedTip": "Efekty této jednotky mají pevné pořadí. Lze je upravovat a zapínat či vypínat, ale ne přesouvat, přidávat ani odebírat.",
   "editor.chain.turnOff": "Vypnout",
   "editor.chain.turnOn": "Zapnout",
   "editor.chain.unlock": "Odemknout úpravy",

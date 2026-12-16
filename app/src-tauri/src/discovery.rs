@@ -57,9 +57,10 @@ pub(crate) fn discovered(
     wifi: Vec<stomp_core::net::Found>,
     ble: Vec<stomp_core::net::BleFound>,
 ) -> Vec<Discovered> {
+    // A USB port does not say which unit is on it (PRO, Core, AMP Station...): the name comes after connecting.
     let usb = ports.into_iter().map(|port| Discovered {
         source: "usb".into(),
-        name: "StompStation PRO".into(),
+        name: "StompStation".into(),
         address: Some(port),
         signal: None,
     });

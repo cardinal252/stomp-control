@@ -35,7 +35,7 @@ const TOTAL_TIMEOUT: Duration = Duration::from_secs(90);
 /// Does an advertised name look like a StompStation?
 pub fn is_stomp_name(name: &str) -> bool {
     let n = name.to_lowercase();
-    n.contains("stompstation") || n.contains("sonulab")
+    n.contains("stompstation") || n.contains("sonulab") || n.contains("amp station")
 }
 
 /// Split `data` into pieces of at most `size` bytes.
@@ -236,14 +236,26 @@ async fn open() -> Result<(Peripheral, String)> {
         .map_err(ble_err)?;
     diag::log("ble", "scanning for a StompStation (up to 30 s)");
     crate::progress::stage("Looking for the pedal over Bluetooth");
-    let deadline = tokio::time::Instant::now() + SCAN_TIMEOUT;
+    let started = tokio::time::Instant::now();
+    let deadline = started + SCAN_TIMEOUT;
     loop {
+        let mut heard = Heard::default();
         for p in adapter.peripherals().await.map_err(ble_err)? {
             if let Ok(Some(props)) = p.properties().await {
+                let uart = props.services.contains(&NUS_SERVICE);
+                heard.count(&props.local_name, uart);
                 let by_name = props.local_name.as_deref().is_some_and(is_stomp_name);
-                if by_name || props.services.contains(&NUS_SERVICE) {
+                if by_name || uart {
                     let name = props.local_name.unwrap_or_else(|| "StompStation".into());
-                    diag::log("ble", format!("found {name}; connecting"));
+                    diag::log(
+                        "ble",
+                        format!(
+                            "found {name} after {} ms (by {}, signal {}); connecting",
+                            started.elapsed().as_millis(),
+                            if by_name { "name" } else { "UART service" },
+                            props.rssi.map_or("unknown".into(), |r| format!("{r} dBm"))
+                        ),
+                    );
                     crate::progress::stage(format!("Found {name}, connecting"));
                     let _ = adapter.stop_scan().await;
                     return connect_peripheral(p, name).await;
@@ -251,7 +263,10 @@ async fn open() -> Result<(Peripheral, String)> {
             }
         }
         if tokio::time::Instant::now() >= deadline {
-            diag::log("ble", "scan timed out: no StompStation seen");
+            diag::log(
+                "ble",
+                format!("scan timed out: no StompStation seen; {}", heard.summary()),
+            );
             let _ = adapter.stop_scan().await;
             return Err(Error::NoDevice);
         }
@@ -296,25 +311,91 @@ async fn scan_names(wait: Duration) -> Result<Vec<BleFound>> {
         .start_scan(ScanFilter::default())
         .await
         .map_err(ble_err)?;
-    tokio::time::sleep(wait).await;
-    diag::log("ble", format!("scan listened {} ms", wait.as_millis()));
+    let started = tokio::time::Instant::now();
     let mut names: Vec<BleFound> = Vec::new();
-    for p in adapter.peripherals().await.map_err(ble_err)? {
-        if let Ok(Some(props)) = p.properties().await {
-            let by_name = props.local_name.as_deref().is_some_and(is_stomp_name);
-            if by_name || props.services.contains(&NUS_SERVICE) {
-                let name = props.local_name.unwrap_or_else(|| "StompStation".into());
-                if !names.iter().any(|f| f.name == name) {
-                    names.push(BleFound {
-                        name,
-                        rssi: props.rssi,
-                    });
+    let mut first_ms: Option<u128> = None;
+    let heard = loop {
+        tokio::time::sleep(SCAN_TICK).await;
+        let mut heard = Heard::default();
+        for p in adapter.peripherals().await.map_err(ble_err)? {
+            if let Ok(Some(props)) = p.properties().await {
+                heard.count(&props.local_name, props.services.contains(&NUS_SERVICE));
+                let by_name = props.local_name.as_deref().is_some_and(is_stomp_name);
+                if by_name || props.services.contains(&NUS_SERVICE) {
+                    let name = props.local_name.unwrap_or_else(|| "StompStation".into());
+                    match names.iter_mut().find(|f| f.name == name) {
+                        Some(f) => f.rssi = props.rssi.or(f.rssi),
+                        None => {
+                            first_ms.get_or_insert(started.elapsed().as_millis());
+                            names.push(BleFound {
+                                name,
+                                rssi: props.rssi,
+                            });
+                        }
+                    }
                 }
             }
         }
-    }
+        if scan_done(started.elapsed(), wait, !names.is_empty()) {
+            break heard;
+        }
+    };
     let _ = adapter.stop_scan().await;
+    diag::log(
+        "ble",
+        format!(
+            "scan listened {} ms: {}",
+            started.elapsed().as_millis(),
+            heard.summary()
+        ),
+    );
+    for f in &names {
+        diag::log(
+            "ble",
+            format!(
+                "scan heard {} (signal {})",
+                f.name,
+                f.rssi.map_or("unknown".into(), |r| format!("{r} dBm"))
+            ),
+        );
+    }
+    if let Some(ms) = first_ms {
+        diag::log("ble", format!("first pedal heard after {ms} ms"));
+    }
     Ok(names)
+}
+
+/// How often a scan looks at what the adapter has heard.
+const SCAN_TICK: Duration = Duration::from_millis(250);
+
+/// A scan listens for `wait`; if no pedal has been heard by then it keeps listening up to twice that. A Core
+/// was missed by a 3 s scan and then found 3.8 s into a connect (user log, 2026-12-16): some units
+/// advertise their name slowly.
+pub fn scan_done(elapsed: Duration, wait: Duration, found: bool) -> bool {
+    elapsed >= wait * 2 || (found && elapsed >= wait)
+}
+
+/// What a scan heard, for the diagnostics log: counts only, never the names of other people's devices.
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct Heard {
+    pub devices: usize,
+    pub named: usize,
+    pub with_uart: usize,
+}
+
+impl Heard {
+    pub fn count(&mut self, name: &Option<String>, uart: bool) {
+        self.devices += 1;
+        self.named += usize::from(name.as_deref().is_some_and(|n| !n.is_empty()));
+        self.with_uart += usize::from(uart);
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "heard {} bluetooth device(s), {} with a name, {} advertising the UART service",
+            self.devices, self.named, self.with_uart
+        )
+    }
 }
 
 async fn connect_peripheral(p: Peripheral, name: String) -> Result<(Peripheral, String)> {
@@ -334,8 +415,42 @@ mod tests {
     fn recognises_the_pedal_by_name() {
         assert!(is_stomp_name("StompStation PRO"));
         assert!(is_stomp_name("SONULAB StompStation"));
+        assert!(is_stomp_name("StompStation CORE"));
+        assert!(is_stomp_name("AMP Station"));
         assert!(!is_stomp_name("P124 SkyQ LC103"));
         assert!(!is_stomp_name(""));
+    }
+
+    #[test]
+    fn a_scan_listens_longer_while_no_pedal_has_been_heard() {
+        let wait = Duration::from_secs(3);
+        let ms = Duration::from_millis;
+        assert!(!scan_done(ms(2_900), wait, true));
+        assert!(scan_done(ms(3_000), wait, true));
+        assert!(!scan_done(ms(3_000), wait, false));
+        assert!(!scan_done(ms(5_900), wait, false));
+        assert!(scan_done(ms(6_000), wait, false));
+    }
+
+    #[test]
+    fn what_a_scan_heard_is_counted_without_names() {
+        let mut h = Heard::default();
+        h.count(&Some("Someone's headphones".into()), false);
+        h.count(&None, false);
+        h.count(&Some(String::new()), true);
+        assert_eq!(
+            h,
+            Heard {
+                devices: 3,
+                named: 1,
+                with_uart: 1
+            }
+        );
+        assert_eq!(
+            h.summary(),
+            "heard 3 bluetooth device(s), 1 with a name, 1 advertising the UART service"
+        );
+        assert!(!h.summary().contains("headphones"));
     }
 
     #[test]

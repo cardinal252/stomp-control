@@ -25,6 +25,7 @@ pub mod progress;
 pub mod serial;
 pub mod sim;
 pub mod tuner;
+pub mod unit_diag;
 
 pub use bridge::{
     parse_cc, rule_value, rule_value_at, validate_rule, BridgeRule, ProgramRule, Trigger,

@@ -114,6 +114,7 @@ export const frPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.fw.unknown": "Impossible de lire la liste des firmwares du fabricant",
   "prefs.fw.check": "Vérifier le firmware",
   "prefs.fw.openPage": "Ouvrir la page du firmware",
+  "prefs.fw.otherUnit": "La vérification et l'installation du firmware ne connaissent que les StompStation PRO et Core. Cet appareil ({name}) n'est ni l'un ni l'autre, elles ne sont donc pas proposées ici : le firmware de la PRO serait le mauvais. Utilisez le site du fabricant pour le firmware de cet appareil.",
   "prefs.fw.note": "Installer ici un fichier firmware ne fonctionne pour l'instant que dans le simulateur (pas encore essayé sur une pédale avec cette app). Pour une vraie pédale, utilisez la page et le guide du fabricant.",
   "prefs.fw.install.title": "Installer le firmware",
   "prefs.fw.install.hint": "La pédale doit être en mode mise à jour : l'éteindre, attendre dix secondes, l'allumer et maintenir UPD au logo. Choisissez ensuite le fichier .upd (ou le zip du fabricant).",

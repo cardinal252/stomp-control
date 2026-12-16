@@ -52,6 +52,8 @@ export const deEditor: Record<keyof typeof enEditor, string> = {
   "editor.chain.seriesNext": "In Reihe mit dem nächsten schalten",
   "editor.chain.special": "Sonderrouting",
   "editor.chain.specialTip": "Diese Kette nutzt ein Routing, das die App nicht versteht. Sie bleibt unverändert und kann hier nicht bearbeitet werden.",
+  "editor.chain.fixed": "feste Reihenfolge",
+  "editor.chain.fixedTip": "Die Effekte dieses Geräts haben eine feste Reihenfolge. Sie lassen sich bearbeiten und ein- oder ausschalten, aber nicht verschieben, hinzufügen oder entfernen.",
   "editor.chain.turnOff": "Ausschalten",
   "editor.chain.turnOn": "Einschalten",
   "editor.chain.unlock": "Bearbeiten freischalten",

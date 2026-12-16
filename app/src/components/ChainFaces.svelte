@@ -5,7 +5,7 @@
   import { tick } from "svelte";
   import { store } from "../lib/store.svelte";
   import { chainSlots, isBlockOn } from "../lib/model";
-  import { chainItems, parseChain } from "../lib/chain";
+  import { chainItems, displayChain } from "../lib/chain";
   import { blockCategory, blockName, effectiveBlock } from "../lib/blocks";
   import { faceFor } from "../lib/faceplates";
   import Faceplate from "./Faceplate.svelte";
@@ -17,7 +17,7 @@
   const columns = $derived.by<Plate[][]>(() => {
     void store.rev;
     const tree = store.tree;
-    const chain = tree && parseChain(tree);
+    const chain = tree && displayChain(tree);
     if (!tree || !chain) return [];
     const slots = chainSlots(tree);
     const out: Plate[][] = [];

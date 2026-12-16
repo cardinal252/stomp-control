@@ -9,7 +9,7 @@ Back to the [guide index](README.md).
 - The pedal can take up to 30 seconds to be found again after a disconnect. Release builds scan Bluetooth from the start; other builds only when you tick *Also look over Bluetooth* on the connect screen.
 - Bluetooth: allow Bluetooth access the first time the system asks. Bluetooth is not built for Android, and the browser build only offers the demo.
 
-**A connection fails and I do not know why.** Turn on **Diagnostics** (the connect screen's *Having trouble connecting?*, or Settings > About), try to connect again, then **Copy log** or **Save log** and send it with your report. The log is kept in memory and never records the licence, `key`, `pwd`, Wi-Fi details or the device ID. See [Settings](settings-midi.md#about-updates-and-diagnostics).
+**A connection fails and I do not know why.** Turn on **Diagnostics** (the connect screen's *Having trouble connecting?*, or Settings > About), try to connect again, then **Copy log** or **Save log** and send it with your report. The log is kept in memory and never records the licence, `key`, `pwd`, Wi-Fi details or the device ID. See [Settings](settings-midi.md#about-updates-and-diagnostics). With a StompStation Core, an AMP Station or another unit the app has not been tested on, the log also lists how that unit differs from a StompStation PRO (names, types and ranges, never your values), which is what is needed to support it.
 
 **I want to switch from USB to Wi-Fi or Bluetooth without disconnecting.** The USB, Wi-Fi and Bluetooth icons in the bottom bar show which one is in use and what else was found; click one to switch. A pedal that is not found, or a transport the platform does not support, is greyed out.
 

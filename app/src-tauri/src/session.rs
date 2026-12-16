@@ -267,6 +267,7 @@ pub(crate) fn open_session(
             opened.elapsed().as_millis()
         ),
     );
+    crate::diagnostics::log_unit(&tree);
     let nodes = snapshot_nodes(&tree);
     Ok((
         Session {

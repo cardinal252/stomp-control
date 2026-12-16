@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+- **AMP Station (the original StompStation): the editor shows its effects.** It has no router, so the chain is built from its fixed effects and is read-only: select a block to edit it or switch it on or off; nothing can be moved, added or removed. Not yet tried on a real AMP Station.
+- **Diagnostics describe the connected unit.** After a connect the log lists the unit's name and firmware, lines it sent that could not be read, and how its tree differs from a StompStation PRO's (names, types and ranges, never values). Bluetooth scans log how many devices were heard and how long the pedal took to appear. This is how a Core or AMP Station can be supported from a user's log.
+
+### Fixed
+- **A StompStation Core missed by the Bluetooth scan on the start screen.** The scan now keeps listening up to 6 s while no pedal has been heard (a Core took 3.8 s to appear in a user's log). Not tried with a Core.
+- **The AMP Station counts as one footswitch** (it has one bypass or A/B switch), so its presets are numbered without banks.
+- **USB pedals on the start screen are called "StompStation"**, not "StompStation PRO": the model is only known after connecting.
+- **The firmware check no longer sends an AMP Station (or any unit that is neither PRO nor Core) to the PRO's firmware page.** Settings > About says why the check and install are not offered for it.
+
 ## 0.9.9 - 2026-12-16
 
 ### Added

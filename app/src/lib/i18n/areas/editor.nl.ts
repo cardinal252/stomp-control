@@ -52,6 +52,8 @@ export const nlEditor: Record<keyof typeof enEditor, string> = {
   "editor.chain.seriesNext": "In serie met de volgende",
   "editor.chain.special": "speciale routing",
   "editor.chain.specialTip": "Deze keten gebruikt routing die de app niet begrijpt. Ze blijft ongewijzigd en kan hier niet worden bewerkt.",
+  "editor.chain.fixed": "vaste volgorde",
+  "editor.chain.fixedTip": "De effecten van dit apparaat staan in een vaste volgorde. Ze kunnen worden bewerkt en aan- of uitgezet, maar niet verplaatst, toegevoegd of verwijderd.",
   "editor.chain.turnOff": "Uitzetten",
   "editor.chain.turnOn": "Aanzetten",
   "editor.chain.unlock": "Bewerken ontgrendelen",

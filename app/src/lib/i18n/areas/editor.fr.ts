@@ -52,6 +52,8 @@ export const frEditor: Record<keyof typeof enEditor, string> = {
   "editor.chain.seriesNext": "En série avec le suivant",
   "editor.chain.special": "routage spécial",
   "editor.chain.specialTip": "Cette chaîne utilise un routage que l'app ne comprend pas. Elle est conservée telle quelle et ne peut pas être modifiée ici.",
+  "editor.chain.fixed": "ordre fixe",
+  "editor.chain.fixedTip": "Les effets de cet appareil sont dans un ordre fixe. Ils peuvent être modifiés et activés ou désactivés, mais pas déplacés, ajoutés ni supprimés.",
   "editor.chain.turnOff": "Désactiver",
   "editor.chain.turnOn": "Activer",
   "editor.chain.unlock": "Déverrouiller la modification",

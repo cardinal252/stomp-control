@@ -114,6 +114,7 @@ export const csPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.fw.unknown": "Seznam firmwaru výrobce se nepodařilo přečíst",
   "prefs.fw.check": "Zkontrolovat firmware",
   "prefs.fw.openPage": "Otevřít stránku firmwaru",
+  "prefs.fw.otherUnit": "Kontrola a instalace firmwaru znají jen StompStation PRO a Core. Tato jednotka ({name}) není ani jedna z nich, proto se zde nenabízejí: firmware pro PRO by byl nesprávný. Firmware pro tuto jednotku najdete na webu výrobce.",
   "prefs.fw.note": "Instalace souboru firmwaru zde zatím funguje jen v simulátoru (s touto aplikací zatím nevyzkoušeno na pedálu). U skutečného pedálu použijte stránku a návod výrobce.",
   "prefs.fw.install.title": "Instalovat firmware",
   "prefs.fw.install.hint": "Pedál musí být v režimu aktualizace: vypněte ho, počkejte deset sekund, zapněte a u loga podržte UPD. Poté vyberte soubor .upd (nebo zip výrobce).",

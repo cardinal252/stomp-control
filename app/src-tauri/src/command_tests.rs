@@ -243,7 +243,7 @@ fn the_start_screen_list_has_usb_then_the_network_then_bluetooth() {
     assert_eq!(
         seen,
         [
-            ("usb", "StompStation PRO", Some("/dev/ttyACM0")),
+            ("usb", "StompStation", Some("/dev/ttyACM0")),
             ("wifi", "voidx1A2B", Some("192.168.1.20:5555")),
             ("ble", "StompStation", None),
         ]
