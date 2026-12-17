@@ -12,7 +12,7 @@
   import { currentPreset, presetLabel, presetList } from "../lib/model";
 import { t, tn } from "../lib/i18n.svelte";
 
-  /** Effects (templates): recalling one is refused on a pedal until it has been tried there (the pane says so). */
+  /** Effects (templates): kept in this app only; recalling one writes ordinary values to the pedal. */
   const TABS = $derived<[LibraryTab, string][]>([["library", t("library.tab.snapshots")], ["changes", t("library.tab.changes")], ["setlists", t("library.tab.setlists")], ["models", t("library.mm.title")], ["tone3000", "TONE3000"], ["templates", t("library.tab.effects")]]);
   const MAX_ROWS = 60;
   const fail = (e: unknown) => (sheet.error = e instanceof Error ? e.message : String(e));

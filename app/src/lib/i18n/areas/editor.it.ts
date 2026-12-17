@@ -222,7 +222,6 @@ export const itEditor: Record<keyof typeof enEditor, string> = {
   "editor.panel.model2": "Modello 2",
   "editor.panel.selectBlock": "Seleziona un blocco nella catena del segnale.",
   "editor.sim.action": "Le azioni delle impostazioni su questa connessione funzionano solo nel simulatore (non ancora confermato sul pedale).",
-  "editor.sim.blockTemplate": "Richiamare un modello di effetto su questa connessione funziona solo nel simulatore (non ancora confermato sul pedale).",
   "editor.sim.controllers": "Assegnare i controller su questa connessione funziona solo nel simulatore (non ancora confermato sul pedale).",
   "editor.sim.irUpload": "Caricare le IR su questa connessione funziona solo nel simulatore (non ancora confermato sul pedale).",
   "editor.sim.knobAssign": "Assegnare le manopole su questa connessione funziona solo nel simulatore (non ancora confermato sul pedale).",

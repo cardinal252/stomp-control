@@ -222,7 +222,6 @@ export const nlEditor: Record<keyof typeof enEditor, string> = {
   "editor.panel.model2": "Model 2",
   "editor.panel.selectBlock": "Kies een blok in de signaalketen.",
   "editor.sim.action": "Instellingsacties kunnen via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
-  "editor.sim.blockTemplate": "Een effectsjabloon oproepen kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
   "editor.sim.controllers": "Controllers toewijzen kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
   "editor.sim.irUpload": "IR's uploaden kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
   "editor.sim.knobAssign": "Knoppen toewijzen kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",

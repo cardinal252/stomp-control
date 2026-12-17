@@ -222,7 +222,6 @@ export const esEditor: Record<keyof typeof enEditor, string> = {
   "editor.panel.model2": "Modelo 2",
   "editor.panel.selectBlock": "Selecciona un bloque de la cadena de señal.",
   "editor.sim.action": "Las acciones de Ajustes solo funcionan en el simulador con esta conexión (aún no confirmado en el pedal).",
-  "editor.sim.blockTemplate": "Recuperar una plantilla de efecto solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",
   "editor.sim.controllers": "Asignar controladores solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",
   "editor.sim.irUpload": "Subir IRs solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",
   "editor.sim.knobAssign": "Asignar knobs solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",

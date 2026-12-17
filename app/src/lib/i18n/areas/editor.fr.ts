@@ -222,7 +222,6 @@ export const frEditor: Record<keyof typeof enEditor, string> = {
   "editor.panel.model2": "Modèle 2",
   "editor.panel.selectBlock": "Sélectionne un bloc dans la chaîne de signal.",
   "editor.sim.action": "Les actions des Réglages ne sont possibles que dans le simulateur sur cette connexion (pas encore confirmées sur la pédale).",
-  "editor.sim.blockTemplate": "Le rappel d'un modèle d'effet n'est possible que dans le simulateur sur cette connexion (pas encore confirmé sur la pédale).",
   "editor.sim.controllers": "L'assignation des contrôleurs n'est possible que dans le simulateur sur cette connexion (pas encore confirmée sur la pédale).",
   "editor.sim.irUpload": "L'envoi d'IR n'est possible que dans le simulateur sur cette connexion (pas encore confirmé sur la pédale).",
   "editor.sim.knobAssign": "L'assignation des potards n'est possible que dans le simulateur sur cette connexion (pas encore confirmée sur la pédale).",

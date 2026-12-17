@@ -63,7 +63,7 @@ The tuner rule has not been tried through the bridge on a pedal. Tested: a real 
 
 **Diagnostics** is an opt-in log of the scan, each step of a connection with its timing, and a short preview of each request and reply, kept in memory on this device. Turn it on, try to connect, then **Copy log** or **Save log** and send it to us. It never records the licence, `key`, `pwd`, Wi-Fi details or the device ID. You can also start it from the connect screen under *Having trouble connecting?*. It has not been checked on iOS, Android or every pedal.
 
-**Development features** shows controls that have not been tried on a real pedal: the factory reset, assigning the Live knobs, the Whole setup backup and the pedal firmware card. (The MIDI test, the Chain page's actions, editing the MIDI page's CC numbers, effect templates and choosing captures are shown without it; the app refuses the ones the pedal has not been shown to accept, and says why.) The pedal's own protections stay on, so writes it has not been shown to accept are still refused over USB, Bluetooth and Wi-Fi.
+**Development features** shows controls that have not been tried on a real pedal: the factory reset, assigning the Live knobs, the Whole setup backup and the pedal firmware card. (The MIDI test, the Chain page's actions, editing the MIDI page's CC numbers and choosing captures are shown without it, and effect templates need no switch at all; the app refuses the ones the pedal has not been shown to accept, and says why.) The pedal's own protections stay on, so writes it has not been shown to accept are still refused over USB, Bluetooth and Wi-Fi.
 
 ![Settings > About: updates, diagnostics and development features](../screenshots/settings-about.png)
 

@@ -73,12 +73,6 @@ describe("placing a template", () => {
     expect(await store.placeTemplate(entry({ kind: "No Such Engine", label: "Mystery" }), freeSlot())).toBe(false);
     expect(store.notice).toBe("This app cannot place a Mystery.");
   });
-  it("refuses on hardware (simulator only)", async () => {
-    (store as unknown as { source: string }).source = "usb";
-    expect(await store.placeTemplate(entry(), freeSlot())).toBe(false);
-    expect(store.notice).toMatch(/simulator only/);
-    (store as unknown as { source: string }).source = "sim";
-  });
   it("stops when the block could not be added", async () => {
     expect(PICKER.some((p) => p.desc === entry().template.kind)).toBe(true);
     expect(await store.placeTemplate(entry(), 9999)).toBe(false);

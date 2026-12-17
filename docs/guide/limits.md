@@ -24,13 +24,13 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 
 - Choosing amp and drive captures on a pedal, and sending captures (`.nam`) to it.
 - Applying a snapshot, creating a preset from one, and importing a preset file.
-- Effect templates (visible, but recalling one is refused on a real pedal) and the whole-setup backup and restore (behind Development features).
+- The whole-setup backup and restore (behind Development features).
 - Editing the CC and program numbers on Settings > MIDI (editable on screen; the app refuses the writes on a real pedal).
 - The MIDI test message (visible; sending is refused on a real pedal), the Settings > Chain actions (clear chain, load default: they only say "Not enabled yet." for now), assigning the Live knobs and the factory reset. **Development features** in Settings > About shows the last two on a real pedal's screen, but the pedal's own protections still refuse them.
 
 ## Not yet tried on a real pedal
 
-Undo, redo and A/B; the whole-pedal backup (**Back up whole pedal…**) and the whole-setup bundle; Dual Amp controls; the Global EQ band resets; the MIDI bridge's tuner rule and listening on several inputs with two physical controllers; in-app updates (none has been installed end to end yet); connection diagnostics; firmware 2.5.3 pedals (the read-reply fix is tested over USB only; Wi-Fi and Bluetooth are not); the interface translations (machine-made drafts, not reviewed by native speakers); PDFs on setlist songs on iPad and Android; a real TONE3000 sign-in and downloads; the Library's Save dialog on Windows and Linux; saving on iPad and Android; the backup's mute (the global volume goes to minimum and back while it runs), the level meters (which meter node is which channel, units and read cost), the preset summary's LED colour read, the Bluetooth signal values on the connect screen, and the firmware check against a real pedal.
+Undo, redo and A/B; recalling and placing effect templates (templates are kept in the app only; recalling one writes ordinary effect values, which a pedal accepts); the whole-pedal backup (**Back up whole pedal…**) and the whole-setup bundle; Dual Amp controls; the Global EQ band resets; the MIDI bridge's tuner rule and listening on several inputs with two physical controllers; in-app updates (none has been installed end to end yet); connection diagnostics; firmware 2.5.3 pedals (the read-reply fix is tested over USB only; Wi-Fi and Bluetooth are not); the interface translations (machine-made drafts, not reviewed by native speakers); PDFs on setlist songs on iPad and Android; a real TONE3000 sign-in and downloads; the Library's Save dialog on Windows and Linux; saving on iPad and Android; the backup's mute (the global volume goes to minimum and back while it runs), the level meters (which meter node is which channel, units and read cost), the preset summary's LED colour read, the Bluetooth signal values on the connect screen, and the firmware check against a real pedal.
 
 ## Other units (Core and AMP Station)
 
