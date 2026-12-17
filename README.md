@@ -42,6 +42,11 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.12
+
+- **Finding the pedal over Wi-Fi is more patient** ([troubleshooting](docs/guide/troubleshooting.md)): with nothing on USB, the start screen listens up to 9 seconds for a pedal on the network. Not yet tried on a real pedal.
+- **Diagnostics say why a Wi-Fi scan found nothing**: whether it failed, how long it listened and how many devices it heard (counts only, never other devices' names), so a log can tell a blocked network from a unit the app does not recognise.
+
 ## New in 0.9.11
 
 - **New name: Stomp Control.** The project moved to [cardinal252/stomp-control](https://github.com/cardinal252/stomp-control); your settings carry over, and updates come from the new address.
