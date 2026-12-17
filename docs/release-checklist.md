@@ -19,6 +19,7 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] iPad and Android do not self-update (TestFlight and the APK are manual)
 
 ## Connect
+- [ ] With USB unplugged and the pedal on Wi-Fi, the start screen lists it (the scan listens up to 9 s while nothing answers); with Diagnostics on, the log has a `wifi` line `scan listened ... heard N _http._tcp service(s), 1 like a pedal` and no other device names
 - [ ] Connect via USB: the preset list and chain appear; the About page shows a masked id (last four characters only)
 - [ ] Disconnect and reconnect works; Disconnect with unsaved edits asks first
 
