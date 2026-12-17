@@ -56,7 +56,7 @@ The band resets have only been tried in the demo, the simulator and automated te
 
 ## Parallel routing
 
-A block can run alongside the next one instead of after it: right-click it and choose to run it in parallel with the next block, or drag it to the dashed + slot (tile-sized) that opens under a block while you drag. While you drag, dashed guides between blocks show where it can be inserted. On a touch screen, hold a block for a moment to lift it, then drag; let go without moving for the block menu. The chain then splits into two lanes that rejoin afterwards. Parallel routing works on the pedal but has only been lightly tested there; see [docs/write-policy.md](../write-policy.md).
+A block can run alongside the next one instead of after it: right-click it and choose to run it in parallel with the next block, or drag it to the dashed + slot (tile-sized) that opens under a block while you drag. While you drag, dashed guides between blocks show where it can be inserted. On a touch screen, hold a block for a moment to lift it, then drag; let go without moving for the block menu. The chain then splits into two lanes that rejoin afterwards. Parallel routing works on the pedal and has been reasonably well tested there (December 2026); see [docs/write-policy.md](../write-policy.md).
 
 ![Parallel routing: Chorus and Overdrive in two lanes](../screenshots/parallel.png)
 
