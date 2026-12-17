@@ -251,7 +251,14 @@ fn browse(wait: Duration, longest: Duration) -> Result<Vec<Found>> {
     use mdns_sd::{ServiceDaemon, ServiceEvent};
     let net = |e: mdns_sd::Error| Error::Protocol(format!("network discovery: {e}"));
     let daemon = ServiceDaemon::new().map_err(net)?;
-    let rx = daemon.browse("_http._tcp.local.").map_err(net)?;
+    // The daemon runs its own thread and has no `Drop`: stop it on every way out.
+    let rx = match daemon.browse("_http._tcp.local.") {
+        Ok(rx) => rx,
+        Err(e) => {
+            let _ = daemon.shutdown();
+            return Err(net(e));
+        }
+    };
     let started = Instant::now();
     let mut found: Vec<Found> = Vec::new();
     let mut heard = NetHeard::default();
