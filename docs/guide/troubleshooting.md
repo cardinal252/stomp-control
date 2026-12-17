@@ -5,7 +5,7 @@ Back to the [guide index](README.md).
 **The app cannot connect.**
 - The pedal accepts one connection at a time. Quit VoidX-Control (and any other copy of this app, or `stompctl`) first.
 - USB is available in the desktop app only.
-- Wi-Fi: the pedal and your computer or iPad must be on the same network. On iPadOS, allow Local Network access when asked. If the pedal is not found, type its address as `host:port`.
+- Wi-Fi: the pedal and your computer or iPad must be on the same network. On iPadOS, allow Local Network access when asked. If the pedal is not found, type its address as `host:port`. With nothing on USB the app listens for up to 6 seconds; if the pedal is still not found, a diagnostics log shows whether the scan failed and how many devices it heard on the network.
 - The pedal can take up to 30 seconds to be found again after a disconnect. Release builds scan Bluetooth from the start; other builds only when you tick *Also look over Bluetooth* on the connect screen.
 - Bluetooth: allow Bluetooth access the first time the system asks. Bluetooth is not built for Android, and the browser build only offers the demo.
 

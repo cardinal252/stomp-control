@@ -176,41 +176,133 @@ fn found_from_parts(
     })
 }
 
+/// After the first pedal answers, how long a scan keeps listening for others.
+const GRACE: Duration = Duration::from_millis(1500);
+
+/// Has a network scan listened long enough? It stops [`GRACE`] after the first pedal answers, at
+/// `wait` once one has, and at `longest` if none has (a slow unit or a busy network can take more
+/// than a few seconds to answer; the Bluetooth scan waits the same way, see `ble::scan_done`).
+pub fn discover_done(
+    elapsed: Duration,
+    since_first: Option<Duration>,
+    wait: Duration,
+    longest: Duration,
+) -> bool {
+    match since_first {
+        Some(s) => s >= GRACE || elapsed >= wait,
+        None => elapsed >= longest.max(wait),
+    }
+}
+
+/// What a network scan heard, for the diagnostics log: counts only, never the names of other
+/// people's devices.
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct NetHeard {
+    /// `_http._tcp` services that resolved (printers, routers, the pedal...).
+    pub services: usize,
+    /// Of those, ones whose name or TXT `id` looks like a StompStation.
+    pub pedals: usize,
+    /// Pedals that announced no IPv4 address, so cannot be listed.
+    pub pedals_without_ipv4: usize,
+    /// Unrecognised services whose TXT record has a `MAC` key, as the PRO's does: a hint that a
+    /// unit announces itself under a name this app does not know yet.
+    pub unknown_with_mac: usize,
+}
+
+impl NetHeard {
+    pub fn count(&mut self, pedal: bool, has_ipv4: bool, has_mac: bool) {
+        self.services += 1;
+        if pedal {
+            self.pedals += 1;
+            self.pedals_without_ipv4 += usize::from(!has_ipv4);
+        } else {
+            self.unknown_with_mac += usize::from(has_mac);
+        }
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "heard {} _http._tcp service(s), {} like a pedal ({} without an IPv4 address), {} other(s) with a MAC in their TXT record",
+            self.services, self.pedals, self.pedals_without_ipv4, self.unknown_with_mac
+        )
+    }
+}
+
 /// Browse `_http._tcp` for up to `wait` and return every pedal that answered (stops early once
 /// one has, after a short grace period for others).
 #[cfg(feature = "wifi")]
 pub fn discover(wait: Duration) -> Result<Vec<Found>> {
+    discover_up_to(wait, wait)
+}
+
+/// Like [`discover`], but while no pedal has answered keep listening up to `longest`. What the
+/// scan heard, and any failure, goes to the diagnostics log.
+#[cfg(feature = "wifi")]
+pub fn discover_up_to(wait: Duration, longest: Duration) -> Result<Vec<Found>> {
+    let r = browse(wait, longest);
+    if let Err(e) = &r {
+        crate::diag::log("wifi", format!("network scan failed: {e}"));
+    }
+    r
+}
+
+#[cfg(feature = "wifi")]
+fn browse(wait: Duration, longest: Duration) -> Result<Vec<Found>> {
     use mdns_sd::{ServiceDaemon, ServiceEvent};
     let net = |e: mdns_sd::Error| Error::Protocol(format!("network discovery: {e}"));
     let daemon = ServiceDaemon::new().map_err(net)?;
     let rx = daemon.browse("_http._tcp.local.").map_err(net)?;
     let started = Instant::now();
     let mut found: Vec<Found> = Vec::new();
+    let mut heard = NetHeard::default();
     let mut first_at: Option<Instant> = None;
-    while started.elapsed() < wait {
-        if first_at.is_some_and(|t| t.elapsed() > Duration::from_millis(1500)) {
-            break;
-        }
-        let left = wait
-            .saturating_sub(started.elapsed())
-            .min(Duration::from_millis(250));
-        let Ok(ServiceEvent::ServiceResolved(info)) = rx.recv_timeout(left) else {
+    while !discover_done(
+        started.elapsed(),
+        first_at.map(|t| t.elapsed()),
+        wait,
+        longest,
+    ) {
+        let Ok(ServiceEvent::ServiceResolved(info)) = rx.recv_timeout(Duration::from_millis(250))
+        else {
             continue;
         };
-        let Some(f) = found_from_parts(
-            info.get_fullname(),
-            info.get_property_val_str("id"),
-            info.get_addresses_v4().into_iter().collect(),
-            info.get_port(),
-        ) else {
+        let v4: Vec<_> = info.get_addresses_v4().into_iter().collect();
+        let txt_id = info.get_property_val_str("id");
+        let instance = info
+            .get_fullname()
+            .split("._http._tcp")
+            .next()
+            .unwrap_or("");
+        heard.count(
+            is_stomp_service(instance, txt_id),
+            !v4.is_empty(),
+            info.get_property("MAC").is_some(),
+        );
+        let Some(f) = found_from_parts(info.get_fullname(), txt_id, v4, info.get_port()) else {
             continue;
         };
         if !found.iter().any(|g| g.address == f.address) {
-            found.push(f);
             first_at.get_or_insert_with(Instant::now);
+            crate::diag::log(
+                "wifi",
+                format!(
+                    "pedal at {} after {} ms",
+                    f.address,
+                    started.elapsed().as_millis()
+                ),
+            );
+            found.push(f);
         }
     }
     let _ = daemon.shutdown();
+    crate::diag::log(
+        "wifi",
+        format!(
+            "scan listened {} ms: {}",
+            started.elapsed().as_millis(),
+            heard.summary()
+        ),
+    );
     Ok(found)
 }
 
@@ -268,6 +360,45 @@ mod tests {
         );
         // no IPv4 address
         assert!(found_from_parts("voidx1._http._tcp.local.", None, vec![], 80).is_none());
+    }
+
+    #[test]
+    fn a_network_scan_listens_longer_while_no_pedal_has_answered() {
+        let s = Duration::from_millis;
+        let (wait, longest) = (s(3_000), s(6_000));
+        // nobody yet: keep going until `longest`
+        assert!(!discover_done(s(3_000), None, wait, longest));
+        assert!(!discover_done(s(5_900), None, wait, longest));
+        assert!(discover_done(s(6_000), None, wait, longest));
+        // a pedal answered: a short grace for others, never past `wait`
+        assert!(!discover_done(s(1_000), Some(s(500)), wait, longest));
+        assert!(discover_done(s(2_000), Some(s(1_500)), wait, longest));
+        assert!(discover_done(s(3_000), Some(s(100)), wait, longest));
+        // `longest` shorter than `wait` (plain `discover`) still waits `wait`
+        assert!(!discover_done(s(2_000), None, wait, s(0)));
+        assert!(discover_done(s(3_000), None, wait, s(0)));
+    }
+
+    #[test]
+    fn what_a_network_scan_heard_is_counted_without_names() {
+        let mut h = NetHeard::default();
+        h.count(false, true, false); // a printer
+        h.count(false, true, true); // unknown, MAC in TXT
+        h.count(true, true, true); // the pedal
+        h.count(true, false, true); // a pedal with only IPv6
+        assert_eq!(
+            h,
+            NetHeard {
+                services: 4,
+                pedals: 2,
+                pedals_without_ipv4: 1,
+                unknown_with_mac: 1
+            }
+        );
+        assert_eq!(
+            h.summary(),
+            "heard 4 _http._tcp service(s), 2 like a pedal (1 without an IPv4 address), 1 other(s) with a MAC in their TXT record"
+        );
     }
 
     #[cfg(feature = "wifi")]
