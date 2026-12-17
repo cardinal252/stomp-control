@@ -163,6 +163,8 @@ Screenshots are from the built-in demo (`pnpm dev`), which runs against a simula
 
 ## User guide
 
+Read it online at **[cardinal252.github.io/stomp-control](https://cardinal252.github.io/stomp-control/)**, with search and a getting-started page, or here on GitHub:
+
 | Guide | What is in it |
 |---|---|
 | [Editing](docs/guide/editing.md) | Chain, dials, sliders and faceplates, Faces view, Dual Amp, Master and Global EQ, parallel routing |
