@@ -1,0 +1,28 @@
+// Screenshots: rounded like the app's windows, never wider than the text column.
+.main-content img {
+  border-radius: 10px;
+  max-width: 100%;
+  height: auto;
+}
+
+.main-content td img {
+  display: block;
+}
+
+// Home page: two screenshots side by side, stacked on a narrow screen.
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.shots figure {
+  margin: 0;
+}
+
+.shots figcaption {
+  font-size: 0.875rem;
+  color: #98989d;
+  margin-top: 0.25rem;
+}

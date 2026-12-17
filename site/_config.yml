@@ -1,0 +1,45 @@
+# GitHub Pages user guide for Stomp Control.
+# The chapter pages are not kept here: site/prepare.sh copies them from docs/guide (and the screenshots from
+# docs/screenshots) at build time, so the guide has one source. Build: .github/workflows/pages.yml.
+title: Stomp Control
+description: User guide for Stomp Control, an unofficial, open companion app for the StompStation PRO pedal.
+url: https://cardinal252.github.io
+baseurl: /stomp-control
+lang: en
+
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+  - jekyll-seo-tag
+
+relative_links:
+  enabled: true
+  collections: false
+
+color_scheme: stomp
+search_enabled: true
+heading_anchors: true
+back_to_top: true
+back_to_top_text: Back to top
+
+aux_links:
+  Download: https://github.com/cardinal252/stomp-control/releases/latest
+  GitHub: https://github.com/cardinal252/stomp-control
+aux_links_new_tab: true
+
+gh_edit_link: false
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+footer_content: >-
+  An unofficial, independent project, licensed under Apache-2.0. Not affiliated with or endorsed by Sonulab;
+  "StompStation" and "Sonulab" belong to their owners.
+
+exclude:
+  - prepare.sh
+  - README.md

@@ -17,3 +17,9 @@ dist/
 /app/e2e-report/
 /app/coverage/
 /app/test-results/
+
+# GitHub Pages build (site/prepare.sh copies these from docs/)
+/site/guide/
+/site/screenshots/
+/site/_site/
+/site/.jekyll-cache/

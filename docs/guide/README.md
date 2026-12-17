@@ -1,6 +1,6 @@
 # Stomp Control: user guide
 
-Back to the [project README](../../README.md). The guide is split by task:
+Back to the [project README](../../README.md). The guide is also published as a website, with search: [cardinal252.github.io/stomp-control](https://cardinal252.github.io/stomp-control/). It is split by task:
 
 | Page | What is in it |
 |---|---|
