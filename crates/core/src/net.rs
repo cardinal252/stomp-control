@@ -181,7 +181,7 @@ const GRACE: Duration = Duration::from_millis(1500);
 
 /// Has a network scan listened long enough? It stops [`GRACE`] after the first pedal answers, at
 /// `wait` once one has, and at `longest` if none has (a slow unit or a busy network can take more
-/// than a few seconds to answer; the Bluetooth scan waits the same way, see `ble::scan_done`).
+/// than a few seconds to answer; the Bluetooth scan waits in a similar way, see `ble::scan_done`).
 pub fn discover_done(
     elapsed: Duration,
     since_first: Option<Duration>,
@@ -365,11 +365,11 @@ mod tests {
     #[test]
     fn a_network_scan_listens_longer_while_no_pedal_has_answered() {
         let s = Duration::from_millis;
-        let (wait, longest) = (s(3_000), s(6_000));
+        let (wait, longest) = (s(3_000), s(9_000));
         // nobody yet: keep going until `longest`
         assert!(!discover_done(s(3_000), None, wait, longest));
-        assert!(!discover_done(s(5_900), None, wait, longest));
-        assert!(discover_done(s(6_000), None, wait, longest));
+        assert!(!discover_done(s(8_900), None, wait, longest));
+        assert!(discover_done(s(9_000), None, wait, longest));
         // a pedal answered: a short grace for others, never past `wait`
         assert!(!discover_done(s(1_000), Some(s(500)), wait, longest));
         assert!(discover_done(s(2_000), Some(s(1_500)), wait, longest));

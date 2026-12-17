@@ -807,7 +807,7 @@ fn the_tuner_poll_reports_a_failed_read_and_ends() {
 #[test]
 fn the_network_scan_waits_longer_only_when_nothing_is_on_usb() {
     assert_eq!(network_scan_longest(true), SCAN_WAIT);
-    assert_eq!(network_scan_longest(false), SCAN_WAIT * 2);
+    assert_eq!(network_scan_longest(false), SCAN_WAIT * 3);
 }
 
 #[test]
