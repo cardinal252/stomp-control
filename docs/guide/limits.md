@@ -10,19 +10,21 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 | Selecting a preset; the tuner's power and reference pitch | Allowed. The tuner switch works while editing is locked. |
 | Several writes in one message (MIDI bridge sweeps, undo, A/B, effect templates, EQ resets; desktop app) | Up to 16 writes in one message, tried 2026-12-07 over USB and Wi-Fi (about 21 ms whatever the count). Not tried over Bluetooth. |
 | Chain edits: move, add, replace, remove | Allowed. |
-| Save the current preset | Tried over USB (2026-12-05); also reported working. |
-| Save as, new preset, reorder, delete | Tried over USB only. |
-| Parallel routing | Allowed, lightly tested: it was reported to work, but real block pairs, groups of three or more, and how they sound are not recorded. |
+| Save the current preset | Tried over USB (2026-12-05); confirmed on a real pedal by the maintainer (2026-12-17). |
+| Save as, new preset, reorder, delete | Tried over USB; saving presets confirmed by the maintainer (2026-12-17). |
+| Parallel routing | Allowed, and reasonably well tested on a real pedal (reported 2026-12-17). |
+| Connecting over Wi-Fi | Works on a real pedal (reported 2026-12-17). |
 | Wi-Fi join (Settings > Device) | The app's own join was tried on a pedal (2026-12-05) and the user reported it worked. Only the `DISCONNECTED` and `CONNECTED` states are known. |
-| Assign a CC to a controller | Tried over USB. What the pedal does with the CC afterwards has not been tested. |
-| Send an IR to an empty IR slot | Tried over USB (2026-12-06). The app cannot delete or rename an IR on the pedal. |
-| MIDI bridge (live writes) | Tried with a CC through the macOS IAC loopback over USB. A physical keyboard has not been tried. It runs on desktop and iPad (CoreMIDI), not Android. **Bluetooth MIDI…** (Apple's Bluetooth MIDI screen on iPad, Audio MIDI Setup on macOS) has not been tried with a real Bluetooth MIDI controller, on a real iPad or in the iOS Simulator. Listening on all inputs at once and the tuner on/off rule are untested with real controllers (see below). |
+| Assign a CC to a controller | Tried over USB; being tested further on a real pedal now (December 2026). What the pedal does with the CC afterwards has not been tested. |
+| Send an IR to an empty IR slot | Tried over USB (2026-12-06); confirmed by the maintainer (2026-12-17). |
+| Send NAM captures (`.nam`) and choose a capture | Tried over USB (2026-12-09) with amp captures; confirmed by the maintainer (2026-12-17). |
+| Rename, delete and reorder captures and IRs on the pedal | Tried over USB on the amp, drive and IR lists (2026-12-09). |
+| MIDI bridge (live writes) | Being tested on a real pedal now (December 2026); results to follow. Tried with a CC through the macOS IAC loopback over USB. A physical keyboard has not been tried. It runs on desktop and iPad (CoreMIDI), not Android. **Bluetooth MIDI…** (Apple's Bluetooth MIDI screen on iPad, Audio MIDI Setup on macOS) has not been tried with a real Bluetooth MIDI controller, on a real iPad or in the iOS Simulator. Listening on all inputs at once and the tuner on/off rule are untested with real controllers (see below). |
 | MIDI into the pedal's 3.5 mm jack | Not tried here. The app cannot send to it; the pedal's own CC and program change maps, and what a CC does through a controller, are unconfirmed. Its 3.5 mm MIDI output has no settings. |
 | Global EQ | Tried on a real pedal by the author (firmware 2.2.4). |
 
 ## Demo and simulator only
 
-- Choosing amp and drive captures on a pedal, and sending captures (`.nam`) to it.
 - Applying a snapshot, creating a preset from one, and importing a preset file.
 - Effect templates (visible, but recalling one is refused on a real pedal) and the whole-setup backup and restore (behind Development features).
 - Editing the CC and program numbers on Settings > MIDI (editable on screen; the app refuses the writes on a real pedal).

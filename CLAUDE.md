@@ -26,7 +26,7 @@ tools/semgrep.sh                        # security rules (see README)
 - Android: [docs/android.md](docs/android.md); releases: `/release <version>` (`.claude/skills/release`), hardware checks in [docs/release-checklist.md](docs/release-checklist.md)
 
 ## Rules that matter
-- Hardware writes are gated by one function, mirrored in the UI. New write capabilities start simulator-only and are enabled after a controlled test on the real pedal (write-policy.md). Parallel routing is allowed on hardware but only lightly tested (see write-policy.md).
+- Hardware writes are gated by one function, mirrored in the UI. New write capabilities start simulator-only and are enabled after a controlled test on the real pedal (write-policy.md). Parallel routing, NAM and IR sending, saving presets and Wi-Fi are confirmed on hardware; MIDI is being tested on the real unit (see write-policy.md).
 - Never print or log the licence key, `key`, `pwd`, `wifi` values or the full device id.
 - Do not commit, push or tag unless asked. A release tag must equal the version in `Cargo.toml`, `app/package.json` and `tauri.conf.json`.
 - Several sessions can share this checkout: check `git status`, leave other sessions' uncommitted files alone, never switch branches or push someone else's unfinished work.

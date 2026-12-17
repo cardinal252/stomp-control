@@ -33,7 +33,7 @@ The page lists exactly what your pedal does with each number. To set up a contro
 
 ![Assign a CC to a parameter: controller 1 moves Reverb Dry-Wet on CC 40](../screenshots/midi-assign-cc.png)
 
-Writing the controllers was confirmed over USB. What the pedal then does when it receives that CC has not been tested here. The app cannot send MIDI to the pedal's MIDI input itself; use your own MIDI interface or controller, with a cable or adapter that suits the 3.5 mm jack. Nothing here has been tried through that jack, and the pedal's settings have nothing for its MIDI output.
+Writing the controllers was confirmed over USB. MIDI is being tested on a real pedal now (December 2026), and this page will be updated with the results. Until then, what the pedal then does when it receives that CC has not been tested here. The app cannot send MIDI to the pedal's MIDI input itself; use your own MIDI interface or controller, with a cable or adapter that suits the 3.5 mm jack. Nothing here has been tried through that jack, and the pedal's settings have nothing for its MIDI output.
 
 **2. MIDI bridge: a controller plugged into your computer.** In the desktop and iPad apps (not Android or the browser demo), **Settings > MIDI > MIDI bridge (live)** listens on the MIDI input ports of your computer (every port is ticked; untick any you do not want) and writes each CC that matches a rule straight to a parameter on the pedal, over the connection you already use. There is no limit of three parameters.
 
