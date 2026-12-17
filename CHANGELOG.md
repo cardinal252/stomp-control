@@ -2,11 +2,18 @@
 
 ## Unreleased
 
-### Fixed
-- **The pedal's MIDI channel is shown as 1 to 16** (Settings > MIDI), not 0 to 15 as the pedal stores it. The value sent is unchanged: channel 1 is still the pedal's 0.
+## 0.9.11 - 2026-12-17
 
 ### Changed
+- **The app is now called Stomp Control** (window title, start screen in all seven languages, TONE3000 sign-in page, diagnostics and unit report, release titles). The project moved to `cardinal252/stomp-control`, and updates now come from there. The app's identifier is unchanged, so installs and settings carry over; updating from 0.9.10 relies on GitHub forwarding the old address.
 - **Effect templates work on a real pedal.** Templates are kept in the app only (the pedal has no such feature), and recalling or placing one sends ordinary effect settings and chain edits, which the pedal already accepts, so the app no longer refuses it. Not yet tried on a pedal.
+- **The guide says what has been confirmed on a real pedal** (2026-12-17): parallel routing, Wi-Fi, saving presets, and sending captures and IRs. MIDI into the pedal is still being tested.
+
+### Added
+- **The user guide is a website** with search and a getting-started page: [cardinal252.github.io/stomp-control](https://cardinal252.github.io/stomp-control/). The chapters are still the ones in `docs/guide`.
+
+### Fixed
+- **The pedal's MIDI channel is shown as 1 to 16** (Settings > MIDI), not 0 to 15 as the pedal stores it. The value sent is unchanged: channel 1 is still the pedal's 0.
 
 ## 0.9.10 - 2026-12-16
 
