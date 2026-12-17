@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- **The network scan waits longer for a slow pedal and says what it heard.** With nothing on USB, the start screen now listens up to 6 s for a pedal on the network while none has answered, as the Bluetooth scan does (3 s when a pedal is plugged in, so the list is not held up). Diagnostics now record why a network scan failed, how long it listened, and how many network services it heard, how many looked like a pedal and how many others carry a MAC address in their announcement (a hint that a unit announces itself under a name the app does not recognise). Counts only: other devices' names are never logged. Not yet tried on a real pedal or a Core or AMP Station.
+
 ## 0.9.11 - 2026-12-17
 
 ### Changed

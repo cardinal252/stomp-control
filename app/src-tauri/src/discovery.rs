@@ -17,6 +17,16 @@ pub(crate) struct Discovered {
 /// How long the network and Bluetooth scans listen.
 pub(crate) const SCAN_WAIT: Duration = Duration::from_secs(3);
 
+/// How long the network scan may listen while no pedal has answered: twice [`SCAN_WAIT`], unless a
+/// USB port was found.
+pub(crate) fn network_scan_longest(usb_found: bool) -> Duration {
+    if usb_found {
+        SCAN_WAIT
+    } else {
+        SCAN_WAIT * 2
+    }
+}
+
 /// Look for pedals on USB ports and the local network at once, and over Bluetooth when asked. A transport
 /// that is unavailable (no adapter, no network) just contributes nothing.
 // coverage: what the scans find needs real hardware or network announcements; `discovered` puts it together and is tested.
@@ -25,7 +35,12 @@ pub(crate) fn scan_devices(bluetooth: bool) -> Vec<Discovered> {
     let ports = stomp_core::serial::find_ports().unwrap_or_default();
     #[cfg(any(target_os = "ios", target_os = "android"))]
     let ports = Vec::new();
-    let wifi = std::thread::spawn(|| stomp_core::net::discover(SCAN_WAIT).unwrap_or_default());
+    // With nothing on USB, the network scan listens longer for a slow pedal (as Bluetooth does);
+    // with a pedal plugged in, it does not hold up the list. A failure is in the diagnostics log.
+    let longest = network_scan_longest(!ports.is_empty());
+    let wifi = std::thread::spawn(move || {
+        stomp_core::net::discover_up_to(SCAN_WAIT, longest).unwrap_or_default()
+    });
     // Bluetooth is only scanned on request: the first scan makes macOS ask for permission.
     #[cfg(not(target_os = "android"))]
     let ble = bluetooth
