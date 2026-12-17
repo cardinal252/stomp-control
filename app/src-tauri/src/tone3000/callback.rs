@@ -1,8 +1,8 @@
 //! The loopback redirect that receives the OAuth code after the user signs in in their browser.
 
 use super::*;
-pub(super) const PAGE_OK: &str = "<!doctype html><meta charset=utf-8><title>Signed in</title><body style=\"font:16px system-ui;margin:3em\"><h2>You are signed in to TONE3000</h2><p>You can close this tab and go back to StompStation Control.</p>";
-pub(super) const PAGE_FAIL: &str = "<!doctype html><meta charset=utf-8><title>Not signed in</title><body style=\"font:16px system-ui;margin:3em\"><h2>TONE3000 did not sign you in</h2><p>Go back to StompStation Control and try again.</p>";
+pub(super) const PAGE_OK: &str = "<!doctype html><meta charset=utf-8><title>Signed in</title><body style=\"font:16px system-ui;margin:3em\"><h2>You are signed in to TONE3000</h2><p>You can close this tab and go back to Stomp Control.</p>";
+pub(super) const PAGE_FAIL: &str = "<!doctype html><meta charset=utf-8><title>Not signed in</title><body style=\"font:16px system-ui;margin:3em\"><h2>TONE3000 did not sign you in</h2><p>Go back to Stomp Control and try again.</p>";
 
 pub(super) fn reply(s: &mut TcpStream, status: &str, body: &str) {
     let _ = write!(s, "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}", body.len());

@@ -1,6 +1,6 @@
-# StompStation Control
+# Stomp Control
 
-Cross-platform, automation-tested controller for the Sonulab StompStation PRO pedal (a replacement for the vendor's VoidX-Control). Rust core + Tauri 2 + Svelte 5, for desktop, iPad and Android. Public repo (`cardinal252/sonulab-control`, Apache-2.0): keep the neutral name and never redistribute vendor material (manual text, VoidX binaries or strings).
+Cross-platform, automation-tested controller for the Sonulab StompStation PRO pedal (a replacement for the vendor's VoidX-Control). Rust core + Tauri 2 + Svelte 5, for desktop, iPad and Android. Public repo (`cardinal252/stomp-control`, Apache-2.0): keep the neutral name and never redistribute vendor material (manual text, VoidX binaries or strings).
 
 ## Layout
 - `crates/core` (protocol, node tree, transports, built-in simulated pedal, write policy), `crates/cli` (`stompctl`), `crates/simserver` (`stompsim`), `crates/midi` (`stompmidi`, real MIDI sender/monitor)

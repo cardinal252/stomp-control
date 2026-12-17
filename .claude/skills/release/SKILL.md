@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a release of StompStation Control: /release <version> (for example /release 0.9.3). Commits pending work, runs the full test and quality audit, checks for bugs and leaks, updates the changelog and README, bumps the version, waits for CI, then pushes the tag. Only run when the user types /release.
+description: Cut a release of Stomp Control: /release <version> (for example /release 0.9.3). Commits pending work, runs the full test and quality audit, checks for bugs and leaks, updates the changelog and README, bumps the version, waits for CI, then pushes the tag. Only run when the user types /release.
 disable-model-invocation: true
 ---
 
