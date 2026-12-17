@@ -24,7 +24,7 @@ The gear in the toolbar opens the pedal's global settings, grouped by page: Inpu
 
 There are two ways to control the pedal with MIDI, and the app helps with both.
 
-**1. MIDI straight into the pedal.** The pedal has its own MIDI input (a 3.5 mm jack, with a 3.5 mm MIDI output beside it) and answers on the MIDI address set on the Settings > MIDI page (the screenshot above). Out of the box it acts on these messages:
+**1. MIDI straight into the pedal.** The pedal has its own MIDI input (a 3.5 mm jack, with a 3.5 mm MIDI output beside it) and answers on the MIDI address set on the Settings > MIDI page (the screenshot above), shown as channel 1 to 16. Out of the box it acts on these messages:
 - a control change (CC) with value 127 on its channel turns a block on or off (CC 1 to 16), or sets the global volume (CC 20); CC 21 and 22 step to the next and previous preset;
 - a program change selects a preset;
 - six *controllers* can each listen to one CC from 32 to 127 and move up to three parameters between a minimum and a maximum.

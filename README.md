@@ -42,6 +42,14 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.11
+
+- **New name: Stomp Control.** The project moved to [cardinal252/stomp-control](https://github.com/cardinal252/stomp-control); your settings carry over, and updates come from the new address.
+- **The user guide is a website**, with search and a getting-started page: [cardinal252.github.io/stomp-control](https://cardinal252.github.io/stomp-control/).
+- **Effect templates work on a real pedal** ([guide](docs/guide/presets-library.md)): templates are kept in the app, and recalling one sends ordinary effect settings. Not yet tried on a pedal.
+- **Settings > MIDI shows the pedal's MIDI channel as 1 to 16** ([guide](docs/guide/settings-midi.md)), not 0 to 15.
+- **The guide says what is confirmed on a real pedal** ([Known limits](docs/guide/limits.md)): parallel routing, Wi-Fi, saving presets, and sending captures and IRs.
+
 ## New in 0.9.10
 
 - **StompStation Core and AMP Station** ([guide](docs/guide/limits.md#other-units-core-and-amp-station)): the start screen's Bluetooth scan listens longer while it has not heard a pedal (a Core was missed by the old 3 s scan), and USB pedals are listed as "StompStation" until connected. Not yet tried with a Core.
