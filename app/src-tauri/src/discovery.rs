@@ -17,13 +17,13 @@ pub(crate) struct Discovered {
 /// How long the network and Bluetooth scans listen.
 pub(crate) const SCAN_WAIT: Duration = Duration::from_secs(3);
 
-/// How long the network scan may listen while no pedal has answered: twice [`SCAN_WAIT`], unless a
+/// How long the network scan may listen while no pedal has answered: three times [`SCAN_WAIT`] (9 s), unless a
 /// USB port was found.
 pub(crate) fn network_scan_longest(usb_found: bool) -> Duration {
     if usb_found {
         SCAN_WAIT
     } else {
-        SCAN_WAIT * 2
+        SCAN_WAIT * 3
     }
 }
 
@@ -35,7 +35,7 @@ pub(crate) fn scan_devices(bluetooth: bool) -> Vec<Discovered> {
     let ports = stomp_core::serial::find_ports().unwrap_or_default();
     #[cfg(any(target_os = "ios", target_os = "android"))]
     let ports = Vec::new();
-    // With nothing on USB, the network scan listens longer for a slow pedal (as Bluetooth does);
+    // With nothing on USB, the network scan listens longer for a slow pedal (up to 9 s; Bluetooth waits up to 6 s);
     // with a pedal plugged in, it does not hold up the list. A failure is in the diagnostics log.
     let longest = network_scan_longest(!ports.is_empty());
     let wifi = std::thread::spawn(move || {
