@@ -222,7 +222,6 @@ export const deEditor: Record<keyof typeof enEditor, string> = {
   "editor.panel.model2": "Modell 2",
   "editor.panel.selectBlock": "Wähle einen Block in der Signalkette.",
   "editor.sim.action": "Einstellungsaktionen gehen über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
-  "editor.sim.blockTemplate": "Das Abrufen einer Effektvorlage geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
   "editor.sim.controllers": "Das Zuweisen von Controllern geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
   "editor.sim.irUpload": "Das Hochladen von IRs geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
   "editor.sim.knobAssign": "Das Zuweisen von Reglern geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",

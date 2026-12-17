@@ -49,8 +49,11 @@ describe("knob assignment and preset store", () => {
 });
 
 describe("effect templates", () => {
-  it("are simulator only on a pedal until tried there (their writes are ordinary values, but the recall as a whole is not confirmed)", () => {
-    expect(hardwareBlock("sim", "blockTemplate")).toBeNull();
-    for (const src of ["usb", "ble", "wifi"]) expect(hardwareBlock(src, "blockTemplate")).toContain("simulator only");
+  it("have no gate of their own: a recall is ordinary block values, allowed on a pedal, and controller links stay refused", () => {
+    for (const src of ["usb", "ble", "wifi"]) {
+      expect(hardwareBlock(src, "value", "root\\app\\delay\\time")).toBeNull();
+      expect(hardwareBlock(src, "chain")).toBeNull();
+      expect(hardwareBlock(src, "value", "root\\app\\output\\pst\\ctl1\\src")).toContain("simulator only");
+    }
   });
 });

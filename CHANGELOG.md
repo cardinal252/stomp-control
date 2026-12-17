@@ -5,6 +5,9 @@
 ### Fixed
 - **The pedal's MIDI channel is shown as 1 to 16** (Settings > MIDI), not 0 to 15 as the pedal stores it. The value sent is unchanged: channel 1 is still the pedal's 0.
 
+### Changed
+- **Effect templates work on a real pedal.** Templates are kept in the app only (the pedal has no such feature), and recalling or placing one sends ordinary effect settings and chain edits, which the pedal already accepts, so the app no longer refuses it. Not yet tried on a pedal.
+
 ## 0.9.10 - 2026-12-16
 
 ### Added
@@ -29,7 +32,7 @@
 - **Unit report from the start screen** (*Trouble connecting?*): pick USB, Bluetooth or Wi-Fi and it reads the unit once without connecting the app and notes what failed, so a unit the app cannot use still gives something to send. Read only; refused while a unit is connected. Not yet tried on a real unit.
 
 ### Changed
-- **Five things are no longer behind Development features:** effect templates (Templates menu, the Library's Effects tab and the picker's Templates group), editing the CC numbers on Settings > MIDI, choosing a capture or IR (the model picker), the Settings > Chain actions, and the MIDI test. This only shows the controls: the write policy is unchanged, so on a real pedal the app still refuses a template recall, a CC edit and the MIDI test and says why (model select was already confirmed over USB). The Chain actions (Clear chain, Load default) are not built: they only say "Not enabled yet." The factory reset (Danger zone), Live knob assignment, whole-setup backup and the firmware card stay behind Development features.
+- **Five things are no longer behind Development features:** effect templates (Templates menu, the Library's Effects tab and the picker's Templates group), editing the CC numbers on Settings > MIDI, choosing a capture or IR (the model picker), the Settings > Chain actions, and the MIDI test. This only shows the controls: the write policy is unchanged, so on a real pedal the app still refuses a CC edit and the MIDI test and says why (model select was already confirmed over USB). The Chain actions (Clear chain, Load default) are not built: they only say "Not enabled yet." The factory reset (Danger zone), Live knob assignment, whole-setup backup and the firmware card stay behind Development features.
 - **The Pedal firmware card (Settings > About) is now a Development feature.** It shows only with *Development features* on, and the startup look at the vendor's page happens only then. The check itself is unchanged and still read-only.
 
 ## 0.9.7 - 2026-12-09

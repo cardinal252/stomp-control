@@ -273,14 +273,12 @@ export class UndoCompare {
 
   /**
    * Make the block at `target` sound like the template (only what differs). One undo step; leaves the preset edited.
-   * Models are only chosen in the simulator (they are listed as skipped on a pedal). Simulator only until tried on a pedal.
+   * Templates exist only in this app: the recall is ordinary value and model writes, each gated as usual by `#replay`.
    */
   async recallTemplate(entry: TemplateEntry, target: string): Promise<boolean> {
     const h = this.#host;
     const tree = h.tree();
     if (!tree || !h.requireEditing("recall effect templates")) return false;
-    const blocked = hardwareBlock(h.source(), "blockTemplate");
-    if (blocked) { h.setNotice(blocked); return false; }
     if (h.busy()) return false;
     let plan: ApplyPlan;
     try { plan = this.#allowedPlan(planRecall(tree, entry.template, target)); } catch (e) { h.setNotice(e instanceof Error ? e.message : String(e)); return false; }

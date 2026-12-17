@@ -3,7 +3,6 @@
 import { PICKER, blockName, type PickerEntry } from "./blocks";
 import { addTemplate, blockKind, captureTemplate, loadTemplates, saveTemplates, serializeTemplate, templateFileName, uniqueTemplateName, MAX_TEMPLATES, type BlockTemplate, type TemplateEntry } from "./blockTemplate";
 import { parseChain } from "./chain";
-import { hardwareBlock } from "./policy";
 import * as api from "./api";
 import type { Source } from "./api";
 import type { Tree } from "./model";
@@ -92,9 +91,12 @@ export class Templates {
     if (where) this.#host.setNotice(tr("library.savedTo", { where }));
     return where;
   }
-  /** Why a template cannot be recalled right now (hardware rules, editing lock), or null. */
+  /**
+   * Why a template cannot be recalled right now (the editing lock), or null. Templates exist only in this app; a recall is
+   * ordinary value writes (and a chain write when placing), each still gated on its own.
+   */
   blocked(): string | null {
-    return hardwareBlock(this.#host.source(), "blockTemplate") ?? (this.#host.editing() ? null : tr("library.needEditing"));
+    return this.#host.editing() ? null : tr("library.needEditing");
   }
   /**
    * Place a new block of the template's kind in the chain (an empty `slot`, or on `wire` with later blocks shifting) and
@@ -104,8 +106,6 @@ export class Templates {
     const h = this.#host;
     const tree = h.tree();
     if (!tree || !h.requireEditing("add effects")) return false;
-    const blocked = hardwareBlock(h.source(), "blockTemplate");
-    if (blocked) { h.setNotice(blocked); return false; }
     const pe = PICKER.find((p) => p.desc === entry.template.kind);
     if (!pe) { h.setNotice(tr("library.cannotPlace", { label: entry.template.label })); return false; }
     const had = new Set(parseChain(tree)?.slots ?? []);

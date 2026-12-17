@@ -8,7 +8,7 @@
  */
 import { t, type MessageKey } from "./i18n.svelte";
 
-export type WriteKind = "value" | "chain" | "model" | "presetSelect" | "presetSave" | "presetMove" | "presetStore" | "presetStoreAt" | "presetNew" | "presetDelete" | "knobAssign" | "controllerAssign" | "midiSend" | "modelUpload" | "modelEdit" | "irUpload" | "presetImport" | "blockTemplate" | "firmwareUpdate" | "action";
+export type WriteKind = "value" | "chain" | "model" | "presetSelect" | "presetSave" | "presetMove" | "presetStore" | "presetStoreAt" | "presetNew" | "presetDelete" | "knobAssign" | "controllerAssign" | "midiSend" | "modelUpload" | "modelEdit" | "irUpload" | "presetImport" | "firmwareUpdate" | "action";
 
 export const HEADPHONES = "root\\settings\\misc\\headp"; // enabled 2026-12-08 after a controlled USB write test
 export const TUNER_ON = "root\\settings\\tuner\\on_off";
@@ -28,7 +28,6 @@ const WHAT: Record<Exclude<WriteKind, "value" | "presetSelect" | "chain" | "pres
   midiSend: "editor.sim.midiSend",
   irUpload: "editor.sim.irUpload",
   presetImport: "editor.sim.presetImport",
-  blockTemplate: "editor.sim.blockTemplate",
   firmwareUpdate: "editor.sim.firmwareUpdate",
   action: "editor.sim.action",
 };

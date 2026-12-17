@@ -102,11 +102,9 @@ describe("effect templates", () => {
     store.setEditing(true);
   });
 
-  it("is simulator only on a pedal", async () => {
-    const e = store.saveTemplate(DELAY, "A")!;
+  it("is not refused on a pedal: templates live in the app and recall writes ordinary values", () => {
     (store as unknown as { source: string }).source = "usb";
-    expect(store.templateBlocked()).toMatch(/simulator only/);
-    expect(await store.recallTemplate(e, DELAY)).toBe(false);
+    expect(store.templateBlocked()).toBeNull();
     (store as unknown as { source: string }).source = "sim";
   });
 

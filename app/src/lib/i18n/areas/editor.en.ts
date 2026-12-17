@@ -221,7 +221,6 @@ export const enEditor = {
   "editor.panel.model2": "Model 2",
   "editor.panel.selectBlock": "Select a block in the signal chain.",
   "editor.sim.action": "Settings actions is simulator only on this connection (not confirmed on the pedal yet).",
-  "editor.sim.blockTemplate": "Recalling an effect template is simulator only on this connection (not confirmed on the pedal yet).",
   "editor.sim.controllers": "Assigning controllers is simulator only on this connection (not confirmed on the pedal yet).",
   "editor.sim.irUpload": "Uploading IRs is simulator only on this connection (not confirmed on the pedal yet).",
   "editor.sim.knobAssign": "Assigning knobs is simulator only on this connection (not confirmed on the pedal yet).",

@@ -222,7 +222,6 @@ export const csEditor: Record<keyof typeof enEditor, string> = {
   "editor.panel.model2": "Model 2",
   "editor.panel.selectBlock": "Vyberte blok v signálovém řetězci.",
   "editor.sim.action": "Akce Nastavení fungují při tomto připojení jen v simulátoru (na pedálu zatím nepotvrzeno).",
-  "editor.sim.blockTemplate": "Vyvolání šablony efektu funguje při tomto připojení jen v simulátoru (na pedálu zatím nepotvrzeno).",
   "editor.sim.controllers": "Přiřazování ovladačů funguje při tomto připojení jen v simulátoru (na pedálu zatím nepotvrzeno).",
   "editor.sim.irUpload": "Nahrávání IR funguje při tomto připojení jen v simulátoru (na pedálu zatím nepotvrzeno).",
   "editor.sim.knobAssign": "Přiřazování potenciometrů funguje při tomto připojení jen v simulátoru (na pedálu zatím nepotvrzeno).",
