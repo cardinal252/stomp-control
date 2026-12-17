@@ -7,7 +7,7 @@ use stomp_core::diag;
 /// What the report says about the app and where it runs. No device details.
 pub(crate) fn report_header() -> String {
     format!(
-        "StompStation Control {} ({}, {} {})\nbluetooth scan on open: {}",
+        "Stomp Control {} ({}, {} {})\nbluetooth scan on open: {}",
         env!("CARGO_PKG_VERSION"),
         if cfg!(debug_assertions) {
             "debug"
@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn the_header_names_the_app_and_nothing_about_the_pedal() {
         let h = report_header();
-        assert!(h.starts_with("StompStation Control "));
+        assert!(h.starts_with("Stomp Control "));
         assert!(h.contains(std::env::consts::OS));
     }
 
@@ -96,7 +96,7 @@ mod tests {
         diagnostics_set(true);
         assert!(diagnostics_enabled());
         let on = diagnostics_report();
-        assert!(on.contains("StompStation Control "), "{on}");
+        assert!(on.contains("Stomp Control "), "{on}");
         assert!(on.contains("bluetooth scan on open"), "{on}");
         // the header goes in as one line of the log, not several
         assert!(on.contains("; bluetooth scan on open"), "{on}");
@@ -105,7 +105,7 @@ mod tests {
         assert!(!diagnostics_enabled());
         // what was recorded can still be saved after switching off, and clearing empties it
         let off = diagnostics_report();
-        assert!(off.starts_with("StompStation Control "), "{off}");
+        assert!(off.starts_with("Stomp Control "), "{off}");
         assert!(!off.contains("; bluetooth scan on open"), "{off}");
     }
 

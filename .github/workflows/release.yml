@@ -66,7 +66,7 @@ jobs:
         run: |
           tag="$GITHUB_REF_NAME"
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --draft --title "StompStation Control $tag" \
+            gh release create "$tag" --draft --title "Stomp Control $tag" \
               --generate-notes
           fi
           echo "id=$(gh release view "$tag" --json databaseId -q .databaseId)" >> "$GITHUB_OUTPUT"
@@ -345,7 +345,7 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE secrets are not set; signing with a throwaway key (test installs only)."
             alias=throwaway; pw=throwaway
             keytool -genkeypair -keystore "$ks" -alias "$alias" -storepass "$pw" -keypass "$pw" \
-              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=StompStation Control test"
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Stomp Control test"
           fi
           out="$RUNNER_TEMP/stompstation-control-${{ needs.prepare.outputs.version }}-android.apk"
           "$tools/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"

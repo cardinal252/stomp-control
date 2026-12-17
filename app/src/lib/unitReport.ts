@@ -85,7 +85,7 @@ export function buildUnitReport(inp: ReportInput): string {
   const firmware = sys("_ver") || inp.info?.version || "";
   const lines: string[] = [];
   lines.push("StompStation unit report");
-  lines.push("Made by StompStation Control. Private values were removed before this file was made (see the end).");
+  lines.push("Made by Stomp Control. Private values were removed before this file was made (see the end).");
   lines.push("");
   lines.push(`app: ${inp.appVersion || "unknown"}${inp.platform ? ` (${inp.platform})` : ""}`);
   lines.push(`made: ${(inp.now ?? new Date()).toISOString()}`);

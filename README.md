@@ -1,10 +1,10 @@
-# StompStation Control
+# Stomp Control
 
-[![CI](https://github.com/cardinal252/sonulab-control/actions/workflows/ci.yml/badge.svg)](https://github.com/cardinal252/sonulab-control/actions/workflows/ci.yml)
-[![Coverage and E2E](https://github.com/cardinal252/sonulab-control/actions/workflows/coverage.yml/badge.svg)](https://github.com/cardinal252/sonulab-control/actions/workflows/coverage.yml)
-[![UI line coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cardinal252/sonulab-control/badges/ui-lines.json)](https://github.com/cardinal252/sonulab-control/actions/workflows/coverage.yml)
-[![UI branch coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cardinal252/sonulab-control/badges/ui-branches.json)](https://github.com/cardinal252/sonulab-control/actions/workflows/coverage.yml)
-[![Rust line coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cardinal252/sonulab-control/badges/rust-lines.json)](https://github.com/cardinal252/sonulab-control/actions/workflows/coverage.yml)
+[![CI](https://github.com/cardinal252/stomp-control/actions/workflows/ci.yml/badge.svg)](https://github.com/cardinal252/stomp-control/actions/workflows/ci.yml)
+[![Coverage and E2E](https://github.com/cardinal252/stomp-control/actions/workflows/coverage.yml/badge.svg)](https://github.com/cardinal252/stomp-control/actions/workflows/coverage.yml)
+[![UI line coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cardinal252/stomp-control/badges/ui-lines.json)](https://github.com/cardinal252/stomp-control/actions/workflows/coverage.yml)
+[![UI branch coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cardinal252/stomp-control/badges/ui-branches.json)](https://github.com/cardinal252/stomp-control/actions/workflows/coverage.yml)
+[![Rust line coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cardinal252/stomp-control/badges/rust-lines.json)](https://github.com/cardinal252/stomp-control/actions/workflows/coverage.yml)
 
 An open, cross-platform, unofficial companion app for the StompStation PRO pedal (an alternative to VoidX-Control).
 Targets: macOS, Windows, Linux, iPad and Android (see [platform status](docs/guide/limits.md#platforms)). See [PLAN.md](PLAN.md) for the roadmap and
@@ -12,7 +12,7 @@ Targets: macOS, Windows, Linux, iPad and Android (see [platform status](docs/gui
 
 ## Install
 
-Download the latest build from the [Releases page](https://github.com/cardinal252/sonulab-control/releases/latest)
+Download the latest build from the [Releases page](https://github.com/cardinal252/stomp-control/releases/latest)
 and pick the file for your system:
 
 | System | File |

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
   <key>NSBluetoothAlwaysUsageDescription</key>
-  <string>StompStation Control uses Bluetooth to connect to your StompStation pedal and to Bluetooth MIDI controllers.</string>
+  <string>Stomp Control uses Bluetooth to connect to your StompStation pedal and to Bluetooth MIDI controllers.</string>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>StompStation Control connects to your StompStation pedal over your local network.</string>
+  <string>Stomp Control connects to your StompStation pedal over your local network.</string>
   <key>NSBonjourServices</key>
   <array>
     <string>_http._tcp</string>

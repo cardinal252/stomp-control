@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "StompStation Control",
+        "title": "Stomp Control",
         "width": 1280,
         "height": 820,
         "minWidth": 900,
@@ -45,7 +45,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgxNEZFM0VDNjM3NDQwMUIKUldRYlFIUmo3T05QZ2VDSWNKaVQzb1ZXTFRzcVRMRjRvN244ZXdmRFE1VndIRzhRblYxSmRiTEIK",
       "endpoints": [
-        "https://github.com/cardinal252/sonulab-control/releases/latest/download/latest.json"
+        "https://github.com/cardinal252/stomp-control/releases/latest/download/latest.json"
       ]
     }
   }

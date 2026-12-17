@@ -1,4 +1,4 @@
-# StompStation Control: user guide
+# Stomp Control: user guide
 
 Back to the [project README](../../README.md). The guide is split by task:
 

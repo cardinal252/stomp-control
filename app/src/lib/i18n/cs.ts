@@ -46,7 +46,7 @@ const base: Record<BaseKey, string> = {
   "source.wifi": "Wi-Fi",
   "source.sim": "Demo",
 
-  "connect.title": "StompStation Control",
+  "connect.title": "Stomp Control",
   "connect.looking": "Hledám váš StompStation…",
   "connect.found": "Nalezeno",
   "connect.none": "Zatím nic nenalezeno",

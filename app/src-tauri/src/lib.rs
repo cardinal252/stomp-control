@@ -145,7 +145,7 @@ pub fn run() {
             disconnect
         ])
         .run(tauri::generate_context!())
-        .expect("error while running StompStation Control");
+        .expect("error while running Stomp Control");
 }
 
 #[cfg(test)]

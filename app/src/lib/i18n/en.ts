@@ -46,7 +46,7 @@ const base = {
   "source.wifi": "Wi-Fi",
   "source.sim": "Demo",
 
-  "connect.title": "StompStation Control",
+  "connect.title": "Stomp Control",
   "connect.looking": "Looking for your StompStation…",
   "connect.found": "Found",
   "connect.none": "Nothing found yet",
