@@ -655,6 +655,38 @@ fn the_first_pedal_found_is_used() {
 }
 
 #[test]
+fn a_remembered_address_that_no_longer_answers_falls_back_to_the_search() {
+    use stomp_core::net::Found;
+    let found = |a: &str| Found {
+        name: "StompStation".into(),
+        key: None,
+        address: a.into(),
+    };
+    // a closed port on this machine stands in for a pedal that has moved
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let stale = closed.local_addr().unwrap().to_string();
+    drop(closed);
+    let memory = WifiMemory {
+        last: Some(stale.clone()),
+        ports: vec![],
+    };
+    let mut searched = false;
+    let got = wifi_address_with(Some(&stale), &memory, |_| {
+        searched = true;
+        vec![found("192.168.1.30:8080")]
+    });
+    assert_eq!(got.unwrap(), "192.168.1.30:8080");
+    assert!(searched);
+    // nothing found either: the usual message, not a failed connect to the old address
+    assert!(wifi_address_with(Some(&stale), &memory, |_| vec![])
+        .unwrap_err()
+        .starts_with("No pedal found"));
+    // an address the user typed (not the remembered one) is used without asking it first
+    let typed = wifi_address_with(Some("10.0.0.9:5555"), &memory, |_| panic!("no search"));
+    assert_eq!(typed.unwrap(), "10.0.0.9:5555");
+}
+
+#[test]
 fn refresh_needs_a_session_and_marks_a_dead_link() {
     assert_eq!(refresh_in(None).unwrap_err(), "not connected");
     assert!(refresh_in(Some(&mut session())).is_ok());

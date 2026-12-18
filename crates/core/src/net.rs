@@ -182,8 +182,8 @@ pub enum Probe {
     Pedal(Found),
 }
 
-/// Ask `addr` for its name, read-only: connect within `connect`, send `read root\sys\_name` and
-/// give the reply `reply` in all. Nothing else is read (not the device id).
+/// Ask `addr` for its name, read-only: connect within `connect`, send one `read` of `root\sys\_name` and
+/// `root\sys\_id`, and give the reply `reply` in all. The id only becomes a [`unit_key`] and is never kept.
 pub fn probe(addr: SocketAddr, connect: Duration, reply: Duration) -> Probe {
     let Ok(stream) = TcpStream::connect_timeout(&addr, connect) else {
         return Probe::Closed;
@@ -415,7 +415,52 @@ fn browse(wait: Duration, longest: Duration) -> Result<Vec<Found>> {
     Ok(found)
 }
 
-/// The private IPv4 networks this machine is on, as (own address, netmask).
+/// Whether an interface could be the network a pedal is on. VPN tunnels, containers and virtual machines
+/// also get private addresses (a work VPN's 10.x, a Docker bridge), and asking 253 hosts there for a pedal
+/// is slow at best and looks like a port scan at worst, so they are left out by name.
+pub fn is_sweepable_interface(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    const PREFIXES: [&str; 20] = [
+        "utun",
+        "tun",
+        "tap",
+        "wg",
+        "ppp",
+        "ipsec",
+        "gif",
+        "stf",
+        "docker",
+        "br-",
+        "veth",
+        "vmnet",
+        "vboxnet",
+        "virbr",
+        "zt",
+        "tailscale",
+        "awdl",
+        "llw",
+        "bridge",
+        "anpi",
+    ];
+    const ANYWHERE: [&str; 9] = [
+        "vethernet",
+        "virtualbox",
+        "vmware",
+        "hyper-v",
+        "wireguard",
+        "tailscale",
+        "openvpn",
+        "tap-",
+        "zerotier",
+    ];
+    !PREFIXES.iter().any(|p| n.starts_with(p)) && !ANYWHERE.iter().any(|w| n.contains(w))
+}
+
+/// At most this many networks are swept, so a sweep stays a few seconds.
+pub const SWEEP_NETS: usize = 2;
+
+/// The private IPv4 networks this machine is on, as (own address, netmask), without tunnels and virtual
+/// interfaces ([`is_sweepable_interface`]).
 #[cfg(feature = "wifi")]
 pub fn local_networks() -> Vec<(std::net::Ipv4Addr, std::net::Ipv4Addr)> {
     let Ok(ifs) = if_addrs::get_if_addrs() else {
@@ -424,6 +469,7 @@ pub fn local_networks() -> Vec<(std::net::Ipv4Addr, std::net::Ipv4Addr)> {
     let mut nets: Vec<_> = ifs
         .into_iter()
         .filter(|i| !i.is_loopback())
+        .filter(|i| is_sweepable_interface(&i.name))
         .filter_map(|i| match i.addr {
             if_addrs::IfAddr::V4(v4) if v4.ip.is_private() => Some((v4.ip, v4.netmask)),
             _ => None,
@@ -432,6 +478,19 @@ pub fn local_networks() -> Vec<(std::net::Ipv4Addr, std::net::Ipv4Addr)> {
     nets.sort();
     nets.dedup();
     nets
+}
+
+/// The ports to sweep: no 0, no repeats (the first one kept, so the most recent stays first), at most
+/// [`SWEEP_PORTS`].
+pub fn sweep_ports(ports: &[u16]) -> Vec<u16> {
+    let mut out: Vec<u16> = Vec::new();
+    for &p in ports {
+        if p != 0 && !out.contains(&p) {
+            out.push(p);
+        }
+    }
+    out.truncate(SWEEP_PORTS);
+    out
 }
 
 /// How many addresses a sweep asks at once.
@@ -444,10 +503,9 @@ pub const SWEEP_PORTS: usize = 4;
 /// do not get through; the ports come from earlier announcements or addresses that worked.
 #[cfg(feature = "wifi")]
 pub fn sweep(ports: &[u16]) -> Vec<Found> {
-    let mut ports: Vec<u16> = ports.iter().copied().filter(|&p| p != 0).collect();
-    ports.dedup();
-    ports.truncate(SWEEP_PORTS);
-    let nets = local_networks();
+    let ports = sweep_ports(ports);
+    let mut nets = local_networks();
+    nets.truncate(SWEEP_NETS);
     let targets: Vec<SocketAddr> = nets
         .iter()
         .flat_map(|&(ip, mask)| sweep_hosts(ip, mask))
@@ -520,6 +578,44 @@ pub fn sweep_targets(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tunnels_and_virtual_interfaces_are_not_swept() {
+        for ok in [
+            "en0", "en1", "eth0", "wlan0", "wlp2s0", "Wi-Fi", "Ethernet", "WLAN",
+        ] {
+            assert!(is_sweepable_interface(ok), "{ok}");
+        }
+        for no in [
+            "utun3",
+            "tun0",
+            "wg0",
+            "ppp0",
+            "docker0",
+            "br-1a2b",
+            "veth12",
+            "vmnet8",
+            "vboxnet0",
+            "virbr0",
+            "bridge100",
+            "tailscale0",
+            "zt7nnig26",
+            "awdl0",
+            "vEthernet (WSL)",
+            "VirtualBox Host-Only Network",
+            "VMware Network Adapter VMnet1",
+            "OpenVPN TAP-Windows6",
+        ] {
+            assert!(!is_sweepable_interface(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn sweep_ports_drop_zero_and_repeats_keeping_the_order() {
+        assert_eq!(sweep_ports(&[8080, 0, 80, 8080, 81]), [8080, 80, 81]);
+        assert_eq!(sweep_ports(&[1, 2, 3, 4, 5, 1]), [1, 2, 3, 4]);
+        assert!(sweep_ports(&[0]).is_empty());
+    }
 
     #[test]
     fn addresses_need_a_port() {

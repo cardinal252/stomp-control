@@ -30,8 +30,8 @@ pub(crate) fn network_scan_longest(usb_found: bool, patient: bool) -> Duration {
 }
 
 /// How long the last Wi-Fi address may take to answer when it is tried directly.
-const DIRECT_CONNECT: Duration = Duration::from_millis(1500);
-const DIRECT_REPLY: Duration = Duration::from_millis(1500);
+pub(crate) const DIRECT_CONNECT: Duration = Duration::from_millis(1500);
+pub(crate) const DIRECT_REPLY: Duration = Duration::from_millis(1500);
 
 /// Pedals on the network: the ones announcing themselves over mDNS (listening for `wait`, up to
 /// `longest` while none answers), plus the last address that connected, asked directly at the same
