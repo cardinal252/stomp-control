@@ -110,12 +110,42 @@ pub(crate) const DISCOVERY_WAIT: Duration = Duration::from_secs(5);
 /// The address to use for Wi-Fi: the one the user typed, else the first pedal found on the network
 /// (announcing itself, at the last address that worked, or by a sweep on known ports).
 pub(crate) fn wifi_address(address: Option<&str>, memory: &WifiMemory) -> Result<String, String> {
+    // coverage: finding needs a real network; `wifi_address_with`, `first_pedal` and the parts of `find_wifi` are tested.
+    wifi_address_with(address, memory, |m| {
+        find_wifi(m, DISCOVERY_WAIT, DISCOVERY_WAIT, true)
+    })
+}
+
+/// [`wifi_address`] with the network search passed in. The start screen fills in the remembered address,
+/// so that one is checked first: when the pedal has moved (a new DHCP address), it does not answer as a
+/// pedal and the search runs instead of a connect that can only fail. An address the user typed is used as is.
+pub(crate) fn wifi_address_with(
+    address: Option<&str>,
+    memory: &WifiMemory,
+    find: impl FnOnce(&WifiMemory) -> Vec<stomp_core::net::Found>,
+) -> Result<String, String> {
     if let Some(a) = address.map(str::trim).filter(|a| !a.is_empty()) {
-        return Ok(a.to_string());
+        let remembered = memory.last.as_deref().map(str::trim) == Some(a);
+        if !remembered || last_address_answers(a) {
+            return Ok(a.to_string());
+        }
+        stomp_core::diag::log(
+            "wifi",
+            "the remembered address did not answer as a pedal: looking on the network",
+        );
     }
     stomp_core::progress::stage("Looking for the pedal on the network");
-    // coverage: finding needs a real network; `first_pedal` and the parts of `find_wifi` are tested.
-    first_pedal(find_wifi(memory, DISCOVERY_WAIT, DISCOVERY_WAIT, true))
+    first_pedal(find(memory))
+}
+
+/// Whether the remembered `ip:port` answers as a pedal (read-only, see `stomp_core::net::probe`).
+fn last_address_answers(address: &str) -> bool {
+    address.parse::<std::net::SocketAddr>().is_ok_and(|addr| {
+        matches!(
+            stomp_core::net::probe(addr, DIRECT_CONNECT, DIRECT_REPLY),
+            stomp_core::net::Probe::Pedal(_)
+        )
+    })
 }
 
 pub(crate) fn first_pedal(found: Vec<stomp_core::net::Found>) -> Result<String, String> {

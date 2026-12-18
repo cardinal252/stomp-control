@@ -21,6 +21,7 @@ and the factory reset stay hidden: if those two show with Development features o
 ## Connect
 - [ ] After connecting over Wi-Fi once, restart the app: the address box shows that address. With mDNS blocked (or the pedal's announcement not heard) and USB unplugged, the start screen still lists the pedal (last address or sweep); the diagnostics log has the `sweep of ... pedal(s)` line
 - [ ] With USB unplugged and the pedal on Wi-Fi, the start screen lists it (the scan listens up to 9 s while nothing answers); with Diagnostics on, the log has a `wifi` line `scan listened ... heard N _http._tcp service(s), 1 like a pedal` and no other device names
+- [ ] With Diagnostics on, scan with the pedal on USB: the log has `serial ports: N usb` and a `usb serial port ...: recognised as a pedal` line, with no serial number or port name
 - [ ] Connect via USB: the preset list and chain appear; the About page shows a masked id (last four characters only)
 - [ ] Disconnect and reconnect works; Disconnect with unsaved edits asks first
 
@@ -82,7 +83,7 @@ and the factory reset stay hidden: if those two show with Development features o
 
 ## Other units (only if one is at hand; none is owned by the developer)
 - [ ] StompStation Core: start screen lists it over Bluetooth within 6 s; connect over USB and Bluetooth; presets numbered without banks; diagnostics log has `unit` lines
-- [ ] AMP Station: the chain shows its nine effects with a "fixed order" tag; selecting the amp opens its model picker; nothing can be moved or removed; Settings > About explains why there is no firmware check
+- [ ] AMP Station: the chain shows its nine effects with a "fixed order" tag; selecting the amp opens its model picker; nothing can be moved or removed; Settings > About explains why there is no firmware check; the diagnostics log says it has no Wi-Fi settings, and the next start screen scan says `network scan kept short` (USB unplugged)
 
 ## Platforms not covered by this checklist
 iPad (Bluetooth or Wi-Fi), Windows and Linux are built in CI but untested on hardware. The Android APK is built in CI and has never been run on a device ([android.md](android.md)). Languages other than English are machine-made drafts ([i18n.md](i18n.md)); switch Settings > Theme > Language to one and check the footer and Live for clipped text if the UI changed.
