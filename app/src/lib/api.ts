@@ -26,9 +26,10 @@ let demoBase = new Map<string, unknown>();
 export interface Discovered { source: Exclude<Source, "sim">; name: string; address: string | null; /** dBm where the scan reports it (Bluetooth only). */ signal?: number | null }
 
 /** Look for pedals over USB and on the network, and over Bluetooth when `bluetooth` is set (the first
- * Bluetooth scan makes the system ask for permission, so it is only done on request). Empty in the browser build. */
-export async function scan(bluetooth = false): Promise<Discovered[]> {
-  return inTauri() ? invoke<Discovered[]>("scan", { bluetooth }) : [];
+ * Bluetooth scan makes the system ask for permission, so it is only done on request). With `patient` false the
+ * network scan does not wait longer for a slow pedal (the unit expected has no Wi-Fi). Empty in the browser build. */
+export async function scan(bluetooth = false, patient = true): Promise<Discovered[]> {
+  return inTauri() ? invoke<Discovered[]>("scan", { bluetooth, patient }) : [];
 }
 
 /** `address` (`host:port`) is only used for Wi-Fi; without it the pedal is found on the network. */

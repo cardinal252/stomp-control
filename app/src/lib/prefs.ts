@@ -19,6 +19,11 @@ export const saveControlStyle = (v: ControlStyle) => set("stomp.controlStyle", v
 export const loadSidebar = (device: string): boolean => get(`stomp.sidebar.${device}`) !== "hidden";
 export const saveSidebar = (device: string, open: boolean) => set(`stomp.sidebar.${device}`, open ? "shown" : "hidden");
 
+/** Whether the last real unit connected has Wi-Fi settings (an AMP Station has none). When it has none, the start
+ * screen does not wait the longer 9 s for it on the network. Unknown (nothing connected yet) counts as having Wi-Fi. */
+export const loadLastUnitHasWifi = (): boolean => get("stomp.lastUnitWifi") !== "none";
+export const saveLastUnitHasWifi = (has: boolean) => set("stomp.lastUnitWifi", has ? "yes" : "none");
+
 /** The preset summary under the preset list can be dismissed; the choice is remembered. Defaults to shown. */
 export const loadSummaryShown = (): boolean => get("stomp.presetSummary") !== "hidden";
 export const saveSummaryShown = (on: boolean) => set("stomp.presetSummary", on ? "shown" : "hidden");

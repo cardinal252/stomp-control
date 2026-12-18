@@ -166,7 +166,7 @@ fn the_tuner_poll_starts_emits_and_stops_through_the_commands() {
 
 #[test]
 fn scanning_through_the_command_works_without_bluetooth() {
-    let found = run(scan(false)).unwrap();
+    let found = run(scan(false, None)).unwrap(); // None: the patient default
     assert!(found.iter().all(|d| d.source != "ble"));
 }
 

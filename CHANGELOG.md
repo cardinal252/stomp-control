@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+- **Diagnostics list every USB serial port the scan sees**, with its USB vendor and product IDs, maker and product name, and whether the app recognised it as a pedal. A unit that uses another USB chip, or needs a driver, now shows up in a user's log instead of being invisible. Serial numbers and port names are never logged. Not yet tried with a Core or AMP Station.
+- **Diagnostics say whether the connected unit has Wi-Fi settings.** An AMP Station has none, so it can never be found on the network.
+
+### Changed
+- **The start screen does not wait 9 s on the network for a unit without Wi-Fi.** When the last unit connected (not the simulator) had no Wi-Fi settings, the network scan listens 3 s as when a pedal is on USB, and the log says why. The app's periodic look for other connections does the same for the unit that is connected.
+
 ## 0.9.12 - 2026-12-17
 
 ### Changed

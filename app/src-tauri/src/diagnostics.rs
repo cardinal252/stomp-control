@@ -110,6 +110,22 @@ mod tests {
     }
 
     #[test]
+    fn a_scan_logs_the_usb_ports_and_a_short_network_wait() {
+        let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        diagnostics_set(true);
+        let _ = crate::discovery::scan_devices(false, false);
+        let log = diagnostics_report();
+        diagnostics_clear();
+        diagnostics_set(false);
+        assert!(log.contains("scan  serial ports: "), "{log}");
+        // with a pedal on USB the wait is short anyway, and nothing is said about it
+        assert!(
+            log.contains("network scan kept short") || log.contains("recognised as a pedal"),
+            "{log}"
+        );
+    }
+
+    #[test]
     fn a_connect_logs_the_unit_and_how_it_differs_from_the_pro() {
         let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         diagnostics_set(true);

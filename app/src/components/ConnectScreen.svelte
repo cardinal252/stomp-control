@@ -7,6 +7,7 @@
   import UnitReport from "./UnitReport.svelte";
   import { fastest, signalLevel } from "../lib/transports";
   import { availableSources, bluetoothDefault, inTauri, scan, type Discovered } from "../lib/api";
+  import { loadLastUnitHasWifi } from "../lib/prefs";
   const desktop = inTauri();
   let address = $state("");
   const busy = $derived(store.status === "connecting");
@@ -40,7 +41,7 @@
     if (scanning || (busy && !force)) return;
     scanning = true;
     withBluetooth = bluetooth;
-    try { found = await scan(bluetooth); } catch { found = []; }
+    try { found = await scan(bluetooth, loadLastUnitHasWifi()); } catch { found = []; }
     scanned = true;
     scanning = false;
   }

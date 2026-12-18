@@ -12,6 +12,13 @@ describe("preferences", () => {
     expect([p.loadSidebar("d"), p.loadDevMode(), p.loadTheme()]).toEqual([true, false, "dark"]);
   });
 
+  it("remembers whether the last unit had Wi-Fi, assuming it did until told", () => {
+    expect(p.loadLastUnitHasWifi()).toBe(true);
+    p.saveLastUnitHasWifi(false);
+    expect(p.loadLastUnitHasWifi()).toBe(false);
+    p.saveLastUnitHasWifi(true);
+    expect(p.loadLastUnitHasWifi()).toBe(true);
+  });
   it("survives blocked storage", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });

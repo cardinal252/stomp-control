@@ -15,6 +15,8 @@ export const TUNER_ON = "root\\settings\\tuner\\on_off";
 export const TUNER_REF = "root\\settings\\tuner\\tuner\\ref";
 
 /** The only `root\sys` nodes allowed on a pedal: the Wi-Fi network name and password. */
+/** The Wi-Fi settings folder: a unit without it (an AMP Station) cannot be on the network. */
+export const WIFI_SETTINGS = "root\\sys\\wifi";
 export const WIFI_SSID = "root\\sys\\wifi\\ssid";
 export const WIFI_PASSWORD = "root\\sys\\wifi\\password";
 

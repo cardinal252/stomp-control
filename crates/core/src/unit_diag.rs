@@ -44,6 +44,20 @@ fn text(tree: &Tree, path: &str) -> String {
         .to_string()
 }
 
+/// Whether `unit` has the PRO's Wi-Fi settings, said without naming their path (the log drops any line that does).
+/// The app also keeps this to cut the start screen's network wait for a unit that cannot be on the network.
+pub fn has_wifi(unit: &Tree) -> bool {
+    unit.get("root\\sys\\wifi").is_some()
+}
+
+fn network_line(unit: &Tree) -> &'static str {
+    if has_wifi(unit) {
+        "network: this unit has Wi-Fi settings"
+    } else {
+        "network: this unit has no Wi-Fi settings, so it cannot be found or connected over the network"
+    }
+}
+
 /// The lines to log about `unit`, compared with `reference` (the PRO's tree).
 pub fn describe(unit: &Tree, reference: &Tree) -> Vec<String> {
     let mut out = vec![format!(
@@ -53,6 +67,7 @@ pub fn describe(unit: &Tree, reference: &Tree) -> Vec<String> {
         text(unit, "root\\sys\\_arch"),
         unit.len()
     )];
+    out.push(network_line(unit).into());
     for p in unit.skipped() {
         out.push(format!("skipped (not valid JSON): {p}"));
     }
@@ -137,6 +152,7 @@ root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n";
             lines[0],
             "unit: name StompStation CORE, firmware 1.0.8, arch ?, 12 nodes"
         );
+        assert!(lines[1].starts_with("network: this unit has no Wi-Fi settings"));
         assert!(all.contains("skipped (not valid JSON): root\\ctl\\src"));
         assert!(all.contains(
             "only here: root\\settings\\misc\\out_mode: enum [STEREO, MONO] \"Output mode\""
@@ -151,6 +167,23 @@ root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n";
         for private in ["My secret song", "Nat's pedal", "3.5", "MONO\"", "def"] {
             assert!(!all.contains(private), "{private} leaked: {all}");
         }
+    }
+
+    #[test]
+    fn the_network_line_says_whether_the_unit_has_wifi_and_survives_the_log_filter() {
+        let pro = Tree::from_browse(include_str!("../../../tests/fixtures/pro_tree.txt")).unwrap();
+        let amp = Tree::from_browse(include_str!("../../../tests/fixtures/amp_station_tree.txt"))
+            .unwrap();
+        assert!(has_wifi(&pro));
+        assert!(!has_wifi(&amp));
+        for t in [&pro, &amp] {
+            let line = network_line(t);
+            assert_eq!(crate::diag::safe(line), line);
+        }
+        assert_eq!(
+            describe(&pro, &pro)[1],
+            "network: this unit has Wi-Fi settings"
+        );
     }
 
     #[test]

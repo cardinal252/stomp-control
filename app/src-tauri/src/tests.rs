@@ -806,13 +806,16 @@ fn the_tuner_poll_reports_a_failed_read_and_ends() {
 
 #[test]
 fn the_network_scan_waits_longer_only_when_nothing_is_on_usb() {
-    assert_eq!(network_scan_longest(true), SCAN_WAIT);
-    assert_eq!(network_scan_longest(false), SCAN_WAIT * 3);
+    assert_eq!(network_scan_longest(true, true), SCAN_WAIT);
+    assert_eq!(network_scan_longest(false, true), SCAN_WAIT * 3);
+    // the last unit had no Wi-Fi: no point waiting for it on the network
+    assert_eq!(network_scan_longest(false, false), SCAN_WAIT);
+    assert_eq!(network_scan_longest(true, false), SCAN_WAIT);
 }
 
 #[test]
 fn scanning_without_bluetooth_lists_usb_and_wifi_only() {
-    let found = scan_devices(false);
+    let found = scan_devices(false, false);
     assert!(found
         .iter()
         .all(|d| d.source == "usb" || d.source == "wifi"));

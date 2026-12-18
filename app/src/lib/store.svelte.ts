@@ -8,8 +8,8 @@ import type { ValueChange } from "./model";
 import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
-import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle } from "./prefs";
-import { hardwareBlock } from "./policy";
+import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle } from "./prefs";
+import { hardwareBlock, WIFI_SETTINGS } from "./policy";
 import { t, type MessageKey } from "./i18n.svelte";
 import { bandResetChanges, type BandReset } from "./eqBand";
 import { UndoCompare } from "./undo.svelte";
@@ -348,6 +348,7 @@ class AppStore {
       this.dirty = false;
       this.#resetHistory();
       this.setlists = loadSetlists(snap.name);
+      if (snap.source !== "sim") saveLastUnitHasWifi(tree.get(WIFI_SETTINGS) !== undefined);
       this.editing = true;
       this.status = "connected";
       this.#startPolling();
@@ -371,7 +372,7 @@ class AppStore {
     this.#looking = true; // a look takes seconds: never start a second one on top of it
     try {
       const bluetooth = this.source !== "ble" && (await api.bluetoothDefault()) === true;
-      const found = await api.scan(bluetooth).catch(() => null);
+      const found = await api.scan(bluetooth, this.tree?.get(WIFI_SETTINGS) !== undefined).catch(() => null);
       if (found === null || this.status !== "connected" || this.switching) return;
       this.looked = { found, checked: true, bluetooth };
       this.lastLookAt = Date.now();
