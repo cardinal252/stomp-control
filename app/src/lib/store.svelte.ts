@@ -353,7 +353,8 @@ class AppStore {
       this.dirty = false;
       this.#resetHistory();
       this.setlists = loadSetlists(snap.name);
-      if (snap.source !== "sim") saveLastUnitHasWifi(tree.get(WIFI_SETTINGS) !== undefined);
+      // A unit reached over Wi-Fi has Wi-Fi whatever its tree shows (an AMP Station, 2026-12-18 log).
+      if (snap.source !== "sim") saveLastUnitHasWifi(snap.source === "wifi" || tree.get(WIFI_SETTINGS) !== undefined);
       this.editing = true;
       this.status = "connected";
       this.#startPolling();

@@ -1048,6 +1048,8 @@ describe("looking for other transports", () => {
     expect(scan).toHaveBeenLastCalledWith(false, false);
     await connectAs("sim"); // the simulator is not a unit: what was remembered stays
     expect(loadLastUnitHasWifi()).toBe(false);
+    await connectAs("wifi", noWifi); // reached over Wi-Fi (an AMP Station): it has Wi-Fi, settings or not
+    expect(loadLastUnitHasWifi()).toBe(true);
     localStorage.removeItem("stomp.lastUnitWifi");
   });
   it("is every 45 seconds, not every few", () => {

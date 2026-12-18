@@ -32,8 +32,18 @@ export interface Snapshot {
 const APP = "root\\app\\";
 /** The preset slot, the chain and the controllers are handled separately or never written as plain values. */
 const skipPath = (path: string) => path === "root\\app\\preset" || path === ROUTER || /\\ctl\d+\\/i.test(path) || /\\ctl\d+$/i.test(path);
-/** Not part of a preset's sound: global volume and tempo live under `root\app\output` but belong to the device. */
-const globalPath = (path: string) => path === "root\\app\\output\\vol" || path === "root\\app\\output\\tempo_bpm";
+/**
+ * Not part of a preset's sound: global volume and tempo live under `root\app\output` but belong to the device.
+ * The AMP Station names its global tempo `output\tempo` ("Global TEMPO", like the PRO's `tempo_bpm`) and has an
+ * `output\aux` ("IN 2 Volume") that held the same value in all 30 presets of a user's backup (firmware 2.5.1).
+ */
+const GLOBAL_PATHS = new Set([
+  "root\\app\\output\\vol",
+  "root\\app\\output\\tempo_bpm",
+  "root\\app\\output\\tempo",
+  "root\\app\\output\\aux",
+]);
+const globalPath = (path: string) => GLOBAL_PATHS.has(path);
 
 /** Whether a node's value belongs in a snapshot as a plain value. */
 export const isSnapshotValue = (n: Node) => n.path.startsWith(APP) && isEditable(n) && !skipPath(n.path) && !globalPath(n.path);
@@ -158,6 +168,7 @@ export function planApply(tree: Tree, snap: Snapshot): ApplyPlan {
     }
   }
   for (const [path, value] of Object.entries(snap.values)) {
+    if (globalPath(path)) continue; // older snapshots may hold a global (the AMP Station's tempo): never overwrite it
     try {
       const v = validateWrite(tree, path, value) as number | string;
       if (!same(tree.get(path)!.value, v)) plan.writes.push({ path, value: v });

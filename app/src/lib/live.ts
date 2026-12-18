@@ -15,6 +15,18 @@ export const DEFAULT_KNOBS = [
   "root\\app\\amp\\gain",
 ] as const;
 
+/**
+ * Where a default knob's parameter is looked for when the amp lacks it. The AMP Station's amp has only
+ * gain; its tone controls are in its fixed `eq` folder (firmware 2.5.1). Whether its own knobs drive these
+ * is not known: they are only what Live shows by default.
+ */
+export const FALLBACK_KNOBS = [
+  "root\\app\\eq\\low",
+  "root\\app\\eq\\mid",
+  "root\\app\\eq\\treble",
+  "root\\app\\amp\\gain",
+] as const;
+
 export const KNOB_CONTROLLERS = [
   "root\\app\\output\\pst\\ctl1",
   "root\\app\\output\\pst\\ctl2",
@@ -46,7 +58,7 @@ function resolve(tree: Tree, ctl: string): Node | undefined {
 export function liveKnobs(tree: Tree): LiveKnob[] {
   return KNOB_CONTROLLERS.map((ctl, i) => {
     const hit = resolve(tree, ctl);
-    const node = hit ?? tree.get(DEFAULT_KNOBS[i]);
+    const node = hit ?? tree.get(DEFAULT_KNOBS[i]) ?? tree.get(FALLBACK_KNOBS[i]);
     const parent = node ? node.path.slice(0, node.path.lastIndexOf("\\")) : "";
     return { n: i + 1, node, assigned: !!hit, block: node && tree.get(parent) ? blockName(tree, parent) : "" };
   });
