@@ -42,6 +42,13 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.13
+
+- **The app remembers your pedal's Wi-Fi address** ([troubleshooting](docs/guide/troubleshooting.md)) and fills it in next time. If the pedal does not announce itself, the app tries that address and then asks the addresses on your network for a pedal (only on ports it has seen a pedal use). Tried with `stompctl` on a real PRO; not yet in the app itself, on iPad, Android, Windows or Linux.
+- **Nicknames for units** ([Settings > Device](docs/guide/settings-midi.md)): name your pedal on this device and the start screen shows that name when it finds it over Wi-Fi. Never sent to the pedal.
+- **A Wi-Fi pedal is listed as "StompStation"**, no longer under a name containing its full device ID.
+- **Better diagnostics for Core and AMP Station users** ([troubleshooting](docs/guide/troubleshooting.md)): the log lists every USB serial port the computer sees (IDs and product name, never the serial number), and says whether the unit has Wi-Fi. After a unit without Wi-Fi, the start screen waits 3 seconds on the network, not 9. Not yet tried with a Core or AMP Station.
+
 ## New in 0.9.12
 
 - **Finding the pedal over Wi-Fi is more patient** ([troubleshooting](docs/guide/troubleshooting.md)): with nothing on USB, the start screen listens up to 9 seconds for a pedal on the network. Not yet tried on a real pedal.
