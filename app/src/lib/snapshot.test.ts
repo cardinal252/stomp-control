@@ -23,6 +23,24 @@ describe("capture", () => {
   });
 });
 
+describe("AMP Station globals", () => {
+  const TEMPO = "root\\app\\output\\tempo";
+  const AUX = "root\\app\\output\\aux";
+  const LEVEL = "root\\app\\output\\pst\\level";
+  const f = (path: string, value: number) => ({ path, meta: { type: "float", min: 0, max: 240, value } });
+  const amp = () => new Tree([f(TEMPO, 120), f(AUX, 50), f(LEVEL, 0)] as never);
+  it("never captures its global tempo or IN 2 volume", () => {
+    const keys = Object.keys(captureSnapshot(amp(), { name: "A" }).values);
+    expect(keys).toEqual([LEVEL]);
+  });
+  it("never writes them when an older snapshot holds them", () => {
+    const old = { ...captureSnapshot(amp(), { name: "A" }), values: { [TEMPO]: 40, [AUX]: 92, [LEVEL]: 5 } };
+    const plan = planApply(amp(), old);
+    expect(plan.writes).toEqual([{ path: LEVEL, value: 5 }]);
+    expect(plan.skipped).toEqual([]);
+  });
+});
+
 describe("file round trip", () => {
   it("serialises and parses to the same snapshot", () => {
     const s = captureSnapshot(fresh(), { name: "Brit Lead" });
