@@ -185,4 +185,12 @@ export const nlChrome: Record<keyof typeof enChrome, string> = {
   "chrome.palette.a.library": "Bibliotheek openen",
   "chrome.palette.off": "uit",
   "chrome.palette.on": "aan",
+  "chrome.pedals.slot": "Pedaal {n}",
+  "chrome.pedals.numbered": "{name} (pedaal {n})",
+  "chrome.pedals.choose": "Pedaal op het scherm",
+  "chrome.pedals.add": "Nog een pedaal toevoegen",
+  "chrome.pedals.close": "Deze pedaal sluiten",
+  "chrome.pedals.offline": "{name} (niet verbonden)",
+  "chrome.pedals.busy": "Wacht tot de huidige handeling klaar is voordat je van pedaal wisselt.",
+  "chrome.pedals.dirtySkipped": "{pedal} heeft niet-opgeslagen wijzigingen, dus de preset is niet gewisseld. Sla ze op of gooi ze weg op het scherm van dat pedaal.",
 };

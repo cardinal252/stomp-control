@@ -317,6 +317,11 @@ export const csLibrary: Record<keyof typeof enLibrary, string> = {
   "library.err.tplPath": "Neočekávaná cesta v šabloně: {path}",
   "library.err.tplWrongKind": "“{name}” je určena pro {label}, ne pro {target}.",
   "library.err.tplFull": "Můžete mít nejvýše {max} šablon efektů; nejprve některé smažte, nebo zbytek uložte jako soubory.",
+  "library.rigNotConnected": "{pedal} není připojen: jeho preset {preset} nebyl zvolen.",
+  "library.rigNoPreset": "{pedal} nemá preset s názvem {preset}: zůstal beze změny.",
+  "library.rigOn": "Preset na {pedal} u této skladby",
+  "library.rigNone": "{pedal}: beze změny",
+  "library.rigOffline": "{pedal} (nepřipojen): {preset}",
 };
 
 // Czech has a separate "few" form for counts 2-4; `.other` above covers 0 and 5+.

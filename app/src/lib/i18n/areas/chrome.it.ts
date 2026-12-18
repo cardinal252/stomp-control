@@ -185,4 +185,12 @@ export const itChrome: Record<keyof typeof enChrome, string> = {
   "chrome.palette.a.library": "Apri libreria",
   "chrome.palette.off": "off",
   "chrome.palette.on": "on",
+  "chrome.pedals.slot": "Pedale {n}",
+  "chrome.pedals.numbered": "{name} (pedale {n})",
+  "chrome.pedals.choose": "Pedale sullo schermo",
+  "chrome.pedals.add": "Aggiungi un altro pedale",
+  "chrome.pedals.close": "Chiudi questo pedale",
+  "chrome.pedals.offline": "{name} (non connesso)",
+  "chrome.pedals.busy": "Attendi la fine dell’operazione in corso prima di cambiare pedale.",
+  "chrome.pedals.dirtySkipped": "{pedal} ha modifiche non salvate, quindi il suo preset non è stato cambiato. Salvale o scartale nella sua schermata.",
 };

@@ -184,4 +184,12 @@ export const enChrome = {
   "chrome.palette.a.library": "Open library",
   "chrome.palette.off": "off",
   "chrome.palette.on": "on",
+  "chrome.pedals.slot": "Pedal {n}",
+  "chrome.pedals.numbered": "{name} (pedal {n})",
+  "chrome.pedals.choose": "Pedal on screen",
+  "chrome.pedals.add": "Add another pedal",
+  "chrome.pedals.close": "Close this pedal",
+  "chrome.pedals.offline": "{name} (not connected)",
+  "chrome.pedals.busy": "Wait for the current operation to finish before switching pedals.",
+  "chrome.pedals.dirtySkipped": "{pedal} has unsaved edits, so its preset was not changed. Save or discard them on its screen.",
 } as const;

@@ -51,7 +51,7 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
-        .manage(AppState::default())
+        .manage(Units::default())
         .manage(TunerPoll::default())
         .manage(bridge::BridgeState::default())
         .manage(tone3000::Tone3000State::default())
@@ -75,7 +75,9 @@ pub fn run() {
                 let app = window.app_handle();
                 app.state::<TunerPoll>().0.fetch_add(1, Ordering::SeqCst);
                 // Never wait for the device lock on the window thread: a stuck request would freeze the close.
-                let _ = disconnect_in(&app.state::<AppState>());
+                for state in app.state::<Units>().all() {
+                    let _ = disconnect_in(&state);
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![

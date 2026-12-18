@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { store } from "./lib/store.svelte";
+  import { pedals, store } from "./lib/store.svelte";
   import { inTauri } from "./lib/api";
   import ConnectScreen from "./components/ConnectScreen.svelte";
   import UpdateBanner from "./components/UpdateBanner.svelte";
@@ -60,6 +60,8 @@
   if (a && store.runShortcut(a)) e.preventDefault();
 }} />
 
+<!-- Each pedal has its own store: switching pedal mounts the views again on the new one. -->
+{#key pedals.active}
 {#if store.status === "connected" && store.tree && store.view === "tuner"}
   <TunerView />
   <WriteError />
@@ -99,6 +101,7 @@
 {/if}
 <LibrarySheet />
 <CommandPalette bind:open={paletteOpen} />
+{/key}
 
 <style>
   .shell { display: flex; flex-direction: column; height: 100%; position: relative; }

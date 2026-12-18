@@ -317,4 +317,9 @@ export const esLibrary: Record<keyof typeof enLibrary, string> = {
   "library.err.tplPath": "Ruta inesperada en la plantilla: {path}",
   "library.err.tplWrongKind": "«{name}» es para {label}, no para {target}.",
   "library.err.tplFull": "Puedes guardar {max} plantillas de efectos; elimina algunas primero, o conserva el resto como archivos.",
+  "library.rigNotConnected": "{pedal} no está conectado: no se eligió su preset {preset}.",
+  "library.rigNoPreset": "{pedal} no tiene un preset llamado {preset}: se ha dejado como estaba.",
+  "library.rigOn": "Preset en {pedal} con esta canción",
+  "library.rigNone": "{pedal}: sin cambios",
+  "library.rigOffline": "{pedal} (no conectado): {preset}",
 };

@@ -20,7 +20,7 @@ pub(crate) fn mock_app() -> tauri::App<MockRuntime> {
         APP_NUMBER.fetch_add(1, Ordering::SeqCst)
     );
     mock_builder()
-        .manage(AppState::default())
+        .manage(Units::default())
         .manage(TunerPoll::default())
         .manage(bridge::BridgeState::default())
         .manage(tone3000::Tone3000State::default())
@@ -34,7 +34,7 @@ pub(crate) fn run<F: Future>(f: F) -> F::Output {
 
 fn connected() -> tauri::App<MockRuntime> {
     let app = mock_app();
-    let snap = run(connect("sim".into(), None, app.handle().clone())).unwrap();
+    let snap = run(connect("sim".into(), None, None, app.handle().clone())).unwrap();
     assert_eq!(snap.source, "sim");
     app
 }
@@ -43,45 +43,53 @@ fn connected() -> tauri::App<MockRuntime> {
 fn commands_report_not_connected_before_a_session_exists() {
     let app = mock_app();
     let h = || app.handle().clone();
-    assert_eq!(run(refresh(h())).unwrap_err(), "not connected");
-    assert!(run(refresh_paths(vec![], h())).is_err());
-    assert!(run(select_preset("x".into(), h())).is_err());
-    assert!(run(save_preset(h())).is_err());
-    assert!(run(wifi_state(h())).is_err());
-    let e = run(connect("nope".into(), None, h())).err().unwrap();
+    assert_eq!(run(refresh(None, h())).unwrap_err(), "not connected");
+    assert!(run(refresh_paths(vec![], None, h())).is_err());
+    assert!(run(select_preset("x".into(), None, h())).is_err());
+    assert!(run(save_preset(None, h())).is_err());
+    assert!(run(wifi_state(None, h())).is_err());
+    let e = run(connect("nope".into(), None, None, h())).err().unwrap();
     assert!(e.contains("unknown source"));
     // setting the lock and disconnecting with no session are harmless
-    run(set_editing(false, h())).unwrap();
-    run(disconnect(h())).unwrap();
+    run(set_editing(false, None, h())).unwrap();
+    run(disconnect(None, h())).unwrap();
 }
 
 #[test]
 fn the_device_commands_reach_the_session() {
     let app = connected();
     let h = || app.handle().clone();
-    assert!(run(refresh(h())).is_ok());
+    assert!(run(refresh(None, h())).is_ok());
     let paths = vec!["root\\app\\amp\\low".to_string()];
-    assert!(run(refresh_paths(paths, h())).is_ok());
-    let ch = run(select_preset("Arena Rock Stereo - CR".into(), h())).unwrap();
+    assert!(run(refresh_paths(paths, None, h())).is_ok());
+    let ch = run(select_preset("Arena Rock Stereo - CR".into(), None, h())).unwrap();
     assert!(ch.iter().any(|c| c.path == "root\\app\\router"));
     let moved = {
-        let st = app.state::<AppState>();
+        let st = crate::session::default_state(app.handle());
         let g = st.0.lock().unwrap();
         stomp_core::Chain::from_tree(&g.as_ref().unwrap().tree)
             .unwrap()
             .moved(8, 4)
             .unwrap()
     };
-    assert!(run(set_chain(moved.to_value(), h())).is_ok());
-    run(save_preset(h())).unwrap();
-    assert!(run(move_preset(0, 1, h())).is_ok());
-    assert!(run(swap_presets(0, 1, h())).is_ok());
-    assert!(run(store_preset("Mine".into(), None, None, h())).is_ok());
-    assert!(run(store_preset("Blank".into(), Some(50), Some(true), h())).is_ok());
-    assert!(run(delete_preset(50, h())).is_ok());
+    assert!(run(set_chain(moved.to_value(), None, h())).is_ok());
+    run(save_preset(None, h())).unwrap();
+    assert!(run(move_preset(0, 1, None, h())).is_ok());
+    assert!(run(swap_presets(0, 1, None, h())).is_ok());
+    assert!(run(store_preset("Mine".into(), None, None, None, h())).is_ok());
+    assert!(run(store_preset(
+        "Blank".into(),
+        Some(50),
+        Some(true),
+        None,
+        h()
+    ))
+    .is_ok());
+    assert!(run(delete_preset(50, None, h())).is_ok());
     assert!(run(select_model(
         "root\\app\\amp\\model".into(),
         "CR - Cali".into(),
+        None,
         h()
     ))
     .is_ok());
@@ -89,6 +97,7 @@ fn the_device_commands_reach_the_session() {
     assert!(run(assign_knob(
         ctl.into(),
         "root\\app\\gate\\threshold".into(),
+        None,
         h()
     ))
     .is_ok());
@@ -99,14 +108,16 @@ fn the_device_commands_reach_the_session() {
         "root\\app\\reverb\\mix".into(),
         0.0,
         100.0,
+        None,
         h()
     ))
     .is_ok());
-    let r = run(send_midi("pc".into(), 1, 1, 0, h())).unwrap();
+    let r = run(send_midi("pc".into(), 1, 1, 0, None, h())).unwrap();
     assert!(r.note.starts_with("switched"));
     let w = run(write_value(
         "root\\app\\gate\\on_off".into(),
         json!("ON"),
+        None,
         h(),
     ))
     .unwrap();
@@ -126,23 +137,27 @@ fn the_device_commands_reach_the_session() {
                 value: json!(12.0),
             },
         ],
+        None,
         h(),
     ))
     .unwrap();
     assert!(many[0].change.is_some() && many[2].change.is_some());
     assert!(many[1].change.is_none() && many[1].error.is_some());
     assert_eq!(
-        run(join_wifi("Home".into(), "correct horse".into(), h())).unwrap(),
+        run(join_wifi("Home".into(), "correct horse".into(), None, h())).unwrap(),
         "CONNECTED"
     );
-    assert!(run(wifi_state(h())).is_ok());
-    assert!(run(wifi_network(h())).is_ok());
+    assert!(run(wifi_state(None, h())).is_ok());
+    assert!(run(wifi_network(None, h())).is_ok());
 
     // the lock turns every editing command off, and disconnecting drops the session
-    run(set_editing(false, h())).unwrap();
-    assert_eq!(run(save_preset(h())).unwrap_err(), "editing is not enabled");
-    run(disconnect(h())).unwrap();
-    assert_eq!(run(refresh(h())).unwrap_err(), "not connected");
+    run(set_editing(false, None, h())).unwrap();
+    assert_eq!(
+        run(save_preset(None, h())).unwrap_err(),
+        "editing is not enabled"
+    );
+    run(disconnect(None, h())).unwrap();
+    assert_eq!(run(refresh(None, h())).unwrap_err(), "not connected");
 }
 
 #[test]
@@ -150,7 +165,7 @@ fn the_tuner_poll_starts_emits_and_stops_through_the_commands() {
     let app = connected();
     let h = app.handle().clone();
     let before = app.state::<TunerPoll>().0.load(Ordering::SeqCst);
-    run(start_tuner(h.clone(), app.state::<TunerPoll>())).unwrap();
+    run(start_tuner(None, h.clone(), app.state::<TunerPoll>())).unwrap();
     assert_eq!(
         app.state::<TunerPoll>().0.load(Ordering::SeqCst),
         before + 1
@@ -161,7 +176,7 @@ fn the_tuner_poll_starts_emits_and_stops_through_the_commands() {
         app.state::<TunerPoll>().0.load(Ordering::SeqCst),
         before + 2
     );
-    run(disconnect(h)).unwrap();
+    run(disconnect(None, h)).unwrap();
 }
 
 #[test]
@@ -290,4 +305,111 @@ fn a_file_name_without_an_extension_gets_numbered_and_the_search_gives_up() {
     assert!(create_unique(tmp.path(), "backup", b"3")
         .unwrap_err()
         .contains("Too many"));
+}
+
+#[test]
+fn two_units_are_separate_pedals() {
+    let app = mock_app();
+    let h = || app.handle().clone();
+    let b = || Some("b".to_string());
+    run(connect("sim".into(), None, None, h())).unwrap();
+    run(connect("sim".into(), None, b(), h())).unwrap();
+    run(set_editing(false, None, h())).unwrap();
+    run(set_editing(true, b(), h())).unwrap();
+    let path = "root\\app\\delay\\fdbk";
+    let read = |unit: Option<String>| {
+        let st = app.state::<Units>().slot(unit.as_deref()).unwrap();
+        let g = st.0.lock().unwrap();
+        g.as_ref().unwrap().tree.get(path).unwrap().value.clone()
+    };
+    let before = read(None);
+    let target = if before == json!(10.0) { 20.0 } else { 10.0 };
+    run(write_value(path.into(), json!(target), b(), h())).unwrap();
+    assert_eq!(read(b()), json!(target));
+    assert_eq!(read(None), before, "a write to unit b left unit a alone");
+    // editing is per unit: a is still locked
+    let e = run(write_value(path.into(), json!(target), None, h())).unwrap_err();
+    assert!(e.contains("editing"));
+    // closing b leaves a connected
+    run(disconnect(b(), h())).unwrap();
+    assert_eq!(run(refresh(b(), h())).unwrap_err(), "not connected");
+    assert!(run(refresh(None, h())).is_ok());
+}
+
+#[test]
+fn unit_ids_are_checked_and_limited() {
+    let units = Units::default();
+    assert!(units.slot(None).is_ok());
+    let a = units.slot(Some(DEFAULT_UNIT)).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&a.0, &units.slot(None).unwrap().0));
+    for bad in ["", "A", "../x", "toolongname", "a b"] {
+        assert!(units.slot(Some(bad)).is_err(), "{bad:?}");
+    }
+    for i in 1..MAX_UNITS {
+        units
+            .slot(Some(&((b'a' + i as u8) as char).to_string()))
+            .unwrap();
+    }
+    assert!(units.slot(Some("z")).err().unwrap().contains("at most"));
+    assert!(
+        units.slot(Some("b")).is_ok(),
+        "an existing unit is still found"
+    );
+    assert_eq!(units.all().len(), MAX_UNITS);
+}
+
+#[test]
+fn a_pedal_open_as_one_unit_cannot_be_opened_as_another() {
+    let app = mock_app();
+    let h = || app.handle().clone();
+    run(connect("sim".into(), None, None, h())).unwrap();
+    let units = app.state::<Units>();
+    let a = units.slot(None).unwrap();
+    *a.2.lock().unwrap() = Some("usb:/dev/A".into());
+    let ports = || vec!["/dev/A".to_string(), "/dev/B".to_string()];
+    // USB with no port: the first one no other unit holds
+    let (addr, link) = claim_link(&units, "b", "usb", None, ports).unwrap();
+    assert_eq!(
+        (addr.as_deref(), link.as_deref()),
+        (Some("/dev/B"), Some("usb:/dev/B"))
+    );
+    let e = claim_link(&units, "b", "usb", None, || vec!["/dev/A".to_string()]).unwrap_err();
+    assert!(e.contains("already open"), "{e}");
+    let e = claim_link(&units, "b", "usb", Some("/dev/A"), Vec::new).unwrap_err();
+    assert_eq!(e, "That pedal is already open as pedal a.");
+    // the unit itself may reopen its own pedal (switching transport, reconnecting)
+    assert!(claim_link(&units, "a", "usb", Some("/dev/A"), Vec::new).is_ok());
+    // Bluetooth opens the first pedal it finds: one unit at a time
+    *a.2.lock().unwrap() = Some("ble".into());
+    assert!(claim_link(&units, "b", "ble", None, Vec::new)
+        .unwrap_err()
+        .contains("Bluetooth"));
+    // the simulator has no link: any number of units
+    assert_eq!(
+        claim_link(&units, "b", "sim", None, Vec::new).unwrap(),
+        (None, None)
+    );
+    // a closed unit holds nothing
+    run(disconnect(None, h())).unwrap();
+    assert!(a.2.lock().unwrap().is_none());
+    assert!(claim_link(&units, "b", "ble", None, Vec::new).is_ok());
+}
+
+#[test]
+fn up_to_max_units_simulated_pedals_can_be_open_at_once() {
+    let app = mock_app();
+    let h = || app.handle().clone();
+    let ids: Vec<String> = (0..MAX_UNITS)
+        .map(|i| ((b'a' + i as u8) as char).to_string())
+        .collect();
+    for id in &ids {
+        run(connect("sim".into(), None, Some(id.clone()), h())).unwrap();
+    }
+    for id in &ids {
+        assert!(run(refresh(Some(id.clone()), h())).is_ok(), "{id}");
+    }
+    let e = run(connect("sim".into(), None, Some("z".into()), h()))
+        .err()
+        .unwrap();
+    assert!(e.contains("at most"), "{e}");
 }

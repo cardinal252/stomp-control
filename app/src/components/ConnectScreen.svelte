@@ -1,6 +1,7 @@
 <script lang="ts">
+  import PedalSwitcher from "./PedalSwitcher.svelte";
   import { onMount } from "svelte";
-  import { store } from "../lib/store.svelte";
+  import { pedals, store } from "../lib/store.svelte";
   import { t, fmtNumber } from "../lib/i18n.svelte";
   import { updates } from "../lib/updates.svelte";
   import Diagnostics from "./Diagnostics.svelte";
@@ -71,6 +72,7 @@
 {#snippet spin()}<span class="spin" aria-hidden="true"></span>{/snippet}
 
 <div class="wrap">
+  {#if pedals.list.length > 1}<div class="pedal-bar"><PedalSwitcher /></div>{/if}
   <div class="card">
     <h1>{t("connect.title")}</h1>
     {#if store.error}<p class="err" role="alert">{store.error}</p>{/if}
@@ -155,7 +157,8 @@
 </div>
 
 <style>
-  .wrap { height: 100%; display: grid; place-items: center; padding: 24px; }
+  .pedal-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 16px; }
+  .wrap { height: 100%; display: grid; place-items: center; padding: 24px; position: relative; }
   .card { width: min(480px, 100%); background: var(--color-surface); border-radius: var(--radius-group); padding: 28px; }
   h1 { margin: 0 0 12px; font-size: 22px; }
   h2 { margin: 0; font-size: 15px; font-weight: 600; }

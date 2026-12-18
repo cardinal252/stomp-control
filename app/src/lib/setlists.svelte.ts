@@ -4,16 +4,19 @@ import type { Tree } from "./model";
 import * as api from "./api";
 import { parseSetlistsWithPdfs, serializeSetlists, setlistsFileName, SETLIST_MAX_BYTES, type IncomingPdf } from "./transfer";
 import { deletePdf, pdfProblem, pdfToBase64, putPdf } from "./pdfstore";
-import { SONG_NOTE_MAX, newSetlist, saveSetlists, setlistStep, type Setlist, type SetlistItem, type SetlistState } from "./library";
+import { SONG_NOTE_MAX, newSetlist, saveSetlists, setlistStepIndex, type RigPreset, type Setlist, type SetlistItem, type SetlistState } from "./library";
 import { t, tn } from "./i18n.svelte";
 import { parseAction } from "./midiactions";
 
 /** What setlists need from the store. */
 export interface SetlistHost {
   tree(): Tree | null;
-  deviceName(): string;
+  /** Where this pedal's setlists are kept (`setlistsKey`). */
+  storageKey(): string;
   setNotice(text: string): void;
   selectPreset(name: string): Promise<void>;
+  /** Choose a song's presets on the other pedals of the rig. */
+  selectRig(rig: RigPreset[]): Promise<void>;
 }
 
 export class Setlists {
@@ -25,7 +28,7 @@ export class Setlists {
     return this.state.lists.find((l) => l.id === this.state.active) ?? null;
   }
   #save() {
-    if (!saveSetlists(this.#host.deviceName(), this.state)) this.#host.setNotice(t("library.slStorageFull"));
+    if (!saveSetlists(this.#host.storageKey(), this.state)) this.#host.setNotice(t("library.slStorageFull"));
   }
   #edit(f: (s: SetlistState) => SetlistState) {
     this.state = f(this.state);
@@ -50,6 +53,21 @@ export class Setlists {
     this.#edit((s) => ({ ...s, lists: s.lists.map((l) => (l.id === id ? { ...l, items: f(l.items).slice(0, 200) } : l)) }));
   }
   add(id: string, preset: string, song = "") { this.#editItems(id, (it) => [...it, { preset, note: "", song: song.slice(0, 60) }]); }
+  /** Choose (or, with `preset` null, clear) the preset another pedal plays with this song. */
+  setRig(id: string, index: number, pedal: { key: string; name: string }, preset: string | null) {
+    this.#editItems(id, (it) => it.map((x, i) => {
+      if (i !== index) return x;
+      const rest = (x.rig ?? []).filter((r) => r.key !== pedal.key);
+      const rig = preset ? [...rest, { key: pedal.key, name: pedal.name.slice(0, 60), preset: preset.slice(0, 60) }] : rest;
+      const { rig: _, ...item } = x;
+      return rig.length ? { ...item, rig } : item;
+    }));
+  }
+  /** Play a song: its preset on this pedal, then its presets on the other pedals. */
+  async #play(item: SetlistItem) {
+    await this.#host.selectPreset(item.preset);
+    if (item.rig?.length) await this.#host.selectRig(item.rig);
+  }
   setSong(id: string, index: number, song: string) {
     this.#editItems(id, (it) => it.map((x, i) => (i === index ? { ...x, song: song.trim().slice(0, 60) } : x)));
   }
@@ -178,7 +196,7 @@ export class Setlists {
     const names = new Set(presetListOf(tree).map((p) => p.name));
     const items = dir === 1 ? list.items : [...list.items].reverse();
     const hit = items.find((i) => names.has(i.preset));
-    if (hit) await this.#host.selectPreset(hit.preset);
+    if (hit) await this.#play(hit);
     else this.#host.setNotice(t("library.midi.noPresets", { list: list.name }));
   }
   /** Go to song `index` (0-based) of the active setlist. */
@@ -192,15 +210,15 @@ export class Setlists {
       this.#host.setNotice(t("library.midi.missing", { list: list.name, n: index + 1, preset: item.preset }));
       return;
     }
-    await this.#host.selectPreset(item.preset);
+    await this.#play(item);
   }
   /** Go to the next/previous song of the active setlist (skipping presets the pedal no longer has). */
   async step(dir: -1 | 1) {
     const list = this.active, tree = this.#host.tree();
     if (!list || !tree) return;
     const names = new Set(presetListOf(tree).map((p) => p.name));
-    const next = setlistStep(list, currentPreset(tree), dir, (n) => names.has(n));
-    if (next) await this.#host.selectPreset(next);
+    const next = setlistStepIndex(list, currentPreset(tree), dir, (n) => names.has(n));
+    if (next !== null) await this.#play(list.items[next]);
     else this.#host.setNotice(t(dir === 1 ? "library.setlistEnd" : "library.setlistStart"));
   }
 }

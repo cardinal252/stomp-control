@@ -317,4 +317,9 @@ export const nlLibrary: Record<keyof typeof enLibrary, string> = {
   "library.err.tplPath": "Onverwacht pad in sjabloon: {path}",
   "library.err.tplWrongKind": "“{name}” is voor een {label}, niet voor een {target}.",
   "library.err.tplFull": "Je kunt {max} effectsjablonen bewaren; verwijder er eerst enkele of bewaar de rest als bestanden.",
+  "library.rigNotConnected": "{pedal} is niet verbonden: de preset {preset} is daar niet gekozen.",
+  "library.rigNoPreset": "{pedal} heeft geen preset met de naam {preset}: daar is niets veranderd.",
+  "library.rigOn": "Preset op {pedal} bij dit nummer",
+  "library.rigNone": "{pedal}: niets veranderen",
+  "library.rigOffline": "{pedal} (niet verbonden): {preset}",
 };

@@ -5,6 +5,7 @@
   import { currentPreset, presetLabel, presetList } from "../lib/model";
   import MasterCluster from "./MasterCluster.svelte";
   import LevelMeters from "./LevelMeters.svelte";
+  import PedalSwitcher from "./PedalSwitcher.svelte";
   import { librarySheet } from "../lib/librarysheet.svelte";
   import { t } from "../lib/i18n.svelte";
   const preset = $derived.by(() => {
@@ -47,6 +48,7 @@
   </div>
   <div class="right">
     {#if viewport.roomy}<LevelMeters /><MasterCluster />{/if}
+    <PedalSwitcher />
     <span class="conn"><i></i>{viewport.roomy ? "PRO" : store.name}<span class="badge">{sourceLabel(store.source)}</span></span>
     <button type="button" class="icon" aria-label={t("header.library")} title={t("header.libraryTip")} data-testid="open-library" onclick={() => librarySheet.show("library")}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4v16H5zM11 4h4v16h-4z" /><path d="M17.5 5.2l3.6 1 -3.3 13.6-3.6-1z" /></svg>

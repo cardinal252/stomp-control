@@ -317,4 +317,9 @@ export const deLibrary: Record<keyof typeof enLibrary, string> = {
   "library.err.tplPath": "Unerwarteter Pfad in der Vorlage: {path}",
   "library.err.tplWrongKind": "„{name}“ ist für ein {label}, nicht für ein {target}.",
   "library.err.tplFull": "Du kannst {max} Effektvorlagen behalten; lösche zuerst einige oder behalte den Rest als Dateien.",
+  "library.rigNotConnected": "{pedal} ist nicht verbunden: sein Preset {preset} wurde nicht gewählt.",
+  "library.rigNoPreset": "{pedal} hat kein Preset namens {preset}: es bleibt, wie es ist.",
+  "library.rigOn": "Preset auf {pedal} bei diesem Song",
+  "library.rigNone": "{pedal}: keine Änderung",
+  "library.rigOffline": "{pedal} (nicht verbunden): {preset}",
 };

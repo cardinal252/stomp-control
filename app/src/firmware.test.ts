@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
-vi.mock("./lib/api", () => ({ inTauri: () => true }));
+vi.mock("./lib/api", () => ({ inTauri: () => true, currentUnit: () => "a" }));
 let onProgress: ((e: { payload: { done: number; total: number } }) => void) | null = null;
 const off = vi.fn();
 vi.mock("@tauri-apps/api/event", () => ({ listen: async (_n: string, cb: typeof onProgress) => { onProgress = cb; return off; } }));

@@ -42,7 +42,7 @@ describe("MidiBridge", () => {
     await b.start();
     expect(b.on).toBe(true);
     await b.start(); // already on
-    cb.change([{ path: "root\\a", value: 1 }]);
+    cb.change([{ path: "root\\a", value: 1 }], "a");
     expect(applied).toHaveLength(1);
     cb.seen({ channel: 3, cc: 9, value: 1 });
     expect(b.seen?.cc).toBe(9);

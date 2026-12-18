@@ -3,16 +3,16 @@
 // brings back what is stored.
 import * as api from "./api";
 import { bridgeRulesFileName, mergeBridgeRules, parseBridgeRules, serializeBridgeRules } from "./transfer";
-import { loadBridge, saveBridge, type BridgeRule } from "./prefs";
+import { DEFAULT_UNIT, loadBridge, saveBridge, type BridgeRule } from "./prefs";
 
 /** What the bridge needs from the store. */
 export interface BridgeHost {
   connected(): boolean;
-  /** Apply device-reported changes to the tree (not `dirty`: a live change is not an edit of the preset). */
-  applyChanges(changes: { path: string; value: unknown }[]): void;
+  /** Apply device-reported changes to `unit`'s tree (not `dirty`: a live change is not an edit of the preset). */
+  applyChanges(changes: { path: string; value: unknown }[], unit: string): void;
   setNotice(text: string): void;
-  /** Run a setlist action a rule fired (`target` as in the rule, e.g. `setlist:next`). */
-  runAction(target: string, value: number): Promise<void>;
+  /** Run a setlist action a rule for `unit` fired (`target` as in the rule, e.g. `setlist:next`) on that pedal. */
+  runAction(target: string, value: number, unit: string): Promise<void>;
 }
 
 export class MidiBridge {
@@ -60,7 +60,8 @@ export class MidiBridge {
     this.error = "";
     try {
       this.#off = await api.bridgeStart(this.off, this.#dto(), {
-        change: (c) => this.#host.applyChanges(c),
+        // Each pedal's changes and setlist steps go to that pedal, on screen or not.
+        change: (c, unit) => this.#host.applyChanges(c, unit),
         seen: (s) => {
           this.seen = s;
           if (this.learn !== null && this.rules[this.learn]) {
@@ -71,7 +72,7 @@ export class MidiBridge {
         },
         error: (m) => (this.error = m),
         // One at a time and in order: a quick double press is two steps, never two preset changes racing.
-        action: (a) => { this.#actions = this.#actions.then(() => this.#host.runAction(a.action, a.value)).catch(() => {}); },
+        action: (a) => { this.#actions = this.#actions.then(() => this.#host.runAction(a.action, a.value, a.unit ?? DEFAULT_UNIT)).catch(() => {}); },
         skipped: (p) => (this.error = `Could not open: ${p.join(", ")}`),
       });
       this.on = true;

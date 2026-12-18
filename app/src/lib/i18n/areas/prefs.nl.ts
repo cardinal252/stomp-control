@@ -203,6 +203,7 @@ export const nlPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.minAria": "Minimum in procenten",
   "prefs.bridge.maxAria": "Maximum in procenten",
   "prefs.bridge.removeRule": "Regel verwijderen",
+  "prefs.bridge.pedalAria": "Pedaal waarop deze regel werkt",
   "prefs.bridge.addRule": "Regel toevoegen",
   "prefs.bridge.exportRules": "Regels exporteren…",
   "prefs.bridge.importRules": "Regels importeren…",

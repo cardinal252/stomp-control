@@ -1,17 +1,20 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { store } from "../lib/store.svelte";
+  import { pedals, store } from "../lib/store.svelte";
   import { bluetoothMidiKind, bridgePorts, inTauri, openBluetoothMidi, type BluetoothMidi } from "../lib/api";
   import { bridgeTargets } from "../lib/midimap";
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
-  import { BRIDGE_KINDS, isBridgeKind, type BridgeKind } from "../lib/prefs";
+  import { BRIDGE_KINDS, DEFAULT_UNIT, isBridgeKind, type BridgeKind } from "../lib/prefs";
   import { ACTION_KINDS, NUMBERED, SETLIST_ACTIONS, actionTarget, isActionTarget, parseAction, type SetlistAction } from "../lib/midiactions";
   const desktop = inTauri();
   let ports = $state<string[]>([]);
   let portError = $state("");
-  const targets = $derived.by(() => { void store.rev; return store.tree ? bridgeTargets(store.tree) : []; });
-  const label = (p: string) => targets.find((x) => x.path === p)?.label ?? p;
+  // A rule's parameters come from its own pedal (the one on screen when that pedal is not connected).
+  const treeOf = (unit: string | undefined) => pedals.get(unit ?? DEFAULT_UNIT)?.tree ?? store.tree;
+  const targetsFor = (unit: string | undefined) => { void store.rev; for (const p of pedals.list) void p.rev; const tree = treeOf(unit); return tree ? bridgeTargets(tree) : []; };
+  const label = (targets: ReturnType<typeof targetsFor>, p: string) => targets.find((x) => x.path === p)?.label ?? p;
+  const several = $derived(pedals.list.length > 1);
   async function refreshPorts() {
     try { ports = await bridgePorts(); portError = ""; } catch (e) { portError = e instanceof Error ? e.message : String(e); }
   }
@@ -34,7 +37,8 @@
     void bluetoothMidiKind().then((k) => (bluetooth = k), () => {});
   });
   const set = (i: number, patch: Partial<(typeof store.bridgeRules)[number]>) => store.setBridgeRules(store.bridgeRules.map((r, k) => (k === i ? { ...r, ...patch } : r)));
-  const add = () => store.setBridgeRules([...store.bridgeRules, { channel: null, cc: 1, target: "", min: 0, max: 100 }]);
+  // A new rule is for the pedal on screen.
+  const add = () => store.setBridgeRules([...store.bridgeRules, { channel: null, cc: 1, target: "", min: 0, max: 100, ...(store.unit === DEFAULT_UNIT ? {} : { unit: store.unit }) }]);
   let fileInput = $state<HTMLInputElement>();
   let fileError = $state("");
   async function readRules(e: Event & { currentTarget: HTMLInputElement }) {
@@ -96,7 +100,15 @@
       {/each}
       {#each store.bridgeRules as r, i (i)}
         {@const act = parseAction(r.target)}
+        {@const targets = targetsFor(r.unit)}
         <div class="row" data-testid="bridge-rule">
+          {#if several || (r.unit && r.unit !== DEFAULT_UNIT)}
+            <select class="pedal" aria-label={t("prefs.bridge.pedalAria")} data-testid="bridge-pedal" value={r.unit ?? DEFAULT_UNIT}
+              onchange={(e) => { const u = e.currentTarget.value; set(i, { unit: u === DEFAULT_UNIT ? undefined : u }); }}>
+              {#each pedals.list as p (p.unit)}<option value={p.unit}>{pedals.label(p)}</option>{/each}
+              {#if r.unit && !pedals.get(r.unit)}<option value={r.unit}>{t("chrome.pedals.slot", { n: r.unit.charCodeAt(0) - 96 })}</option>{/if}
+            </select>
+          {/if}
           <label class="num ed">{t("prefs.bridge.ch")} <input type="number" min="1" max="16" aria-label={t("prefs.bridge.channelAria")} value={r.channel ?? ""} placeholder={t("prefs.bridge.any")}
             onchange={(e) => set(i, { channel: e.currentTarget.value === "" ? null : Number(e.currentTarget.value) })} /></label>
           <select class="kind" aria-label={t("prefs.bridge.kindAria")} data-testid="bridge-kind" value={r.kind ?? "cc"}
@@ -114,7 +126,7 @@
               {#each SETLIST_ACTIONS as a (a)}<option value={`action:${a}`}>{t(`prefs.bridge.action.${a}`)}</option>{/each}
             </optgroup>
             <optgroup label={t("prefs.bridge.parameters")}>
-              {#if r.target && !act && !targets.some((x) => x.path === r.target)}<option value={r.target}>{label(r.target)}</option>{/if}
+              {#if r.target && !act && !targets.some((x) => x.path === r.target)}<option value={r.target}>{label(targets, r.target)}</option>{/if}
               {#each targets as p (p.path)}<option value={p.path}>{p.label}</option>{/each}
             </optgroup>
           </select>

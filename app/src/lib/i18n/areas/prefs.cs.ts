@@ -203,6 +203,7 @@ export const csPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.minAria": "Minimum v procentech",
   "prefs.bridge.maxAria": "Maximum v procentech",
   "prefs.bridge.removeRule": "Odebrat pravidlo",
+  "prefs.bridge.pedalAria": "Pedál, na který toto pravidlo působí",
   "prefs.bridge.addRule": "Přidat pravidlo",
   "prefs.bridge.exportRules": "Exportovat pravidla…",
   "prefs.bridge.importRules": "Importovat pravidla…",

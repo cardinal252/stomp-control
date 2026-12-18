@@ -108,12 +108,15 @@ export const saveChainView = (v: ChainView) => set("stomp.chainview", v);
 export const BRIDGE_KINDS = ["cc", "cc14", "note", "pitchbend", "pressure", "program"] as const;
 export type BridgeKind = (typeof BRIDGE_KINDS)[number];
 export const isBridgeKind = (v: unknown): v is BridgeKind => (BRIDGE_KINDS as readonly unknown[]).includes(v);
-export interface BridgeRule { channel: number | null; cc: number; kind?: BridgeKind; target: string; min: number; max: number }
+/** The pedal a rule acts on: a short unit id (`a`, `b`, ...); a rule without one acts on the default unit. */
+export const DEFAULT_UNIT = "a";
+export const isUnitId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,8}$/.test(v);
+export interface BridgeRule { channel: number | null; cc: number; kind?: BridgeKind; target: string; min: number; max: number; unit?: string }
 export interface BridgePrefs { off: string[]; rules: BridgeRule[] }
 export const loadBridge = (): BridgePrefs => {
   try {
     const v = JSON.parse(get("stomp.bridge") ?? "null");
-    const rules = Array.isArray(v?.rules) ? v.rules.filter((r: BridgeRule) => Number.isInteger(r?.cc) && typeof r?.target === "string" && Number.isFinite(r?.min) && Number.isFinite(r?.max)).map((r: BridgeRule) => (isBridgeKind(r.kind) ? r : { ...r, kind: undefined })) : [];
+    const rules = Array.isArray(v?.rules) ? v.rules.filter((r: BridgeRule) => Number.isInteger(r?.cc) && typeof r?.target === "string" && Number.isFinite(r?.min) && Number.isFinite(r?.max)).map((r: BridgeRule) => ({ ...r, kind: isBridgeKind(r.kind) ? r.kind : undefined, unit: isUnitId(r.unit) ? r.unit : undefined })) : [];
     const off = Array.isArray(v?.off) ? v.off.filter((n: unknown) => typeof n === "string") : [];
     return { off, rules };
   } catch { return { off: [], rules: [] }; }

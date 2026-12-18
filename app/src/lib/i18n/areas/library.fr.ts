@@ -317,4 +317,9 @@ export const frLibrary: Record<keyof typeof enLibrary, string> = {
   "library.err.tplPath": "Chemin inattendu dans le modèle : {path}",
   "library.err.tplWrongKind": "« {name} » est pour un bloc {label}, pas pour un bloc {target}.",
   "library.err.tplFull": "Tu peux garder {max} modèles d'effets ; supprime-en d'abord, ou garde le reste dans des fichiers.",
+  "library.rigNotConnected": "{pedal} n’est pas connectée : son preset {preset} n’a pas été choisi.",
+  "library.rigNoPreset": "{pedal} n’a pas de preset nommé {preset} : elle reste telle quelle.",
+  "library.rigOn": "Preset sur {pedal} pour ce morceau",
+  "library.rigNone": "{pedal} : pas de changement",
+  "library.rigOffline": "{pedal} (non connectée) : {preset}",
 };

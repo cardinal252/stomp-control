@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { store } from "../lib/store.svelte";
+  import { pedalKey, pedals, store } from "../lib/store.svelte";
   import { librarySheet as sheet, type LibraryTab } from "../lib/librarysheet.svelte";
   import { hardwareBlock } from "../lib/policy";
   import { SONG_NOTE_MAX, parseImport, songName } from "../lib/library";
@@ -21,6 +21,9 @@ import { t, tn } from "../lib/i18n.svelte";
 
   const applyBlock = $derived.by(() => { void store.rev; return hardwareBlock(store.source, "presetImport") ?? (store.editing ? null : t("library.needEditing")); });
   const presets = $derived.by(() => { void store.rev; return store.tree ? presetList(store.tree) : []; });
+  /** The other connected pedals: a song can choose a preset on each of them too. */
+  const others = $derived(pedals.list.filter((p) => p !== store && p.tree));
+  const presetsOf = (p: (typeof pedals.list)[number]) => { void p.rev; return p.tree ? presetList(p.tree) : []; };
   const saved = $derived.by(() => { void store.rev; void store.compare; return store.diffFromSaved(); });
   const cmp = $derived.by(() => {
     void store.rev;
@@ -205,6 +208,23 @@ import { t, tn } from "../lib/i18n.svelte";
                     <input class="song" aria-label={t("library.songNameFor", { preset: it.preset })} placeholder={t("library.songName")} maxlength="60" value={it.song} data-testid="sl-song" onchange={(e) => store.setSetlistSong(list.id, i, e.currentTarget.value)} />
                     <span class="small pn">{exists ? it.preset : t("library.presetMissing", { preset: it.preset })}</span>
                   </span>
+                  {#if others.length || it.rig?.length}
+                    <span class="rigs" data-testid="sl-rig-row">
+                      {#each others as p (p.unit)}
+                        {@const chosen = it.rig?.find((r) => r.key === pedalKey(p))?.preset ?? ""}
+                        {@const list2 = presetsOf(p)}
+                        <select class="rig" aria-label={t("library.rigOn", { pedal: pedals.label(p) })} data-testid="sl-rig" value={chosen}
+                          onchange={(e) => store.setSetlistRig(list.id, i, p, e.currentTarget.value || null)}>
+                          <option value="">{t("library.rigNone", { pedal: pedals.label(p) })}</option>
+                          {#if chosen && !list2.some((x) => x.name === chosen)}<option value={chosen}>{t("library.presetMissing", { preset: chosen })}</option>{/if}
+                          {#each list2 as x (x.index)}<option value={x.name}>{pedals.label(p)}: {x.name}</option>{/each}
+                        </select>
+                      {/each}
+                      {#each (it.rig ?? []).filter((r) => !others.some((p) => pedalKey(p) === r.key)) as r (r.key)}
+                        <span class="small rigoff" data-testid="sl-rig-offline">{t("library.rigOffline", { pedal: r.name || r.key, preset: r.preset })}</span>
+                      {/each}
+                    </span>
+                  {/if}
                   <textarea class="snote" rows="2" aria-label={t("library.noteFor", { name: songName(it) })} placeholder={t("library.notesPlaceholder")} maxlength={SONG_NOTE_MAX} value={it.note} data-testid="sl-note" onchange={(e) => store.setSetlistNote(list.id, i, e.currentTarget.value)}></textarea>
                   {#if it.pdf}
                     <span class="pdf" data-testid="sl-pdf-name" title={it.pdf.name}>{t("library.pdfName", { name: it.pdf.name.slice(0, 24) })}</span>
@@ -303,6 +323,9 @@ import { t, tn } from "../lib/i18n.svelte";
   .chg { margin: 6px 0; font-weight: 600; }
   .inline { display: flex; align-items: center; gap: 6px; font-size: 13px; }
   .rename { flex: 1 1 140px; }
+  .rigs { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 28px; }
+  .rigs .rig { max-width: 340px; font-size: 12px; }
+  .rigoff { color: var(--muted); }
   .songs li { display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid var(--color-separator); flex-wrap: wrap; }
   .n { width: 22px; color: var(--muted); text-align: right; }
   .sn { font-weight: 600; flex: 1 1 160px; min-width: 0; }
