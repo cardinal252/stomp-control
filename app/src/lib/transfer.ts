@@ -4,6 +4,7 @@
 import { SONG_NOTE_MAX, newSetlist, type Setlist, type SetlistItem } from "./library";
 import { PDF_MAX_BYTES } from "./pdfstore";
 import { isBridgeKind, type BridgeRule } from "./prefs";
+import { isActionTarget, parseAction } from "./midiactions";
 
 const BRIDGE_FORMAT = "stompstation-bridge-rules";
 const SETLIST_FORMAT = "stompstation-setlists";
@@ -49,6 +50,9 @@ export function parseBridgeRules(text: string): BridgeRule[] {
     const kind = isBridgeKind(r.kind) && r.kind !== "cc" ? r.kind : undefined;
     if (kind === "cc14" && (r.cc as number) > 31) continue;
     if (typeof r.target !== "string" || r.target.length > 200 || !Number.isFinite(Number(r.min)) || !Number.isFinite(Number(r.max))) continue;
+    // A setlist action must be one this app knows, and listens for a press (a CC, a note or a program change);
+    // a program change does nothing to a parameter.
+    if (isActionTarget(r.target) ? !parseAction(r.target) || (kind !== undefined && kind !== "note" && kind !== "program") : kind === "program") continue;
     const ch = r.channel;
     out.push({
       channel: Number.isInteger(ch) && (ch as number) >= 1 && (ch as number) <= 16 ? (ch as number) : null,

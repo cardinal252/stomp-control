@@ -92,7 +92,7 @@ describe("in the desktop app", () => {
     await fireEvent.change(screen.getByTestId("bridge-cc"), { target: { value: "74" } });
     expect(store.bridgeRules[0].cc).toBe(74);
     const targets = screen.getByTestId("bridge-target") as HTMLSelectElement;
-    const path = Array.from(targets.options).find((o) => o.value)!.value;
+    const path = Array.from(targets.options).find((o) => o.value && !o.value.startsWith("action:"))!.value;
     await fireEvent.change(targets, { target: { value: path } });
     expect(store.bridgeRules[0].target).toBe(path);
     await fireEvent.change(row.querySelector('input[aria-label="Minimum percent"]')!, { target: { value: "10" } });
@@ -171,12 +171,50 @@ describe("in the desktop app", () => {
     expect((screen.getByTestId("bridge-toggle") as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("points a rule at a setlist action: a number where it needs one, no range, and only press kinds", async () => {
+    vi.spyOn(api, "bridgePorts").mockResolvedValue(["P"]);
+    store.bridgeRules = [{ channel: null, cc: 1, kind: "pitchbend", target: "", min: 0, max: 100 }];
+    render(MidiBridge);
+    const row = screen.getByTestId("bridge-rule");
+    const target = screen.getByTestId("bridge-target") as HTMLSelectElement;
+    const kind = screen.getByTestId("bridge-kind") as HTMLSelectElement;
+    expect(Array.from(kind.options).map((o) => o.value)).not.toContain("program");
+    await fireEvent.change(target, { target: { value: "action:next" } });
+    // pitch bend is not a press: the rule falls back to a CC
+    expect(store.bridgeRules[0]).toMatchObject({ target: "setlist:next", kind: undefined });
+    expect(Array.from(kind.options).map((o) => o.value)).toEqual(["cc", "note", "program"]);
+    expect(row.querySelector('input[aria-label="Minimum percent"]')).toBeNull();
+    expect(screen.queryByTestId("bridge-action-number")).toBeNull();
+    await fireEvent.change(kind, { target: { value: "program" } });
+    expect(store.bridgeRules[0].kind).toBe("program");
+    await fireEvent.change(target, { target: { value: "action:song" } });
+    expect(store.bridgeRules[0]).toMatchObject({ target: "setlist:song=1", kind: "program" });
+    await fireEvent.change(screen.getByTestId("bridge-action-number"), { target: { value: "12" } });
+    expect(store.bridgeRules[0].target).toBe("setlist:song=12");
+    expect(target.value).toBe("action:song");
+    // switching to setlist by number keeps the number
+    await fireEvent.change(target, { target: { value: "action:list" } });
+    expect(store.bridgeRules[0].target).toBe("setlist:list=12");
+    // song by program listens to every program change: no number, kind fixed
+    await fireEvent.change(target, { target: { value: "action:programSong" } });
+    expect(store.bridgeRules[0]).toMatchObject({ target: "setlist:programSong", kind: "program" });
+    expect(screen.queryByTestId("bridge-cc")).toBeNull();
+    expect(kind.disabled).toBe(true);
+    // back to a parameter: a program change means nothing there
+    const path = Array.from(target.options).find((o) => o.value && !o.value.startsWith("action:"))!.value;
+    await fireEvent.change(target, { target: { value: path } });
+    expect(store.bridgeRules[0]).toMatchObject({ target: path, kind: undefined });
+    expect(row.querySelector('input[aria-label="Minimum percent"]')).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem("stomp.bridge")!).rules[0].target).toBe(path);
+  });
+
   it("shows no target label list before the pedal is connected", async () => {
     await store.disconnect();
     vi.spyOn(api, "bridgePorts").mockResolvedValue(["P"]);
     store.bridgeRules = [{ channel: null, cc: 1, target: "", min: 0, max: 100 }];
     render(MidiBridge);
-    expect((screen.getByTestId("bridge-target") as HTMLSelectElement).options).toHaveLength(1);
+    // only the placeholder and the setlist actions, which need no pedal
+    expect(Array.from((screen.getByTestId("bridge-target") as HTMLSelectElement).options).filter((o) => !o.value.startsWith("action:"))).toHaveLength(1);
     expect((screen.getByTestId("bridge-toggle") as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -134,7 +134,7 @@ class AppStore {
   get facesView(): boolean { return this.chainView === "faces"; }
 
   /** MIDI bridge (desktop app); see bridge.svelte.ts. The members below forward to it. */
-  readonly #bridge = new MidiBridge({ connected: () => !!this.tree, applyChanges: (c) => this.#applyChanges(c), setNotice: (t) => { this.notice = t; } });
+  readonly #bridge = new MidiBridge({ connected: () => !!this.tree, applyChanges: (c) => this.#applyChanges(c), setNotice: (t) => { this.notice = t; }, runAction: (a, v) => this.runSetlistAction(a, v) });
   get bridgeOff() { return this.#bridge.off; }
   set bridgeOff(v) { this.#bridge.off = v; }
   get bridgeRules() { return this.#bridge.rules; }
@@ -1234,6 +1234,8 @@ class AppStore {
   attachSetlistPdf(id: string, index: number, file: File) { return this.#setlists.attachPdf(id, index, file); }
   removeSetlistPdf(id: string, index: number) { this.#setlists.removePdf(id, index); }
   stepSetlist(dir: -1 | 1) { return this.#setlists.step(dir); }
+  /** Run a setlist action from a MIDI bridge rule (`setlist:next`, `setlist:song=3`…); `value` is the program for `setlist:programSong`. */
+  runSetlistAction(target: string, value = 0) { return this.#setlists.runMidiAction(target, value); }
   exportSetlists(ids?: string[]) { return this.#setlists.exportFile(ids); }
   importSetlists(text: string) { return this.#setlists.importText(text); }
 

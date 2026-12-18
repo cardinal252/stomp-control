@@ -35,6 +35,56 @@
         assert!((v - 100.0 * 64.0 / 127.0).abs() < 0.01, "{v}");
     }
 
+    /// Setlist actions through the OS: a footswitch CC (press and release) and two program changes on the loopback
+    /// port fire their actions in order, and the release fires nothing. Needs the IAC Driver.
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    #[test]
+    #[ignore = "needs a loopback MIDI port (macOS IAC Driver)"]
+    fn loopback_a_footswitch_and_program_changes_fire_setlist_actions() {
+        let _one = LOOPBACK.lock().unwrap_or_else(|e| e.into_inner());
+        let port = input_names()
+            .unwrap()
+            .into_iter()
+            .find(|n| n.to_lowercase().contains("iac"))
+            .expect("no IAC port");
+        let (shared, st) = (Arc::new(Shared::default()), state(true));
+        let (_, actions) = rules_from(vec![
+            serde_json::from_value(json!({"channel": 1, "cc": 80, "target": "setlist:next", "min": 0, "max": 100})).unwrap(),
+            serde_json::from_value(json!({"channel": 1, "cc": 0, "kind": "program", "target": "setlist:programSong", "min": 0, "max": 100})).unwrap(),
+        ])
+        .unwrap();
+        shared.set_actions(actions);
+        let _conn = connect(&port, shared.clone()).unwrap();
+        let out = midir::MidiOutput::new("bridge-test").unwrap();
+        let p = out
+            .ports()
+            .into_iter()
+            .find(|p| out.port_name(p).is_ok_and(|n| n == port))
+            .unwrap();
+        let mut o = out.connect(&p, "bridge-test-out").unwrap();
+        for msg in [&[0xB0u8, 80, 127][..], &[0xB0, 80, 0], &[0xC0, 4], &[0xC0, 0]] {
+            o.send(msg).unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        let fired: Vec<_> = run(&shared, &st)
+            .into_iter()
+            .filter_map(|o| match o {
+                Out::Actions(a) => Some(a),
+                _ => None,
+            })
+            .flatten()
+            .map(|a| (a.action, a.value))
+            .collect();
+        assert_eq!(
+            fired,
+            vec![
+                ("setlist:next".to_string(), 127),
+                ("setlist:programSong".to_string(), 4),
+                ("setlist:programSong".to_string(), 0),
+            ]
+        );
+    }
+
     /// The whole chain on this computer, with the simulated pedal standing in for the real one: a burst of five CCs
     /// through the OS MIDI loopback, the 20 ms worker loop, and the preset-change rule. Needs the IAC Driver.
     #[cfg(not(any(target_os = "ios", target_os = "android")))]

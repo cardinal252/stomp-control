@@ -11,6 +11,8 @@ export interface BridgeHost {
   /** Apply device-reported changes to the tree (not `dirty`: a live change is not an edit of the preset). */
   applyChanges(changes: { path: string; value: unknown }[]): void;
   setNotice(text: string): void;
+  /** Run a setlist action a rule fired (`target` as in the rule, e.g. `setlist:next`). */
+  runAction(target: string, value: number): Promise<void>;
 }
 
 export class MidiBridge {
@@ -23,6 +25,7 @@ export class MidiBridge {
   /** The rule being learned: the next CC seen on the port fills in its channel and CC. */
   learn = $state<number | null>(null);
   #off: (() => void) | null = null;
+  #actions: Promise<void> = Promise.resolve();
   #host: BridgeHost;
   constructor(host: BridgeHost) { this.#host = host; }
 
@@ -67,6 +70,8 @@ export class MidiBridge {
           }
         },
         error: (m) => (this.error = m),
+        // One at a time and in order: a quick double press is two steps, never two preset changes racing.
+        action: (a) => { this.#actions = this.#actions.then(() => this.#host.runAction(a.action, a.value)).catch(() => {}); },
         skipped: (p) => (this.error = `Could not open: ${p.join(", ")}`),
       });
       this.on = true;

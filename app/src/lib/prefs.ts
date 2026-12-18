@@ -102,8 +102,9 @@ export const loadChainView = (): ChainView => (get("stomp.chainview") === "faces
 export const saveChainView = (v: ChainView) => set("stomp.chainview", v);
 
 /** MIDI bridge: the rules and the input ports switched off are remembered on this computer (never sent to the pedal). Every other port is listened on. */
-/** What a rule listens for. A missing kind means a control change (what every rule was before this existed). */
-export const BRIDGE_KINDS = ["cc", "cc14", "note", "pitchbend", "pressure"] as const;
+/** What a rule listens for. A missing kind means a control change (what every rule was before this existed).
+ *  `program` is only for a rule whose target is a setlist action (midiactions.ts). */
+export const BRIDGE_KINDS = ["cc", "cc14", "note", "pitchbend", "pressure", "program"] as const;
 export type BridgeKind = (typeof BRIDGE_KINDS)[number];
 export const isBridgeKind = (v: unknown): v is BridgeKind => (BRIDGE_KINDS as readonly unknown[]).includes(v);
 export interface BridgeRule { channel: number | null; cc: number; kind?: BridgeKind; target: string; min: number; max: number }

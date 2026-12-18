@@ -558,6 +558,8 @@ export async function saveTextFile(fileName: string, text: string): Promise<stri
 }
 
 export interface MidiSeen { channel: number; cc: number; value: number }
+/** A setlist action a rule fired (`action` is the rule's target, `value` the CC value, velocity or program). */
+export interface MidiAction { action: string; value: number }
 export interface BridgeRuleDto { channel: number | null; cc: number; kind?: string; target: string; min: number; max: number }
 
 /** MIDI input ports of this computer (desktop app only). */
@@ -570,13 +572,14 @@ export async function bridgePorts(): Promise<string[]> {
  * parameter. Live only: nothing is stored on the pedal. `on.skipped` gets the ports that could not be opened. Returns a
  * function that stops listening for the events (the bridge itself is stopped with `bridgeStop`).
  */
-export async function bridgeStart(exclude: string[], rules: BridgeRuleDto[], on: { change: (c: ValueChange[]) => void; seen: (s: MidiSeen) => void; error: (m: string) => void; skipped?: (ports: string[]) => void }): Promise<() => void> {
+export async function bridgeStart(exclude: string[], rules: BridgeRuleDto[], on: { change: (c: ValueChange[]) => void; seen: (s: MidiSeen) => void; error: (m: string) => void; skipped?: (ports: string[]) => void; action?: (a: MidiAction) => void }): Promise<() => void> {
   if (!inTauri()) throw new Error("The MIDI bridge needs the desktop app");
   const { listen } = await import("@tauri-apps/api/event");
   const offs: (() => void)[] = [];
   try {
     offs.push(await listen<ValueChange[]>("bridge-change", (e) => on.change(e.payload)));
     offs.push(await listen<MidiSeen>("bridge-midi", (e) => on.seen(e.payload)));
+    offs.push(await listen<MidiAction[]>("bridge-action", (e) => { for (const a of e.payload) on.action?.(a); }));
     offs.push(await listen<string>("bridge-error", (e) => on.error(String(e.payload))));
     const skipped = await invoke<string[] | undefined>("bridge_start", { exclude, rules });
     if (skipped?.length) on.skipped?.(skipped);

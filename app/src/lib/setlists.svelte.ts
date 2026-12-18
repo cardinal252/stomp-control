@@ -6,6 +6,7 @@ import { parseSetlistsWithPdfs, serializeSetlists, setlistsFileName, SETLIST_MAX
 import { deletePdf, pdfProblem, pdfToBase64, putPdf } from "./pdfstore";
 import { SONG_NOTE_MAX, newSetlist, saveSetlists, setlistStep, type Setlist, type SetlistItem, type SetlistState } from "./library";
 import { t, tn } from "./i18n.svelte";
+import { parseAction } from "./midiactions";
 
 /** What setlists need from the store. */
 export interface SetlistHost {
@@ -137,6 +138,61 @@ export class Setlists {
       }
     }
     if (failed) this.#host.setNotice(tn("library.pdfsRejected", failed));
+  }
+  /** Run a setlist action a MIDI bridge rule fired; `value` is the program number for `programSong`. */
+  async runMidiAction(target: string, value: number) {
+    const a = parseAction(target);
+    if (!a) return;
+    // From a controller there is no screen to show why nothing happened, so say it.
+    const needsList = a.action !== "list" && a.action !== "nextList" && a.action !== "prevList";
+    if (needsList && !this.active) { this.#host.setNotice(t("library.midi.noActive")); return; }
+    switch (a.action) {
+      case "next": return this.step(1);
+      case "prev": return this.step(-1);
+      case "first": return this.#edge(1);
+      case "last": return this.#edge(-1);
+      case "song": return this.goTo((a.n ?? 1) - 1);
+      case "programSong": return this.goTo(value);
+      case "list": return this.#chooseList(this.state.lists[(a.n ?? 1) - 1], a.n ?? 1);
+      case "nextList": case "prevList": {
+        const dir = a.action === "nextList" ? 1 : -1;
+        const at = this.state.lists.findIndex((l) => l.id === this.state.active);
+        const next = at < 0 ? this.state.lists[dir === 1 ? 0 : this.state.lists.length - 1] : this.state.lists[at + dir];
+        if (!next) { this.#host.setNotice(t(this.state.lists.length ? (dir === 1 ? "library.midi.lastList" : "library.midi.firstList") : "library.midi.noLists")); return; }
+        return this.#chooseList(next, 0);
+      }
+    }
+  }
+  /** Make `list` the active setlist and go to its first song (`n` is the number asked for, for the notice). */
+  async #chooseList(list: Setlist | undefined, n: number) {
+    if (!list) { this.#host.setNotice(t("library.midi.noList", { n })); return; }
+    this.setActive(list.id);
+    this.#host.setNotice(t("library.midi.listChosen", { name: list.name }));
+    if (list.items.length) await this.#edge(1);
+  }
+  /** The first (dir 1) or last (dir -1) song of the active setlist whose preset the pedal has. */
+  async #edge(dir: -1 | 1) {
+    const list = this.active, tree = this.#host.tree();
+    if (!list) { this.#host.setNotice(t("library.midi.noActive")); return; }
+    if (!tree) return;
+    const names = new Set(presetListOf(tree).map((p) => p.name));
+    const items = dir === 1 ? list.items : [...list.items].reverse();
+    const hit = items.find((i) => names.has(i.preset));
+    if (hit) await this.#host.selectPreset(hit.preset);
+    else this.#host.setNotice(t("library.midi.noPresets", { list: list.name }));
+  }
+  /** Go to song `index` (0-based) of the active setlist. */
+  async goTo(index: number) {
+    const list = this.active, tree = this.#host.tree();
+    if (!list) { this.#host.setNotice(t("library.midi.noActive")); return; }
+    if (!tree) return;
+    const item = list.items[index];
+    if (!item) { this.#host.setNotice(t("library.midi.noSong", { list: list.name, n: index + 1 })); return; }
+    if (!presetListOf(tree).some((p) => p.name === item.preset)) {
+      this.#host.setNotice(t("library.midi.missing", { list: list.name, n: index + 1, preset: item.preset }));
+      return;
+    }
+    await this.#host.selectPreset(item.preset);
   }
   /** Go to the next/previous song of the active setlist (skipping presets the pedal no longer has). */
   async step(dir: -1 | 1) {
