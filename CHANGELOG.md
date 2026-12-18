@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+## 0.9.14 - 2026-12-18
+
 ### Added
 - **Setlist actions in the MIDI bridge** ([guide](docs/guide/settings-midi.md#midi-control)): a bridge rule can go to the next, previous, first or last song, to song N, to setlist N, to the next or previous setlist, or to the song matching a program change (PC 0 = song 1), instead of moving a parameter. Actions run on a press (a CC at 64 or more, a note, or a program change) and choose the song's preset as if you picked it. Rules files carry them. Tested through the macOS IAC loopback port and with the simulator; not yet tried with a real controller or on a pedal.
+
+### Changed
+- **An AMP Station works over Wi-Fi.** A user's log showed one found on the network and connected over Wi-Fi in about 2.5 s (about 7 s over Bluetooth), with presets and the tuner working. 0.9.13 said an AMP Station could never be found on the network; that was wrong. Connecting to any unit over Wi-Fi now counts it as having Wi-Fi, so the next start screen no longer cuts the network wait short for it.
+- **Live shows four dials on an AMP Station.** Its amp has only Gain, so Live showed one dial; it now uses the EQ's Low, Mid and Treble for the other three. Whether the unit's own knobs move them has not been seen.
+
+### Fixed
+- **Saved presets no longer carry an AMP Station's global tempo or IN 2 volume.** They were stored in every preset in the library and in backups, so applying one could reset the unit's tempo. They are no longer saved, and are skipped when an older saved preset or backup is applied. IN 2 volume being a global setting is inferred from one user's backup. Not yet tried on a real AMP Station.
 
 ## 0.9.13 - 2026-12-18
 

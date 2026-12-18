@@ -65,6 +65,7 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Models and IRs: the slot counts match the pedal's own lists
 - [ ] Connect screen over Bluetooth: the signal wording changes when you move the pedal away
 - [ ] Settings > MIDI > MIDI bridge > **Bluetooth MIDI…** with a Bluetooth MIDI controller: on iPad, Apple's screen opens, the controller connects, Done closes it and the controller is listed as an input that moves a parameter after Start; on macOS, Audio MIDI Setup opens and the controller is listed when you come back
+- [ ] MIDI bridge setlist actions with a real controller and a pedal: make a setlist, add rules for next, previous, song N and setlist N (a CC press, a note and a program change), press Start, and check each press chooses the right song's preset once (a release does nothing); with no setlist active a press shows a notice and changes nothing
 - [ ] Settings > About > Pedal firmware: Check firmware reports the right state for the installed version; the app installs nothing
 
 ## Headphones
