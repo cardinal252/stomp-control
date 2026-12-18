@@ -42,6 +42,11 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.14
+
+- **Setlist actions in the MIDI bridge** ([MIDI control](docs/guide/settings-midi.md#midi-control)): a footswitch, note or program change can go to the next, previous, first or last song, to song or setlist N, or to the song matching a program change. Tested with the simulator and a loopback MIDI port; not yet with a real controller or on a pedal.
+- **AMP Station** ([limits](docs/guide/limits.md#other-units-core-and-amp-station)): it connects over Wi-Fi as well as Bluetooth, Live shows four dials (Gain, Low, Mid, Treble), and saved presets no longer carry its global tempo. Not yet tried on a real AMP Station.
+
 ## New in 0.9.13
 
 - **The app remembers your pedal's Wi-Fi address** ([troubleshooting](docs/guide/troubleshooting.md)) and fills it in next time. If the pedal does not announce itself, the app tries that address and then asks the addresses on your network for a pedal (only on ports it has seen a pedal use). Tried with `stompctl` on a real PRO; not yet in the app itself, on iPad, Android, Windows or Linux.
