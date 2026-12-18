@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- **Setlist actions in the MIDI bridge** ([guide](docs/guide/settings-midi.md#midi-control)): a bridge rule can go to the next, previous, first or last song, to song N, to setlist N, to the next or previous setlist, or to the song matching a program change (PC 0 = song 1), instead of moving a parameter. Actions run on a press (a CC at 64 or more, a note, or a program change) and choose the song's preset as if you picked it. Rules files carry them. Tested through the macOS IAC loopback port and with the simulator; not yet tried with a real controller or on a pedal.
+
 ## 0.9.13 - 2026-12-18
 
 ### Added

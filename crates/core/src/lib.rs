@@ -28,7 +28,8 @@ pub mod tuner;
 pub mod unit_diag;
 
 pub use bridge::{
-    parse_cc, rule_value, rule_value_at, validate_rule, BridgeRule, ProgramRule, Trigger,
+    is_action_target, parse_cc, rule_value, rule_value_at, valid_action, validate_rule, ActionRule,
+    ActionTrigger, BridgeRule, ProgramRule, Trigger, ACTIONS,
 };
 pub use chain::Chain;
 pub use client::{Client, ControllerLink, DeviceInfo, MidiMessage, Transport};

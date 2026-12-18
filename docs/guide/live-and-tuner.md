@@ -12,7 +12,7 @@ The four dials mirror the pedal's F1 to F4 encoders and refresh about five times
 
 ![Live mode: preset, footswitches, F1 to F4 dials and signal chain](../screenshots/live.png)
 
-**Setlists in Live.** Once you have made a setlist (Library > Setlists), Live shows a **Setlist** menu: choose which one is in Live, or *None* to step through the presets instead. The song panel shows "Song n of m", the song's note and what is next. The big arrows, the **Song** buttons, the arrow keys and Page Up/Down all step through the songs. From a preset that is not in the setlist, forward goes to the first song and back to the last.
+**Setlists in Live.** Once you have made a setlist (Library > Setlists), Live shows a **Setlist** menu: choose which one is in Live, or *None* to step through the presets instead. The song panel shows "Song n of m", the song's note and what is next. The big arrows, the **Song** buttons, the arrow keys and Page Up/Down all step through the songs. From a preset that is not in the setlist, forward goes to the first song and back to the last. A MIDI controller can do the same through the MIDI bridge's [setlist actions](settings-midi.md#midi-control).
 
 ![Live mode with a setlist: song, note, next song and the setlist menu](../screenshots/live-setlist.png)
 

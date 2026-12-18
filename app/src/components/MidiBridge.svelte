@@ -6,6 +6,7 @@
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
   import { BRIDGE_KINDS, isBridgeKind, type BridgeKind } from "../lib/prefs";
+  import { ACTION_KINDS, NUMBERED, SETLIST_ACTIONS, actionTarget, isActionTarget, parseAction, type SetlistAction } from "../lib/midiactions";
   const desktop = inTauri();
   let ports = $state<string[]>([]);
   let portError = $state("");
@@ -50,6 +51,20 @@
     fileError = "";
     try { await store.exportBridgeRules(); } catch (err) { fileError = err instanceof Error ? err.message : String(err); }
   }
+  // A rule points at a parameter or at a setlist action. Actions listen for a press (CC, note or program change);
+  // parameters for a position (anything but a program change).
+  type Rule = (typeof store.bridgeRules)[number];
+  const kindsFor = (r: Rule): readonly BridgeKind[] => (isActionTarget(r.target) ? ACTION_KINDS : BRIDGE_KINDS.filter((k) => k !== "program"));
+  function setTarget(i: number, r: Rule, value: string) {
+    const action = value.startsWith("action:") ? (value.slice(7) as SetlistAction) : null;
+    const kind = r.kind ?? "cc";
+    if (action) {
+      const target = actionTarget(action, parseAction(r.target)?.n);
+      set(i, { target, kind: action === "programSong" ? "program" : (ACTION_KINDS as readonly string[]).includes(kind) ? r.kind : undefined });
+    } else {
+      set(i, { target: value, kind: kind === "program" ? undefined : r.kind });
+    }
+  }
   const remove = (i: number) => store.setBridgeRules(store.bridgeRules.filter((_, k) => k !== i));
 </script>
 
@@ -80,23 +95,37 @@
         </div>
       {/each}
       {#each store.bridgeRules as r, i (i)}
+        {@const act = parseAction(r.target)}
         <div class="row" data-testid="bridge-rule">
           <label class="num ed">{t("prefs.bridge.ch")} <input type="number" min="1" max="16" aria-label={t("prefs.bridge.channelAria")} value={r.channel ?? ""} placeholder={t("prefs.bridge.any")}
             onchange={(e) => set(i, { channel: e.currentTarget.value === "" ? null : Number(e.currentTarget.value) })} /></label>
           <select class="kind" aria-label={t("prefs.bridge.kindAria")} data-testid="bridge-kind" value={r.kind ?? "cc"}
+            disabled={parseAction(r.target)?.action === "programSong"}
             onchange={(e) => { const v = e.currentTarget.value; const kind: BridgeKind = isBridgeKind(v) ? v : "cc"; set(i, { kind: kind === "cc" ? undefined : kind, ...(kind === "cc14" && r.cc > 31 ? { cc: 1 } : {}) }); }}>
-            {#each BRIDGE_KINDS as k (k)}<option value={k}>{t(`prefs.bridge.kind.${k}`)}</option>{/each}
+            {#each kindsFor(r) as k (k)}<option value={k}>{t(`prefs.bridge.kind.${k}`)}</option>{/each}
           </select>
-          {#if (r.kind ?? "cc") !== "pitchbend" && (r.kind ?? "cc") !== "pressure"}
+          {#if (r.kind ?? "cc") !== "pitchbend" && (r.kind ?? "cc") !== "pressure" && parseAction(r.target)?.action !== "programSong"}
             <label class="num ed"><input type="number" min="0" max={r.kind === "cc14" ? 31 : 127} aria-label={(r.kind ?? "cc") === "cc" ? t("prefs.bridge.ccAria") : t("prefs.bridge.numberAria")} data-testid="bridge-cc" value={r.cc} onchange={(e) => set(i, { cc: Number(e.currentTarget.value) })} /></label>
           {/if}
           <button type="button" data-testid="bridge-learn" disabled={!store.bridgeOn || (r.kind ?? "cc") !== "cc"} onclick={() => (store.bridgeLearn = store.bridgeLearn === i ? null : i)}>{store.bridgeLearn === i ? t("prefs.bridge.listening") : t("prefs.bridge.learn")}</button>
-          <select aria-label={t("prefs.bridge.parameter")} data-testid="bridge-target" value={r.target} onchange={(e) => set(i, { target: e.currentTarget.value })}>
+          <select aria-label={t("prefs.bridge.parameter")} data-testid="bridge-target" value={act ? `action:${act.action}` : r.target} onchange={(e) => setTarget(i, r, e.currentTarget.value)}>
             <option value="">{t("prefs.bridge.chooseParam")}</option>
-            {#if r.target && !targets.some((x) => x.path === r.target)}<option value={r.target}>{label(r.target)}</option>{/if}
-            {#each targets as p (p.path)}<option value={p.path}>{p.label}</option>{/each}
+            <optgroup label={t("prefs.bridge.setlistActions")}>
+              {#each SETLIST_ACTIONS as a (a)}<option value={`action:${a}`}>{t(`prefs.bridge.action.${a}`)}</option>{/each}
+            </optgroup>
+            <optgroup label={t("prefs.bridge.parameters")}>
+              {#if r.target && !act && !targets.some((x) => x.path === r.target)}<option value={r.target}>{label(r.target)}</option>{/if}
+              {#each targets as p (p.path)}<option value={p.path}>{p.label}</option>{/each}
+            </optgroup>
           </select>
-          <label class="num ed"><input type="number" min="0" max="100" aria-label={t("prefs.bridge.minAria")} value={r.min} onchange={(e) => set(i, { min: Number(e.currentTarget.value) })} />–<input type="number" min="0" max="100" aria-label={t("prefs.bridge.maxAria")} value={r.max} onchange={(e) => set(i, { max: Number(e.currentTarget.value) })} />%</label>
+          {#if act}
+            {#if act.n !== null}
+              <label class="num ed"><input type="number" min="1" max={NUMBERED[act.action]} aria-label={t("prefs.bridge.actionNumberAria")} data-testid="bridge-action-number" value={act.n}
+                onchange={(e) => set(i, { target: actionTarget(act.action, Number(e.currentTarget.value)) })} /></label>
+            {/if}
+          {:else}
+            <label class="num ed"><input type="number" min="0" max="100" aria-label={t("prefs.bridge.minAria")} value={r.min} onchange={(e) => set(i, { min: Number(e.currentTarget.value) })} />–<input type="number" min="0" max="100" aria-label={t("prefs.bridge.maxAria")} value={r.max} onchange={(e) => set(i, { max: Number(e.currentTarget.value) })} />%</label>
+          {/if}
           <button type="button" aria-label={t("prefs.bridge.removeRule")} onclick={() => remove(i)}>✕</button>
         </div>
       {/each}
@@ -109,6 +138,7 @@
     {#if bluetooth === "picker"}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothPicker")}</p>{/if}
     {#if inSystemTool}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothSystem")}</p>{/if}
     <p class="note" data-testid="bridge-note">{t("prefs.bridge.note")}</p>
+    <p class="note" data-testid="bridge-action-note">{t("prefs.bridge.actionNote")}</p>
   {/if}
 </div>
 

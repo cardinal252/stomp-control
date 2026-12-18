@@ -6,7 +6,7 @@
 //! Only the latest value per parameter is kept, so a fast sweep costs one write per flush however many events
 //! arrive, and a rule is checked against the live tree again at write time.
 
-use crate::bridge::{rule_value_at, BridgeRule};
+use crate::bridge::{rule_value_at, ActionRule, BridgeRule};
 use crate::midi_in::{Cc14, MidiEvent};
 use crate::node::Tree;
 use serde_json::Value;
@@ -22,11 +22,23 @@ pub struct SeenCc {
     pub value: u8,
 }
 
+/// An action rule that fired: its action and the value that came with it (the CC value, velocity or program).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FiredAction {
+    pub action: String,
+    pub value: u8,
+}
+
+/// The most actions kept between two flushes; a flood beyond that (a stuck controller) is dropped.
+const MAX_FIRED: usize = 32;
+
 /// What a flush reports. `C` is whatever the target returns for a written value.
 #[derive(Debug)]
 pub enum BridgeOut<C> {
     Changes(Vec<C>),
     Seen(SeenCc),
+    /// Every action that fired since the last flush, in order (presses are not collapsed like values are).
+    Actions(Vec<FiredAction>),
     Error(String),
 }
 
@@ -51,6 +63,9 @@ struct Rule {
 #[derive(Default)]
 pub struct Shared {
     rules: Mutex<Vec<Rule>>,
+    actions: Mutex<Vec<ActionRule>>,
+    /// Actions fired and not reported yet, oldest first.
+    fired: Mutex<Vec<FiredAction>>,
     /// The latest value per target waiting to be written, with the rule that produced it.
     pending: Mutex<HashMap<Arc<str>, Queued>>,
     seen: Mutex<Option<SeenCc>>,
@@ -73,6 +88,16 @@ impl Shared {
                 .collect();
         }
         self.clear();
+    }
+
+    /// Replace the action rules; actions fired under the old ones and not reported yet are dropped.
+    pub fn set_actions(&self, actions: Vec<ActionRule>) {
+        if let Ok(mut a) = self.actions.lock() {
+            *a = actions;
+        }
+        if let Ok(mut f) = self.fired.lock() {
+            f.clear();
+        }
     }
 
     /// Sleep until an event arrives (or `timeout` passes, or [`Shared::wake_up`]); false when it timed out idle.
@@ -132,6 +157,19 @@ impl Shared {
             }
         }
         drop((rules, pending));
+        if let (Ok(actions), Ok(mut fired)) = (self.actions.lock(), self.fired.lock()) {
+            for a in actions.iter() {
+                if let Some(value) = a.fires(ev) {
+                    if fired.len() < MAX_FIRED {
+                        fired.push(FiredAction {
+                            action: a.action.clone(),
+                            value,
+                        });
+                    }
+                    queued = true;
+                }
+            }
+        }
         if is_cc || queued {
             self.wake_up(); // also for a CC no rule uses: the monitor and Learn show it
         }
@@ -152,6 +190,14 @@ impl Shared {
     ) {
         if let Some(s) = self.seen.lock().ok().and_then(|mut s| s.take()) {
             emit(BridgeOut::Seen(s));
+        }
+        let fired: Vec<FiredAction> = self
+            .fired
+            .lock()
+            .map(|mut f| std::mem::take(&mut *f))
+            .unwrap_or_default();
+        if !fired.is_empty() {
+            emit(BridgeOut::Actions(fired));
         }
         let pending: Vec<(Arc<str>, Queued)> = match self.pending.lock() {
             Ok(mut p) if !p.is_empty() => p.drain().collect(),
@@ -400,5 +446,88 @@ mod tests {
         let before = t.batches.len();
         flush(&s, &mut t);
         assert_eq!(t.batches.len(), before);
+    }
+
+    #[test]
+    fn actions_are_reported_in_order_without_collapsing_presses_and_need_no_pedal() {
+        use crate::bridge::ActionTrigger;
+        let s = rules(vec![BridgeRule::cc(None, 1, MIX, 0.0, 100.0)]);
+        s.set_actions(vec![
+            ActionRule {
+                channel: None,
+                trigger: ActionTrigger::Cc(80),
+                action: "setlist:next".into(),
+            },
+            ActionRule {
+                channel: Some(1),
+                trigger: ActionTrigger::AnyProgram,
+                action: "setlist:programSong".into(),
+            },
+        ]);
+        s.on_event(&cc(1, 80, 127));
+        s.on_event(&cc(1, 80, 0)); // the release
+        s.on_event(&cc(1, 80, 127));
+        s.on_event(&MidiEvent::ProgramChange {
+            channel: 1,
+            program: 4,
+        });
+        s.on_event(&MidiEvent::ProgramChange {
+            channel: 2,
+            program: 9,
+        });
+        assert!(s.wait_for_work(Duration::from_millis(1)));
+        let mut t = Fake::new();
+        t.tree = None; // an action is the app's to run: no pedal needed to report it
+        let out = flush(&s, &mut t);
+        let fired: Vec<_> = out
+            .iter()
+            .filter_map(|o| match o {
+                BridgeOut::Actions(a) => Some(a.clone()),
+                _ => None,
+            })
+            .flatten()
+            .map(|f| (f.action, f.value))
+            .collect();
+        assert_eq!(
+            fired,
+            vec![
+                ("setlist:next".to_string(), 127),
+                ("setlist:next".to_string(), 127),
+                ("setlist:programSong".to_string(), 4),
+            ]
+        );
+        assert!(t.batches.is_empty());
+        assert!(!flush(&s, &mut t)
+            .iter()
+            .any(|o| matches!(o, BridgeOut::Actions(_))));
+        // a program change alone (no CC, no parameter rule) still wakes the worker
+        s.on_event(&MidiEvent::ProgramChange {
+            channel: 1,
+            program: 0,
+        });
+        assert!(s.wait_for_work(Duration::from_millis(1)));
+        // new action rules drop what the old ones fired
+        s.set_actions(vec![]);
+        assert!(flush(&s, &mut t).is_empty());
+    }
+
+    #[test]
+    fn a_flood_of_presses_is_capped() {
+        use crate::bridge::ActionTrigger;
+        let s = rules(vec![]);
+        s.set_actions(vec![ActionRule {
+            channel: None,
+            trigger: ActionTrigger::Note(1),
+            action: "setlist:next".into(),
+        }]);
+        for _ in 0..100 {
+            s.on_event(&MidiEvent::NoteOn {
+                channel: 1,
+                note: 1,
+                velocity: 1,
+            });
+        }
+        let out = flush(&s, &mut Fake::new());
+        assert!(matches!(&out[..], [BridgeOut::Actions(a)] if a.len() == MAX_FIRED));
     }
 }

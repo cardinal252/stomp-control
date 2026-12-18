@@ -20,8 +20,12 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use stomp_core::bridge_queue::FiredAction;
 use stomp_core::bridge_queue::{BridgeOut, BridgeTarget, Shared as CoreShared};
-use stomp_core::{validate_rule, BridgeRule, MidiEvent, MidiParser, Trigger};
+use stomp_core::{
+    is_action_target, validate_rule, ActionRule, ActionTrigger, BridgeRule, MidiEvent, MidiParser,
+    Trigger,
+};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// The shortest gap between two rounds of writes (the sliders send at most one write per 40 ms): a fast knob sweep
@@ -38,8 +42,8 @@ pub struct RuleDto {
     /// The CC number, or the note or 14-bit controller number for those kinds (unused for pitch bend and pressure).
     #[serde(default, alias = "number")]
     pub cc: u8,
-    /// What the rule listens for: `cc` (the default, and what older screens send), `cc14`, `note`, `pitchbend`
-    /// or `pressure`.
+    /// What the rule listens for: `cc` (the default, and what older screens send), `cc14`, `note`, `pitchbend`,
+    /// `pressure`, or `program` (actions only).
     #[serde(default)]
     pub kind: Option<String>,
     pub target: String,
@@ -57,6 +61,12 @@ impl TryFrom<RuleDto> for BridgeRule {
             Some("note") => Trigger::Note(r.cc),
             Some("pitchbend") => Trigger::PitchBend,
             Some("pressure") => Trigger::ChannelPressure,
+            Some("program") => {
+                return Err(format!(
+                    "{}: a program change can only run a setlist action",
+                    r.target
+                ))
+            }
             Some(other) => return Err(format!("unknown rule kind {other:?}")),
         };
         Ok(BridgeRule {
@@ -69,8 +79,47 @@ impl TryFrom<RuleDto> for BridgeRule {
     }
 }
 
-fn rules_from(dtos: Vec<RuleDto>) -> Result<Vec<BridgeRule>, String> {
-    dtos.into_iter().map(BridgeRule::try_from).collect()
+impl TryFrom<RuleDto> for ActionRule {
+    type Error = String;
+
+    /// A rule whose target is an action (`setlist:…`): a press, a note or a program change runs it.
+    fn try_from(r: RuleDto) -> Result<Self, String> {
+        let trigger = match (r.target.as_str(), r.kind.as_deref()) {
+            ("setlist:programSong", _) => ActionTrigger::AnyProgram,
+            (_, None | Some("cc")) => ActionTrigger::Cc(r.cc),
+            (_, Some("note")) => ActionTrigger::Note(r.cc),
+            (_, Some("program")) => ActionTrigger::Program(r.cc),
+            (_, Some(other)) => {
+                return Err(format!(
+                    "{}: an action listens for a CC, a note or a program change, not {other:?}",
+                    r.target
+                ))
+            }
+        };
+        let a = ActionRule {
+            channel: r.channel,
+            trigger,
+            action: r.target,
+        };
+        a.validate().map_err(|e| e.to_string())?;
+        Ok(a)
+    }
+}
+
+/// The screen's rules, split into parameter rules and action rules (an action is a target such as `setlist:next`).
+type Rules = (Vec<BridgeRule>, Vec<ActionRule>);
+
+fn rules_from(dtos: Vec<RuleDto>) -> Result<Rules, String> {
+    let mut params = Vec::new();
+    let mut actions = Vec::new();
+    for d in dtos {
+        if is_action_target(&d.target) {
+            actions.push(ActionRule::try_from(d)?);
+        } else {
+            params.push(BridgeRule::try_from(d)?);
+        }
+    }
+    Ok((params, actions))
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -80,9 +129,17 @@ pub struct MidiSeen {
     pub value: u8,
 }
 
+/// An action for the screen to run, with the value that came with it (the program number for `setlist:programSong`).
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct ActionSeen {
+    pub action: String,
+    pub value: u8,
+}
+
 pub enum Out {
     Changes(Vec<ValueChange>),
     Seen(MidiSeen),
+    Actions(Vec<ActionSeen>),
     Error(String),
 }
 
@@ -117,6 +174,10 @@ impl BridgeTarget for Locked<'_> {
 impl Shared {
     pub fn set_rules(&self, rules: Vec<BridgeRule>) {
         self.inner.set_rules(rules);
+    }
+
+    pub fn set_actions(&self, actions: Vec<ActionRule>) {
+        self.inner.set_actions(actions);
     }
 
     /// Sleep until a CC arrives (or `timeout` passes, or [`Shared::wake_up`]); false when it timed out idle.
@@ -160,6 +221,11 @@ impl Shared {
                 cc: s.cc,
                 value: s.value,
             })),
+            BridgeOut::Actions(a) => emit(Out::Actions(
+                a.into_iter()
+                    .map(|FiredAction { action, value }| ActionSeen { action, value })
+                    .collect(),
+            )),
             BridgeOut::Error(e) => emit(Out::Error(e)),
         });
     }
@@ -276,6 +342,10 @@ fn forward(o: Out, last_error: &mut Option<Instant>, emit: &mut dyn FnMut(&'stat
             "bridge-midi",
             serde_json::to_value(s).unwrap_or(Value::Null),
         ),
+        Out::Actions(a) => emit(
+            "bridge-action",
+            serde_json::to_value(a).unwrap_or(Value::Null),
+        ),
         Out::Error(e) => {
             if last_error.is_none_or(|t| t.elapsed() >= ERROR_EVERY) {
                 *last_error = Some(Instant::now());
@@ -324,7 +394,7 @@ fn start_in(
     state: &AppState,
     b: &BridgeState,
     exclude: &[String],
-    rules: Vec<BridgeRule>,
+    (rules, actions): Rules,
     list: impl FnOnce() -> Result<Vec<String>, String>,
     connect: impl Fn(usize, &str, Arc<Shared>) -> Result<Conn, String>,
 ) -> Result<Started, String> {
@@ -333,6 +403,7 @@ fn start_in(
     b.shared.wake_up(); // the old worker leaves now rather than at its next check
     b.conn.lock().map_err(|e| e.to_string())?.clear();
     b.shared.set_rules(rules);
+    b.shared.set_actions(actions);
     let names = list()?;
     let mut conns = Vec::new();
     let mut skipped = Vec::new();
@@ -363,9 +434,10 @@ fn start_in(
     })
 }
 
-fn set_rules_in(state: &AppState, b: &BridgeState, rules: Vec<BridgeRule>) -> Result<(), String> {
+fn set_rules_in(state: &AppState, b: &BridgeState, (rules, actions): Rules) -> Result<(), String> {
     check_rules(state, &rules)?;
     b.shared.set_rules(rules);
+    b.shared.set_actions(actions);
     Ok(())
 }
 
@@ -887,7 +959,74 @@ mod tests {
                 .trigger,
             Trigger::Cc(5)
         );
-        assert!(rules_from(vec![]).unwrap().is_empty());
+        assert!(rules_from(vec![]).unwrap().0.is_empty());
+    }
+
+    #[test]
+    fn setlist_targets_become_action_rules_and_bad_ones_are_refused() {
+        let dto = |v: Value| serde_json::from_value::<RuleDto>(v).unwrap();
+        let (params, actions) = rules_from(vec![
+            dto(json!({"channel": 1, "cc": 80, "target": "setlist:next", "min": 0, "max": 100})),
+            dto(json!({"channel": null, "cc": 3, "kind": "program", "target": "setlist:song=4", "min": 0, "max": 100})),
+            dto(json!({"channel": 2, "cc": 0, "kind": "note", "target": "setlist:programSong", "min": 0, "max": 100})),
+            dto(json!({"channel": null, "cc": 60, "kind": "note", "target": "setlist:prev", "min": 0, "max": 100})),
+            dto(json!({"channel": null, "cc": 7, "target": "root\\app\\reverb\\mix", "min": 0, "max": 100})),
+        ])
+        .unwrap();
+        assert_eq!(params.len(), 1);
+        let got: Vec<_> = actions
+            .iter()
+            .map(|a| (a.channel, a.trigger, a.action.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (Some(1), ActionTrigger::Cc(80), "setlist:next"),
+                (None, ActionTrigger::Program(3), "setlist:song=4"),
+                // song by program listens to every program change, whatever the screen chose
+                (Some(2), ActionTrigger::AnyProgram, "setlist:programSong"),
+                (None, ActionTrigger::Note(60), "setlist:prev"),
+            ]
+        );
+        for bad in [
+            json!({"channel": null, "cc": 1, "target": "setlist:dance", "min": 0, "max": 100}),
+            json!({"channel": null, "cc": 1, "kind": "pitchbend", "target": "setlist:next", "min": 0, "max": 100}),
+            json!({"channel": 17, "cc": 1, "target": "setlist:next", "min": 0, "max": 100}),
+            json!({"channel": null, "cc": 1, "kind": "program", "target": "root\\app\\reverb\\mix", "min": 0, "max": 100}),
+        ] {
+            assert!(rules_from(vec![dto(bad.clone())]).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_worker_reports_actions_without_a_pedal() {
+        let app = mock_app();
+        let (tx, rx) = mpsc::channel();
+        app.listen("bridge-action", move |e| {
+            let _ = tx.send(e.payload().to_string());
+        });
+        let b = app.state::<BridgeState>();
+        b.shared.set_rules(vec![]);
+        b.shared.set_actions(vec![ActionRule {
+            channel: None,
+            trigger: ActionTrigger::AnyProgram,
+            action: "setlist:programSong".into(),
+        }]);
+        let mine = b.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        spawn_worker(
+            app.handle().clone(),
+            b.shared.clone(),
+            b.generation.clone(),
+            mine,
+        );
+        b.shared.on_message(&[0xC0, 6]);
+        let payload: Value =
+            serde_json::from_str(&rx.recv_timeout(Duration::from_secs(5)).unwrap()).unwrap();
+        assert_eq!(
+            payload,
+            json!([{"action": "setlist:programSong", "value": 6}])
+        );
+        stop_in(&b).unwrap();
     }
 
     #[test]
@@ -951,6 +1090,14 @@ mod tests {
             &mut emit,
         );
         forward(Out::Changes(vec![]), &mut last, &mut emit);
+        forward(
+            Out::Actions(vec![ActionSeen {
+                action: "setlist:next".into(),
+                value: 127,
+            }]),
+            &mut last,
+            &mut emit,
+        );
         forward(Out::Error("first".into()), &mut last, &mut emit);
         forward(Out::Error("second".into()), &mut last, &mut emit); // within a second: dropped
         last = Some(Instant::now() - ERROR_EVERY - Duration::from_millis(1));
@@ -961,13 +1108,15 @@ mod tests {
             [
                 "bridge-midi",
                 "bridge-change",
+                "bridge-action",
                 "bridge-error",
                 "bridge-error"
             ]
         );
         assert_eq!(got[0].1, json!({"channel": 1, "cc": 2, "value": 3}));
+        assert_eq!(got[2].1, json!([{"action": "setlist:next", "value": 127}]));
         assert_eq!(
-            (got[2].1.as_str(), got[3].1.as_str()),
+            (got[3].1.as_str(), got[4].1.as_str()),
             (Some("first"), Some("third"))
         );
     }
@@ -982,10 +1131,15 @@ mod tests {
         let g0 = b.generation.load(Ordering::SeqCst);
         let names = || Ok(vec!["nope".to_string()]);
         let none: [String; 0] = [];
-        assert!(start_in(&st, &b, &none, bad, names, |_, _, _| Err("unused".into())).is_err());
+        assert!(
+            start_in(&st, &b, &none, (bad, vec![]), names, |_, _, _| Err(
+                "unused".into()
+            ))
+            .is_err()
+        );
         assert_eq!(b.generation.load(Ordering::SeqCst), g0);
         // a port that cannot be opened: the old connections are gone and the error is passed on
-        let e = start_in(&st, &b, &none, good(), names, |_, p, _| {
+        let e = start_in(&st, &b, &none, (good(), vec![]), names, |_, p, _| {
             Err(format!("{p} not found"))
         })
         .err()
@@ -998,8 +1152,10 @@ mod tests {
             .iter()
             .any(|o| matches!(o, Out::Changes(_))));
         // changing rules while running
-        set_rules_in(&st, &b, good()).unwrap();
-        assert!(set_rules_in(&st, &b, vec![rule(1, "root\\sys\\key", 0.0, 1.0)]).is_err());
+        set_rules_in(&st, &b, (good(), vec![])).unwrap();
+        assert!(
+            set_rules_in(&st, &b, (vec![rule(1, "root\\sys\\key", 0.0, 1.0)], vec![])).is_err()
+        );
         // stopping drops what waits and invalidates the worker
         b.shared.on_message(&[0xB0, 40, 1]);
         stop_in(&b).unwrap();
@@ -1032,7 +1188,7 @@ mod tests {
             opened.borrow_mut().push((i, n.to_string()));
             Ok(Box::new(()) as Conn)
         };
-        let r = start_in(&st, &b, &["C".to_string()], rules(), names, open).unwrap();
+        let r = start_in(&st, &b, &["C".to_string()], (rules(), vec![]), names, open).unwrap();
         // identical names are opened by position; the excluded name is left out; the busy one is reported
         assert_eq!(
             *opened.borrow(),
@@ -1047,7 +1203,7 @@ mod tests {
             &st,
             &b,
             &["A".into()],
-            rules(),
+            (rules(), vec![]),
             || Ok(vec!["A".into()]),
             |_, _, _| Err("x".into()),
         )

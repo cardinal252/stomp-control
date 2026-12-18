@@ -61,6 +61,110 @@ impl ProgramRule {
     }
 }
 
+/// What an action rule listens for: a press, not a position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionTrigger {
+    /// Control change 0-127 at a value of 64 or more (a footswitch's press; its release at 0 does nothing).
+    /// Every such message fires, so a controller that sends 127 on every press works, and so does a latching one
+    /// set to send 127 each time.
+    Cc(u8),
+    /// A note 0-127 played (note on with a velocity above 0).
+    Note(u8),
+    /// A program change 0-127.
+    Program(u8),
+    /// Any program change; the program number travels with the action (song N+1 for program N).
+    AnyProgram,
+}
+
+/// An app action (a setlist step) a MIDI message runs instead of moving a parameter. The bridge only says that
+/// it fired; the app, which owns the setlists, carries it out by choosing a preset the ordinary way.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActionRule {
+    pub channel: Option<u8>,
+    pub trigger: ActionTrigger,
+    /// One of [`ACTIONS`], or `setlist:song=N` (N 1-200) or `setlist:list=N` (N 1-50).
+    pub action: String,
+}
+
+/// The actions with no number. `setlist:programSong` listens to any program change (see [`ActionTrigger::AnyProgram`]).
+pub const ACTIONS: &[&str] = &[
+    "setlist:next",
+    "setlist:prev",
+    "setlist:first",
+    "setlist:last",
+    "setlist:nextList",
+    "setlist:prevList",
+    "setlist:programSong",
+];
+
+/// Whether a rule's target names an action rather than a parameter path.
+pub fn is_action_target(target: &str) -> bool {
+    target.starts_with("setlist:")
+}
+
+/// Whether `action` is one the app knows: a name in [`ACTIONS`], or a song (1-200) or setlist (1-50) by number.
+pub fn valid_action(action: &str) -> bool {
+    let numbered = |prefix: &str, max: u16| {
+        action
+            .strip_prefix(prefix)
+            .and_then(|n| n.parse::<u16>().ok())
+            .is_some_and(|n| (1..=max).contains(&n))
+    };
+    ACTIONS.contains(&action) || numbered("setlist:song=", 200) || numbered("setlist:list=", 50)
+}
+
+impl ActionRule {
+    /// The value carried with the action when this event fires it (the CC value, the velocity or the program),
+    /// or `None` when it does not.
+    pub fn fires(&self, ev: &MidiEvent) -> Option<u8> {
+        let (channel, value) = match (self.trigger, ev) {
+            (ActionTrigger::Cc(n), MidiEvent::ControlChange { channel, cc, value })
+                if *cc == n && *value >= 64 =>
+            {
+                (*channel, *value)
+            }
+            (
+                ActionTrigger::Note(n),
+                MidiEvent::NoteOn {
+                    channel,
+                    note,
+                    velocity,
+                },
+            ) if *note == n && *velocity > 0 => (*channel, *velocity),
+            (ActionTrigger::Program(n), MidiEvent::ProgramChange { channel, program })
+                if *program == n =>
+            {
+                (*channel, *program)
+            }
+            (ActionTrigger::AnyProgram, MidiEvent::ProgramChange { channel, program }) => {
+                (*channel, *program)
+            }
+            _ => return None,
+        };
+        self.channel.is_none_or(|c| c == channel).then_some(value)
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        let number_ok = match self.trigger {
+            ActionTrigger::Cc(n) | ActionTrigger::Note(n) | ActionTrigger::Program(n) => n <= 127,
+            ActionTrigger::AnyProgram => true,
+        };
+        if !number_ok || self.channel.is_some_and(|c| !(1..=16).contains(&c)) {
+            return Err(Error::Rejected(format!(
+                "{}: the number must be 0 to 127 and the channel 1 to 16",
+                self.action
+            )));
+        }
+        if !valid_action(&self.action) {
+            return Err(Error::Rejected(format!(
+                "{}: not an action this app knows",
+                self.action
+            )));
+        }
+        Ok(())
+    }
+}
+
 /// A control change from raw MIDI bytes: `(channel 1-16, cc, value)`. Anything else (notes, program changes, clock,
 /// running status, a short message) is `None`.
 pub fn parse_cc(msg: &[u8]) -> Option<(u8, u8, u8)> {
@@ -438,5 +542,87 @@ mod tests {
             assert!(validate_rule(&t, &r).is_err(), "{why}");
             assert!(rule_value(&t, &r, 64).is_err(), "{why}");
         }
+    }
+
+    #[test]
+    fn an_action_fires_on_a_press_a_note_or_its_program_on_its_channel() {
+        let a = |channel, trigger| ActionRule {
+            channel,
+            trigger,
+            action: "setlist:next".into(),
+        };
+        let cc = |channel, cc, value| MidiEvent::ControlChange { channel, cc, value };
+        let r = a(Some(2), ActionTrigger::Cc(80));
+        assert_eq!(r.fires(&cc(2, 80, 127)), Some(127));
+        assert_eq!(r.fires(&cc(2, 80, 64)), Some(64));
+        assert_eq!(r.fires(&cc(2, 80, 0)), None, "a release does nothing");
+        assert_eq!(r.fires(&cc(3, 80, 127)), None, "another channel");
+        assert_eq!(r.fires(&cc(2, 81, 127)), None);
+        let n = a(None, ActionTrigger::Note(60));
+        let on = |velocity| MidiEvent::NoteOn {
+            channel: 9,
+            note: 60,
+            velocity,
+        };
+        assert_eq!(n.fires(&on(100)), Some(100));
+        assert_eq!(n.fires(&on(0)), None, "velocity 0 is a release");
+        let pc = |channel, program| MidiEvent::ProgramChange { channel, program };
+        assert_eq!(a(None, ActionTrigger::Program(5)).fires(&pc(1, 5)), Some(5));
+        assert_eq!(a(None, ActionTrigger::Program(5)).fires(&pc(1, 6)), None);
+        assert_eq!(
+            a(Some(1), ActionTrigger::AnyProgram).fires(&pc(1, 42)),
+            Some(42)
+        );
+        assert_eq!(
+            a(Some(1), ActionTrigger::AnyProgram).fires(&pc(2, 42)),
+            None
+        );
+        assert_eq!(
+            a(None, ActionTrigger::AnyProgram).fires(&cc(1, 0, 127)),
+            None
+        );
+    }
+
+    #[test]
+    fn only_known_actions_and_real_numbers_are_accepted() {
+        for ok in
+            ACTIONS
+                .iter()
+                .copied()
+                .chain(["setlist:song=1", "setlist:song=200", "setlist:list=50"])
+        {
+            assert!(valid_action(ok), "{ok}");
+            assert!(is_action_target(ok));
+        }
+        for bad in [
+            "",
+            "setlist:",
+            "setlist:song=0",
+            "setlist:song=201",
+            "setlist:list=51",
+            "setlist:song=x",
+            "setlist:song=-1",
+            "root\\app\\reverb\\mix",
+        ] {
+            assert!(!valid_action(bad), "{bad}");
+        }
+        assert!(!is_action_target("root\\app\\reverb\\mix"));
+        let r = |channel, trigger, action: &str| ActionRule {
+            channel,
+            trigger,
+            action: action.into(),
+        };
+        assert!(r(Some(16), ActionTrigger::Program(127), "setlist:first")
+            .validate()
+            .is_ok());
+        assert!(r(Some(17), ActionTrigger::Cc(1), "setlist:first")
+            .validate()
+            .is_err());
+        assert!(r(None, ActionTrigger::Note(128), "setlist:first")
+            .validate()
+            .is_err());
+        assert!(r(None, ActionTrigger::Cc(1), "setlist:dance")
+            .validate()
+            .is_err());
     }
 }
