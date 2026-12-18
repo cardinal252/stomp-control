@@ -55,6 +55,8 @@ export const frPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.device.connectedVia": "Connecté en",
   "prefs.device.demo": "Démo (simulateur)",
   "prefs.device.name": "Nom",
+  "prefs.device.nickname": "Surnom",
+  "prefs.device.nicknameNote": "Affiché dans cette app sur cet appareil à la place du nom de l'unité, pour distinguer les unités. Il n'est pas envoyé à la pédale.",
   "prefs.device.arch": "Architecture",
   "prefs.device.author": "Auteur",
   "prefs.device.backup": "Sauvegarde",

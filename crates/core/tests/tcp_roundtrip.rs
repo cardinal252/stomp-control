@@ -82,3 +82,75 @@ fn nothing_listening_is_a_clear_error() {
         .unwrap();
     assert!(e.to_string().contains("could not connect"), "{e}");
 }
+
+/// A listener that accepts and then answers `reply` (or nothing) to whatever it is sent.
+fn serve_other(reply: Option<&'static [u8]>) -> std::net::SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for s in listener.incoming() {
+            let Ok(mut s) = s else { return };
+            let mut buf = [0u8; 256];
+            let _ = s.read(&mut buf);
+            if let Some(r) = reply {
+                let _ = s.write_all(r);
+            }
+            std::thread::sleep(Duration::from_secs(3));
+        }
+    });
+    addr
+}
+
+fn closed_port() -> std::net::SocketAddr {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let a = l.local_addr().unwrap();
+    drop(l);
+    a
+}
+
+#[test]
+fn a_probe_finds_the_pedal_by_its_name_and_nothing_else() {
+    use stomp_core::net::{probe, Probe};
+    let ms = Duration::from_millis;
+    let pedal = serve(1000, None).parse().unwrap();
+    match probe(pedal, ms(500), ms(800)) {
+        Probe::Pedal(f) => {
+            assert_eq!(f.name, "StompStation PRO");
+            assert_eq!(f.address, pedal.to_string());
+            // the id is read once, kept only as its key (a second simulated pedal has the same id)
+            let mut c = Client::new(TcpTransport::connect(&serve(1000, None)).unwrap());
+            assert_eq!(f.key, stomp_core::net::unit_key(&c.info().unwrap().id));
+            assert!(f.key.is_some());
+        }
+        other => panic!("{other:?}"),
+    }
+    // a web server, a silent service and a closed port are not pedals, and none holds the probe
+    let started = std::time::Instant::now();
+    let web = serve_other(Some(b"HTTP/1.1 400 Bad Request\r\n\r\n"));
+    assert_eq!(probe(web, ms(500), ms(800)), Probe::Other);
+    assert_eq!(probe(serve_other(None), ms(500), ms(800)), Probe::Other);
+    assert_eq!(probe(closed_port(), ms(500), ms(800)), Probe::Closed);
+    assert!(
+        started.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn a_sweep_returns_the_pedals_among_many_addresses_in_order() {
+    use stomp_core::net::sweep_targets;
+    let ms = Duration::from_millis;
+    let first = serve(1000, None).parse().unwrap();
+    let second = serve(1000, None).parse().unwrap();
+    let mut targets: Vec<std::net::SocketAddr> = (0..40).map(|_| closed_port()).collect();
+    targets.insert(5, first);
+    targets.insert(20, serve_other(Some(b"hello")));
+    targets.push(second);
+    let (found, swept) = sweep_targets(&targets, ms(300), ms(800));
+    assert_eq!(
+        found.iter().map(|f| f.address.clone()).collect::<Vec<_>>(),
+        vec![first.to_string(), second.to_string()]
+    );
+    assert_eq!((swept.tried, swept.open, swept.pedals), (43, 3, 2));
+}

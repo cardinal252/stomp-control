@@ -593,6 +593,8 @@ fn sessions_open_for_the_simulator_and_refuse_unknown_sources() {
         ("sim", "StompStation PRO")
     );
     assert!(!snap.version.is_empty() && snap.nodes.len() > 100);
+    // the unit's key for its nickname: 16 hex characters, made from the id, never the id
+    assert!(snap.key.as_deref().is_some_and(|k| k.len() == 16));
     assert_eq!(
         open_session("bogus", None).err().unwrap(),
         "unknown source: bogus"
@@ -638,7 +640,8 @@ fn wifi_sessions_use_the_typed_address() {
 fn the_first_pedal_found_is_used() {
     assert!(first_pedal(vec![]).unwrap_err().contains("No pedal found"));
     let f = |a: &str| stomp_core::net::Found {
-        name: "voidx".into(),
+        name: "StompStation".into(),
+        key: None,
         address: a.into(),
     };
     assert_eq!(
@@ -646,7 +649,7 @@ fn the_first_pedal_found_is_used() {
         "1.1.1.1:1"
     );
     assert_eq!(
-        wifi_address(Some(" 10.0.0.1:5555 ")).unwrap(),
+        wifi_address(Some(" 10.0.0.1:5555 "), &WifiMemory::default()).unwrap(),
         "10.0.0.1:5555"
     );
 }
@@ -805,6 +808,42 @@ fn the_tuner_poll_reports_a_failed_read_and_ends() {
 }
 
 #[test]
+fn wifi_memory_keeps_the_last_address_and_recent_ports() {
+    let mut m = WifiMemory::default();
+    assert!(m.remember(" 192.168.1.20:5555 "));
+    assert_eq!(m.last.as_deref(), Some("192.168.1.20:5555"));
+    assert_eq!(m.ports, vec![5555]);
+    assert!(!m.remember("192.168.1.20:5555"), "nothing new");
+    // a port seen in a scan goes first; the list is short and has no repeats
+    for p in [80, 81, 82, 5555, 83] {
+        m.learn(&format!("10.0.0.2:{p}"));
+    }
+    assert_eq!(m.ports, vec![83, 5555, 82, 81]);
+    assert_eq!(m.last.as_deref(), Some("192.168.1.20:5555"));
+    // addresses without a usable port teach nothing
+    assert!(!m.learn("10.0.0.2"));
+    assert!(!m.remember("pedal.local:0"));
+    assert_eq!(port_of("[fe80::1]:5555"), Some(5555));
+}
+
+#[test]
+fn wifi_memory_survives_a_restart_and_a_damaged_file() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let path = dir.join("nested").join("wifi.json");
+    let mut m = WifiMemory::default();
+    m.remember("192.168.1.20:5555");
+    m.save(&path).unwrap();
+    assert_eq!(WifiMemory::load(&path), m);
+    std::fs::write(&path, "{not json").unwrap();
+    assert_eq!(WifiMemory::load(&path), WifiMemory::default());
+    assert_eq!(
+        WifiMemory::load(&dir.join("missing.json")),
+        WifiMemory::default()
+    );
+}
+
+#[test]
 fn the_network_scan_waits_longer_only_when_nothing_is_on_usb() {
     assert_eq!(network_scan_longest(true), SCAN_WAIT);
     assert_eq!(network_scan_longest(false), SCAN_WAIT * 3);
@@ -812,7 +851,7 @@ fn the_network_scan_waits_longer_only_when_nothing_is_on_usb() {
 
 #[test]
 fn scanning_without_bluetooth_lists_usb_and_wifi_only() {
-    let found = scan_devices(false);
+    let found = scan_devices(false, &WifiMemory::default());
     assert!(found
         .iter()
         .all(|d| d.source == "usb" || d.source == "wifi"));

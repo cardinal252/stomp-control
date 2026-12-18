@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+- **Nicknames for units** (Settings > Device): name the connected pedal on this device, and the start screen shows that name for it when it is found over Wi-Fi. Kept in the app only, never sent to the pedal, and tied to a short hash of the unit's ID (the ID itself is never stored or shown). Not yet tried in the app with a real pedal.
+- **The app remembers the last Wi-Fi address that connected** and fills it in on the start screen. It also tries that address directly while it looks for the pedal, so a pedal whose announcements do not get through can still be found. Kept in `wifi.json` in the app's data folder on this device only.
+- **Sweep of the local network when the pedal cannot be found.** If no pedal announces itself, the last address does not answer and nothing is on USB, the app asks each address on this computer's private network (at most 253 of them) for its name, on the ports pedals have been heard on before. It only reads the unit's name. With no port learned yet (no pedal ever found or connected over Wi-Fi), there is no sweep. Connecting over Wi-Fi without an address does the same. Diagnostics count how many addresses were asked and answered, without names. Tried on a real StompStation PRO (firmware 2.5.3) over Wi-Fi on 2026-12-18: `stompctl sweep 8080` found it by name in about 1.2 s, three times out of three, and the pedal answered normally straight afterwards; in the same session two of five announcement scans missed it. Not yet tried in the app itself, with a changed address, or on iPad, Android, Windows or Linux.
+
+### Fixed
+- **The start screen no longer shows a Wi-Fi pedal's full device id.** A pedal found by its network announcement was listed under the announcement's name, which on a real PRO contains the whole device id; it is now listed as "StompStation" (its real name appears once connected), and `stompctl scan` prints the same.
+
 ## 0.9.12 - 2026-12-17
 
 ### Changed

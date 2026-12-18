@@ -34,8 +34,7 @@ const TOTAL_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// Does an advertised name look like a StompStation?
 pub fn is_stomp_name(name: &str) -> bool {
-    let n = name.to_lowercase();
-    n.contains("stompstation") || n.contains("sonulab") || n.contains("amp station")
+    crate::net::is_unit_name(name)
 }
 
 /// Split `data` into pieces of at most `size` bytes.
