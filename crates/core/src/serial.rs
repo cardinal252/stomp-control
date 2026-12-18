@@ -21,6 +21,65 @@ pub fn find_ports() -> Result<Vec<String>> {
         .collect())
 }
 
+/// What the diagnostics log says about this computer's serial ports, so a unit the app does not recognise on USB
+/// (another USB chip, a missing driver) shows up in a user's log. Each USB port gives its vendor and product IDs,
+/// maker and product name and whether it matched; never its serial number or port name (on macOS the name
+/// can carry the serial number). Other kinds of port are only counted.
+// coverage: the ports come from the system; `describe_usb_ports` is tested.
+pub fn usb_port_report() -> Vec<String> {
+    match serialport::available_ports() {
+        Ok(ports) => describe_usb_ports(&ports),
+        Err(e) => vec![format!("serial ports could not be listed: {e}")],
+    }
+}
+
+/// Longest maker or product name written to the log.
+const USB_NAME_MAX: usize = 40;
+
+fn short(name: Option<&str>) -> String {
+    match name.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => format!("\"{}\"", n.chars().take(USB_NAME_MAX).collect::<String>()),
+        None => "none".into(),
+    }
+}
+
+/// The log lines for `ports` (see [`usb_port_report`]).
+pub fn describe_usb_ports(ports: &[serialport::SerialPortInfo]) -> Vec<String> {
+    // macOS lists every device twice (tty.* and cu.*): describe it once
+    let ports: Vec<_> = ports
+        .iter()
+        .filter(|p| !p.port_name.contains("/tty."))
+        .collect();
+    let mut out = Vec::new();
+    let mut others = 0;
+    for p in &ports {
+        match &p.port_type {
+            serialport::SerialPortType::UsbPort(u) => out.push(format!(
+                "usb serial port {:04x}:{:04x}, maker {}, product {}: {}",
+                u.vid,
+                u.pid,
+                short(u.manufacturer.as_deref()),
+                short(u.product.as_deref()),
+                if is_stomp_port(p) {
+                    "recognised as a pedal"
+                } else {
+                    "not recognised"
+                }
+            )),
+            _ => others += 1,
+        }
+    }
+    out.insert(
+        0,
+        format!(
+            "serial ports: {} usb, {} other (not usb, not listed)",
+            ports.len() - others,
+            others
+        ),
+    );
+    out
+}
+
 /// A USB serial port whose product name or USB IDs match the pedal.
 fn is_stomp_port(p: &serialport::SerialPortInfo) -> bool {
     match &p.port_type {
@@ -133,6 +192,40 @@ mod tests {
             port_type: SerialPortType::Unknown,
         };
         assert!(!is_stomp_port(&other));
+    }
+
+    #[test]
+    fn usb_ports_are_described_without_serial_numbers_or_names() {
+        let mut core = usb(0x303a, 0x1001, Some("StompStation CORE"));
+        let mut chip = usb(0x10c4, 0xea60, Some(&"CP2102 USB to UART Bridge".repeat(3)));
+        if let SerialPortType::UsbPort(u) = &mut chip.port_type {
+            u.manufacturer = Some("Silicon Labs".into());
+            u.serial_number = Some("SECRET123".into());
+        }
+        chip.port_name = "/dev/cu.usbserial-SECRET123".into();
+        core.port_name = "/dev/cu.usbmodem1".into();
+        let mut twin = core.clone();
+        twin.port_name = "/dev/tty.usbmodem1".into();
+        let other = SerialPortInfo {
+            port_name: "/dev/cu.Bluetooth-Incoming-Port".into(),
+            port_type: SerialPortType::Unknown,
+        };
+        let lines = describe_usb_ports(&[core, twin, chip, other]);
+        assert_eq!(
+            lines[0],
+            "serial ports: 2 usb, 1 other (not usb, not listed)"
+        );
+        assert_eq!(
+            lines[1],
+            "usb serial port 303a:1001, maker none, product \"StompStation CORE\": recognised as a pedal"
+        );
+        assert!(lines[2]
+            .starts_with("usb serial port 10c4:ea60, maker \"Silicon Labs\", product \"CP2102"));
+        assert!(lines[2].ends_with(": not recognised"));
+        assert_eq!(lines.len(), 3);
+        let all = lines.join("\n");
+        assert!(!all.contains("SECRET") && !all.contains("/dev/") && !all.contains("Bluetooth"));
+        assert!(usb_port_report()[0].starts_with("serial ports"));
     }
 
     #[test]

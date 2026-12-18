@@ -167,7 +167,7 @@ fn the_tuner_poll_starts_emits_and_stops_through_the_commands() {
 #[test]
 fn scanning_through_the_command_works_without_bluetooth() {
     let app = mock_app();
-    let found = run(scan(false, app.handle().clone())).unwrap();
+    let found = run(scan(false, app.handle().clone(), None)).unwrap();
     assert!(found.iter().all(|d| d.source != "ble"));
     // the start screen's address box reads the remembered address (a string, empty when none)
     let _ = wifi_last_address(app.handle().clone());

@@ -20,9 +20,9 @@ pub(crate) struct Discovered {
 pub(crate) const SCAN_WAIT: Duration = Duration::from_secs(3);
 
 /// How long the network scan may listen while no pedal has answered: three times [`SCAN_WAIT`] (9 s), unless a
-/// USB port was found.
-pub(crate) fn network_scan_longest(usb_found: bool) -> Duration {
-    if usb_found {
+/// USB port was found or the app was told not to wait (`patient` false: the last unit connected has no Wi-Fi).
+pub(crate) fn network_scan_longest(usb_found: bool, patient: bool) -> Duration {
+    if usb_found || !patient {
         SCAN_WAIT
     } else {
         SCAN_WAIT * 3
@@ -72,14 +72,27 @@ pub(crate) fn find_wifi(
 /// Look for pedals on USB ports and the local network at once, and over Bluetooth when asked. A transport
 /// that is unavailable (no adapter, no network) just contributes nothing.
 // coverage: what the scans find needs real hardware or network announcements; `discovered` puts it together and is tested.
-pub(crate) fn scan_devices(bluetooth: bool, memory: &WifiMemory) -> Vec<Discovered> {
+pub(crate) fn scan_devices(bluetooth: bool, memory: &WifiMemory, patient: bool) -> Vec<Discovered> {
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     let ports = stomp_core::serial::find_ports().unwrap_or_default();
+    // every USB serial port, matched or not, so a unit the app misses on USB shows up in a user's log
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    if stomp_core::diag::enabled() {
+        for line in stomp_core::serial::usb_port_report() {
+            stomp_core::diag::log("scan", line);
+        }
+    }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     let ports = Vec::new();
     // With nothing on USB, the network scan listens longer for a slow pedal (up to 9 s; Bluetooth waits up to 6 s);
     // with a pedal plugged in, it does not hold up the list. A failure is in the diagnostics log.
-    let longest = network_scan_longest(!ports.is_empty());
+    let longest = network_scan_longest(!ports.is_empty(), patient);
+    if !patient && ports.is_empty() {
+        stomp_core::diag::log(
+            "scan",
+            "network scan kept short: the last unit connected has no Wi-Fi settings",
+        );
+    }
     // Sweeping the network is a fallback for when nothing is plugged in either.
     let sweep = ports.is_empty();
     let memory = memory.clone();
@@ -189,9 +202,10 @@ pub fn available_sources() -> Vec<&'static str> {
 pub async fn scan<R: Runtime>(
     bluetooth: bool,
     app: AppHandle<R>,
+    patient: Option<bool>,
 ) -> Result<Vec<Discovered>, String> {
     blocking(move || {
-        let found = scan_devices(bluetooth, &load_memory(&app));
+        let found = scan_devices(bluetooth, &load_memory(&app), patient.unwrap_or(true));
         update_memory(&app, |m| {
             // Learn every port (no short cut: each address is noted).
             let mut changed = false;

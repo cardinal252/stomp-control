@@ -4,6 +4,7 @@ import * as api from "./api";
 import * as blocks from "./blocks";
 import { LIVE_POLL_MS, LOCK_EXEMPT, TRANSPORT_LOOK_MS, WRITE_INTERVAL_MS, affectsPreset, store } from "./store.svelte";
 import { PICKER } from "./blocks";
+import { loadLastUnitHasWifi } from "./prefs";
 import { ROUTER, parseChain, chainToValue, moved } from "./chain";
 
 const GATE = "root\\app\\gate\\threshold";
@@ -1032,6 +1033,22 @@ describe("looking for other transports", () => {
     scan.mockResolvedValue([]);
     await store.refreshTransports(); // and a finished look does not block the next
     expect(scan).toHaveBeenCalledTimes(2);
+  });
+  it("keeps the network wait short for a unit without Wi-Fi, and remembers it for the start screen", async () => {
+    vi.spyOn(api, "bluetoothDefault").mockResolvedValue(false);
+    const scan = vi.spyOn(api, "scan").mockResolvedValue([]);
+    await connectAs("ble");
+    expect(loadLastUnitHasWifi()).toBe(true);
+    await store.refreshTransports();
+    expect(scan).toHaveBeenLastCalledWith(false, true);
+    const noWifi = (fx.nodes as { path: string }[]).filter((n) => !n.path.toLowerCase().startsWith("root\\sys\\wifi"));
+    await connectAs("ble", noWifi);
+    expect(loadLastUnitHasWifi()).toBe(false);
+    await store.refreshTransports();
+    expect(scan).toHaveBeenLastCalledWith(false, false);
+    await connectAs("sim"); // the simulator is not a unit: what was remembered stays
+    expect(loadLastUnitHasWifi()).toBe(false);
+    localStorage.removeItem("stomp.lastUnitWifi");
   });
   it("is every 45 seconds, not every few", () => {
     expect(TRANSPORT_LOOK_MS).toBeGreaterThanOrEqual(30_000);

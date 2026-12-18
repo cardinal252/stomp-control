@@ -109,10 +109,10 @@ describe("connect screen", () => {
       calls.length = 0;
       await fireEvent.click(screen.getByTestId("rescan"));
       await waitFor(() => expect(calls.filter(([c]) => c === "scan")).toHaveLength(1));
-      expect(calls.find(([c]) => c === "scan")![1]).toEqual({ bluetooth: false }); // no Bluetooth prompt at start
+      expect(calls.find(([c]) => c === "scan")![1]).toEqual({ bluetooth: false, patient: true }); // no Bluetooth prompt at start
       calls.length = 0;
       await fireEvent.click(screen.getByTestId("scan-bluetooth"));
-      await waitFor(() => expect(calls.find(([c]) => c === "scan")?.[1]).toEqual({ bluetooth: true }));
+      await waitFor(() => expect(calls.find(([c]) => c === "scan")?.[1]).toEqual({ bluetooth: true, patient: true }));
     });
     it("registers the close handler once the window API loads, and drops it if the app unmounted first", async () => {
       install([]);
@@ -132,8 +132,16 @@ describe("connect screen", () => {
       install([], true);
       render(App);
       await screen.findByTestId("found-empty");
-      expect(calls.find(([c]) => c === "scan")![1]).toEqual({ bluetooth: true });
+      expect(calls.find(([c]) => c === "scan")![1]).toEqual({ bluetooth: true, patient: true });
       expect(screen.queryByTestId("scan-bluetooth")).toBeNull();
+    });
+    it("does not wait longer on the network when the last unit had no Wi-Fi", async () => {
+      localStorage.setItem("stomp.lastUnitWifi", "none");
+      install([]);
+      render(App);
+      await screen.findByTestId("found-empty");
+      expect(calls.find(([c]) => c === "scan")![1]).toEqual({ bluetooth: false, patient: false });
+      localStorage.removeItem("stomp.lastUnitWifi");
     });
   });
   it("shows a readable error if demo data cannot load", async () => {
