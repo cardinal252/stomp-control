@@ -14,9 +14,10 @@
 //! channel and CC cannot be separated, and a message does not say which port it came from.
 
 use crate::session::Session;
-use crate::{write_many_in, AppState, ValueChange};
+use crate::{valid_unit, write_many_in, AppState, Units, ValueChange, DEFAULT_UNIT};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -49,6 +50,9 @@ pub struct RuleDto {
     pub target: String,
     pub min: f64,
     pub max: f64,
+    /// The pedal the rule acts on (`a`, `b`, ...); none means the default unit.
+    #[serde(default)]
+    pub unit: Option<String>,
 }
 
 impl TryFrom<RuleDto> for BridgeRule {
@@ -122,6 +126,24 @@ fn rules_from(dtos: Vec<RuleDto>) -> Result<Rules, String> {
     Ok((params, actions))
 }
 
+/// The screen's rules grouped by the unit they act on. The default unit is always there (with no rules if none
+/// name it): it is the one that reports what arrives, for the monitor and Learn.
+fn rules_by_unit(dtos: Vec<RuleDto>) -> Result<BTreeMap<String, Rules>, String> {
+    let mut groups: BTreeMap<String, Vec<RuleDto>> = BTreeMap::new();
+    groups.entry(DEFAULT_UNIT.to_string()).or_default();
+    for d in dtos {
+        let unit = d.unit.clone().unwrap_or_else(|| DEFAULT_UNIT.to_string());
+        if !valid_unit(&unit) {
+            return Err(format!("{}: unknown pedal {unit:?}", d.target));
+        }
+        groups.entry(unit).or_default().push(d);
+    }
+    groups
+        .into_iter()
+        .map(|(unit, dtos)| Ok((unit, rules_from(dtos)?)))
+        .collect()
+}
+
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct MidiSeen {
     pub channel: u8,
@@ -129,7 +151,8 @@ pub struct MidiSeen {
     pub value: u8,
 }
 
-/// An action for the screen to run, with the value that came with it (the program number for `setlist:programSong`).
+/// An action for the screen to run, with the value that came with it (the program number for `setlist:programSong`)
+/// The screen gets it with the unit whose rule fired it (see [`forward`]).
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct ActionSeen {
     pub action: String,
@@ -242,8 +265,67 @@ pub fn check_rules(state: &AppState, rules: &[BridgeRule]) -> Result<(), String>
         .try_for_each(|r| validate_rule(&s.tree, r).map_err(|e| e.to_string()))
 }
 
-pub struct BridgeState {
+/// One unit's part of the bridge: its rules and queue, and the pedal it writes to. Each unit has its own worker, so
+/// a slow or missing pedal never holds up another.
+#[derive(Clone)]
+struct Lane {
+    unit: String,
+    state: AppState,
     shared: Arc<Shared>,
+}
+
+/// Every unit's lane. Each MIDI event goes to all of them; a lane only queues what its own rules match.
+#[derive(Default)]
+pub struct Lanes(Mutex<Vec<Lane>>);
+
+impl Lanes {
+    fn list(&self) -> Vec<Lane> {
+        self.0.lock().map(|l| l.clone()).unwrap_or_default()
+    }
+
+    /// The queue of `unit`, if it has a lane.
+    #[cfg(test)]
+    fn shared(&self, unit: &str) -> Option<Arc<Shared>> {
+        self.list()
+            .into_iter()
+            .find(|l| l.unit == unit)
+            .map(|l| l.shared)
+    }
+}
+
+/// Where a MIDI input hands what it reads.
+pub trait EventSink: Send + Sync + 'static {
+    fn on_event(&self, ev: &MidiEvent);
+}
+
+impl EventSink for Shared {
+    fn on_event(&self, ev: &MidiEvent) {
+        Shared::on_event(self, ev);
+    }
+}
+
+impl EventSink for Lanes {
+    /// Cheap: a short lock to walk the lanes, and no session lock.
+    fn on_event(&self, ev: &MidiEvent) {
+        if let Ok(lanes) = self.0.lock() {
+            for l in lanes.iter() {
+                l.shared.on_event(ev);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+impl Lanes {
+    fn on_message(&self, msg: &[u8]) {
+        for ev in MidiParser::new().feed_all(msg) {
+            EventSink::on_event(self, &ev);
+        }
+    }
+}
+
+pub struct BridgeState {
+    lanes: Arc<Lanes>,
     generation: Arc<AtomicU64>,
     conn: Mutex<Vec<Conn>>,
 }
@@ -251,7 +333,7 @@ pub struct BridgeState {
 impl Default for BridgeState {
     fn default() -> Self {
         BridgeState {
-            shared: Arc::new(Shared::default()),
+            lanes: Arc::new(Lanes::default()),
             generation: Arc::new(AtomicU64::new(0)),
             conn: Mutex::new(Vec::new()),
         }
@@ -259,10 +341,63 @@ impl Default for BridgeState {
 }
 
 impl BridgeState {
-    /// The app switched preset itself: forget values that were waiting for the old one.
-    pub fn clear_pending(&self) {
-        self.shared.clear();
+    /// `unit` switched preset itself: forget values that were waiting for its old preset.
+    pub fn clear_pending(&self, unit: Option<&str>) {
+        let unit = unit.unwrap_or(DEFAULT_UNIT);
+        for l in self.lanes.list().into_iter().filter(|l| l.unit == unit) {
+            l.shared.clear();
+        }
     }
+
+    /// Whether the bridge is listening (it has open inputs).
+    fn running(&self) -> bool {
+        self.conn.lock().is_ok_and(|c| !c.is_empty())
+    }
+}
+
+/// Check every unit's rules against its pedal, before anything changes.
+fn check_all(units: &Units, rules: &BTreeMap<String, Rules>) -> Result<(), String> {
+    for (unit, (params, _)) in rules {
+        let state = units.slot(Some(unit))?;
+        check_rules(&state, params).map_err(|e| {
+            if unit == DEFAULT_UNIT {
+                e
+            } else {
+                format!("pedal {unit}: {e}")
+            }
+        })?;
+    }
+    Ok(())
+}
+
+/// Give every lane its rules (a unit no rule names any more keeps its lane, with none) and return the lanes that
+/// are new, which need a worker if the bridge is running.
+fn install(
+    units: &Units,
+    b: &BridgeState,
+    rules: BTreeMap<String, Rules>,
+) -> Result<Vec<Lane>, String> {
+    let mut lanes = b.lanes.0.lock().map_err(|e| e.to_string())?;
+    let mut rules = rules;
+    let mut new = Vec::new();
+    for l in lanes.iter() {
+        let (params, actions) = rules.remove(&l.unit).unwrap_or_default();
+        l.shared.set_rules(params);
+        l.shared.set_actions(actions);
+    }
+    for (unit, (params, actions)) in rules {
+        let shared = Arc::new(Shared::default());
+        shared.set_rules(params);
+        shared.set_actions(actions);
+        let lane = Lane {
+            state: units.slot(Some(&unit))?,
+            unit,
+            shared,
+        };
+        lanes.push(lane.clone());
+        new.push(lane);
+    }
+    Ok(new)
 }
 
 /// An open input (dropping it closes it). Boxed so tests can stand in for a real MIDI connection.
@@ -280,7 +415,7 @@ fn input_names() -> Result<Vec<String>, String> {
 /// Open the port at `index` of the current list, provided it still has this `name` (the list can change between
 /// listing and opening). Two identical controllers share a name, so ports are opened by position.
 #[cfg(not(target_os = "android"))]
-fn connect_at(index: usize, name: &str, shared: Arc<Shared>) -> Result<Conn, String> {
+fn connect_at<S: EventSink>(index: usize, name: &str, sink: Arc<S>) -> Result<Conn, String> {
     let mut m = midir::MidiInput::new("stompstation-control").map_err(|e| e.to_string())?;
     // Clock and active sensing are of no use to a rule; everything else, System Exclusive included, is read.
     m.ignore(midir::Ignore::TimeAndActiveSense);
@@ -297,7 +432,7 @@ fn connect_at(index: usize, name: &str, shared: Arc<Shared>) -> Result<Conn, Str
         "bridge",
         move |_, msg, _| {
             for ev in parser.feed_all(msg) {
-                shared.on_event(&ev);
+                sink.on_event(&ev);
             }
         },
         (),
@@ -308,12 +443,12 @@ fn connect_at(index: usize, name: &str, shared: Arc<Shared>) -> Result<Conn, Str
 
 /// Open the first port with this name (tests).
 #[cfg(all(test, not(target_os = "android")))]
-fn connect(port: &str, shared: Arc<Shared>) -> Result<Conn, String> {
+fn connect<S: EventSink>(port: &str, sink: Arc<S>) -> Result<Conn, String> {
     let index = input_names()?
         .iter()
         .position(|n| n == port)
         .ok_or_else(|| format!("MIDI input {port:?} not found"))?;
-    connect_at(index, port, shared)
+    connect_at(index, port, sink)
 }
 
 #[cfg(target_os = "android")]
@@ -322,47 +457,68 @@ fn input_names() -> Result<Vec<String>, String> {
 }
 
 #[cfg(target_os = "android")]
-fn connect_at(_index: usize, _name: &str, _shared: Arc<Shared>) -> Result<Conn, String> {
+fn connect_at<S: EventSink>(_index: usize, _name: &str, _sink: Arc<S>) -> Result<Conn, String> {
     Err("MIDI input is not available on Android yet".into())
 }
 
 #[cfg(all(test, target_os = "android"))]
-fn connect(_port: &str, _shared: Arc<Shared>) -> Result<Conn, String> {
+fn connect<S: EventSink>(_port: &str, _sink: Arc<S>) -> Result<Conn, String> {
     Err("MIDI input is not available on Android yet".into())
 }
 
-/// Turn what a flush produced into events for the screen. Problems are throttled to one per `ERROR_EVERY`.
-fn forward(o: Out, last_error: &mut Option<Instant>, emit: &mut dyn FnMut(&'static str, Value)) {
+/// Turn what `unit`'s flush produced into events for the screen. Changes and actions say which unit they belong
+/// to; only the default unit reports what arrived (every lane sees the same messages). Problems are throttled to
+/// one per `ERROR_EVERY`, and another unit's say which pedal.
+fn forward(
+    o: Out,
+    unit: &str,
+    last_error: &mut Option<Instant>,
+    emit: &mut dyn FnMut(&'static str, Value),
+) {
     match o {
         Out::Changes(c) => emit(
             "bridge-change",
-            serde_json::to_value(c).unwrap_or(Value::Null),
+            serde_json::json!({ "unit": unit, "changes": c }),
         ),
-        Out::Seen(s) => emit(
-            "bridge-midi",
-            serde_json::to_value(s).unwrap_or(Value::Null),
-        ),
+        Out::Seen(s) => {
+            if unit == DEFAULT_UNIT {
+                emit(
+                    "bridge-midi",
+                    serde_json::to_value(s).unwrap_or(Value::Null),
+                )
+            }
+        }
         Out::Actions(a) => emit(
             "bridge-action",
-            serde_json::to_value(a).unwrap_or(Value::Null),
+            Value::Array(
+                a.into_iter()
+                    .map(|a| serde_json::json!({ "action": a.action, "value": a.value, "unit": unit }))
+                    .collect(),
+            ),
         ),
         Out::Error(e) => {
             if last_error.is_none_or(|t| t.elapsed() >= ERROR_EVERY) {
                 *last_error = Some(Instant::now());
+                let e = if unit == DEFAULT_UNIT {
+                    e
+                } else {
+                    format!("Pedal {unit}: {e}")
+                };
                 emit("bridge-error", Value::String(e));
             }
         }
     }
 }
 
-fn spawn_worker<R: Runtime>(
-    app: AppHandle<R>,
-    shared: Arc<Shared>,
-    generation: Arc<AtomicU64>,
-    mine: u64,
-) {
+/// The worker of one lane: sleeps until its queue has work, then writes it to the lane's pedal.
+fn spawn_worker<R: Runtime>(app: AppHandle<R>, lane: Lane, generation: Arc<AtomicU64>, mine: u64) {
     std::thread::spawn(move || {
         let mut last_error: Option<Instant> = None;
+        let Lane {
+            unit,
+            state,
+            shared,
+        } = lane;
         while generation.load(Ordering::SeqCst) == mine {
             // Asleep until a CC arrives; the timeout only lets a stopped worker notice and leave.
             if !shared.wait_for_work(IDLE_CHECK) {
@@ -372,8 +528,8 @@ fn spawn_worker<R: Runtime>(
                 break;
             }
             std::thread::sleep(FLUSH_EVERY); // let a sweep gather: only its latest value is written
-            shared.flush(&app.state::<AppState>(), &mut |o| {
-                forward(o, &mut last_error, &mut |name, v| {
+            shared.flush(&state, &mut |o| {
+                forward(o, &unit, &mut last_error, &mut |name, v| {
                     let _ = app.emit(name, v);
                 })
             });
@@ -381,7 +537,7 @@ fn spawn_worker<R: Runtime>(
     });
 }
 
-/// What `start_in` did: the generation for the worker, and the ports that could not be opened.
+/// What `start_in` did: the generation for the workers, and the ports that could not be opened.
 struct Started {
     generation: u64,
     skipped: Vec<String>,
@@ -389,21 +545,20 @@ struct Started {
 
 /// Replace the running bridge: check the rules, stop the old connections, install the rules and open every input
 /// port whose name is not in `exclude`. A port that fails to open is skipped and reported; with none open it is an
-/// error and nothing is left running.
+/// error and nothing is left running. The caller starts a worker for every lane.
 fn start_in(
-    state: &AppState,
+    units: &Units,
     b: &BridgeState,
     exclude: &[String],
-    (rules, actions): Rules,
+    rules: BTreeMap<String, Rules>,
     list: impl FnOnce() -> Result<Vec<String>, String>,
-    connect: impl Fn(usize, &str, Arc<Shared>) -> Result<Conn, String>,
+    connect: impl Fn(usize, &str, Arc<Lanes>) -> Result<Conn, String>,
 ) -> Result<Started, String> {
-    check_rules(state, &rules)?;
+    check_all(units, &rules)?;
     b.generation.fetch_add(1, Ordering::SeqCst);
-    b.shared.wake_up(); // the old worker leaves now rather than at its next check
+    wake_all(b); // the old workers leave now rather than at their next check
     b.conn.lock().map_err(|e| e.to_string())?.clear();
-    b.shared.set_rules(rules);
-    b.shared.set_actions(actions);
+    install(units, b, rules)?;
     let names = list()?;
     let mut conns = Vec::new();
     let mut skipped = Vec::new();
@@ -412,7 +567,7 @@ fn start_in(
         if exclude.contains(name) {
             continue;
         }
-        match connect(i, name, b.shared.clone()) {
+        match connect(i, name, b.lanes.clone()) {
             Ok(c) => conns.push(c),
             Err(e) => {
                 last_error = e;
@@ -434,18 +589,30 @@ fn start_in(
     })
 }
 
-fn set_rules_in(state: &AppState, b: &BridgeState, (rules, actions): Rules) -> Result<(), String> {
-    check_rules(state, &rules)?;
-    b.shared.set_rules(rules);
-    b.shared.set_actions(actions);
-    Ok(())
+/// Replace the rules; returns the lanes that are new and need a worker (none when the bridge is stopped).
+fn set_rules_in(
+    units: &Units,
+    b: &BridgeState,
+    rules: BTreeMap<String, Rules>,
+) -> Result<Vec<Lane>, String> {
+    check_all(units, &rules)?;
+    let new = install(units, b, rules)?;
+    Ok(if b.running() { new } else { Vec::new() })
+}
+
+fn wake_all(b: &BridgeState) {
+    for l in b.lanes.list() {
+        l.shared.wake_up();
+    }
 }
 
 pub(crate) fn stop_in(b: &BridgeState) -> Result<(), String> {
     b.generation.fetch_add(1, Ordering::SeqCst);
-    b.shared.wake_up();
+    wake_all(b);
     b.conn.lock().map_err(|e| e.to_string())?.clear();
-    b.shared.clear();
+    for l in b.lanes.list() {
+        l.shared.clear();
+    }
     Ok(())
 }
 
@@ -458,7 +625,7 @@ pub async fn bridge_ports() -> Result<Vec<String>, String> {
 }
 
 /// Start listening on every MIDI input except those named in `exclude`, with these rules (replacing any running
-/// bridge). Returns the names of ports that could not be opened.
+/// bridge). Each rule acts on its own unit's pedal. Returns the names of ports that could not be opened.
 #[tauri::command]
 pub async fn bridge_start<R: Runtime>(
     exclude: Vec<String>,
@@ -466,37 +633,39 @@ pub async fn bridge_start<R: Runtime>(
     app: AppHandle<R>,
 ) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let rules = rules_from(rules)?;
+        let rules = rules_by_unit(rules)?;
         let b = app.state::<BridgeState>();
         let started = start_in(
-            &app.state::<AppState>(),
+            &app.state::<Units>(),
             &b,
             &exclude,
             rules,
             input_names,
             connect_at,
         )?;
-        spawn_worker(
-            app.clone(),
-            b.shared.clone(),
-            b.generation.clone(),
-            started.generation,
-        );
+        for lane in b.lanes.list() {
+            spawn_worker(app.clone(), lane, b.generation.clone(), started.generation);
+        }
         Ok(started.skipped)
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-/// Replace the rules of a running (or stopped) bridge.
+/// Replace the rules of a running (or stopped) bridge. A unit named for the first time gets its worker here.
 #[tauri::command]
 pub async fn bridge_set_rules<R: Runtime>(
     rules: Vec<RuleDto>,
     app: AppHandle<R>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let rules = rules_from(rules)?;
-        set_rules_in(&app.state::<AppState>(), &app.state::<BridgeState>(), rules)
+        let rules = rules_by_unit(rules)?;
+        let b = app.state::<BridgeState>();
+        let generation = b.generation.load(Ordering::SeqCst);
+        for lane in set_rules_in(&app.state::<Units>(), &b, rules)? {
+            spawn_worker(app.clone(), lane, b.generation.clone(), generation);
+        }
+        Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -532,6 +701,11 @@ mod tests {
 
     fn rule(cc: u8, target: &str, min: f64, max: f64) -> BridgeRule {
         BridgeRule::cc(Some(1), cc, target, min, max)
+    }
+
+    /// Rules for the default unit only.
+    fn one(params: Vec<BridgeRule>, actions: Vec<ActionRule>) -> BTreeMap<String, Rules> {
+        [(DEFAULT_UNIT.to_string(), (params, actions))].into()
     }
 
     fn run(shared: &Shared, st: &AppState) -> Vec<Out> {
@@ -811,14 +985,11 @@ mod tests {
             });
         }
         let b = app.state::<BridgeState>();
-        b.shared.set_rules(rules);
+        install(&app.state::<Units>(), &b, one(rules, vec![])).unwrap();
         let mine = b.generation.fetch_add(1, Ordering::SeqCst) + 1;
-        spawn_worker(
-            app.handle().clone(),
-            b.shared.clone(),
-            b.generation.clone(),
-            mine,
-        );
+        for lane in b.lanes.list() {
+            spawn_worker(app.handle().clone(), lane, b.generation.clone(), mine);
+        }
         (rx, mine)
     }
 
@@ -835,14 +1006,20 @@ mod tests {
     #[test]
     fn the_worker_turns_a_cc_into_a_write_and_tells_the_screen() {
         let app = mock_app();
-        block_on(crate::connect("sim".into(), None, app.handle().clone())).unwrap();
+        block_on(crate::connect(
+            "sim".into(),
+            None,
+            None,
+            app.handle().clone(),
+        ))
+        .unwrap();
         let (rx, _) = watch_worker(&app, vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)]);
         let b = app.state::<BridgeState>();
-        b.shared.on_message(&[0xB0, 40, 127]);
+        b.lanes.on_message(&[0xB0, 40, 127]);
         let payload = next(&rx, "bridge-change");
         assert!(payload.contains("delay"), "{payload}");
         // the write reached the session's tree
-        let st = app.state::<AppState>();
+        let st = crate::session::default_state(app.handle());
         assert_eq!(value(&st, "root\\app\\delay\\fdbk"), json!(100.0));
         // stopping bumps the generation: the worker leaves and a later CC is not written by it
         stop_in(&b).unwrap();
@@ -853,11 +1030,11 @@ mod tests {
         let app = mock_app();
         let (rx, _) = watch_worker(&app, vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)]);
         let b = app.state::<BridgeState>();
-        b.shared.on_message(&[0xB0, 40, 10]);
+        b.lanes.on_message(&[0xB0, 40, 10]);
         let payload = next(&rx, "bridge-error");
         assert!(payload.contains("not connected"), "{payload}");
-        b.shared.on_message(&[0xB0, 40, 20]);
-        b.shared.on_message(&[0xB0, 40, 30]);
+        b.lanes.on_message(&[0xB0, 40, 20]);
+        b.lanes.on_message(&[0xB0, 40, 30]);
         std::thread::sleep(Duration::from_millis(400));
         assert!(
             !rx.try_iter().any(|(n, _)| n == "bridge-error"),
@@ -869,17 +1046,29 @@ mod tests {
     #[test]
     fn a_stopped_worker_leaves_without_writing() {
         let app = mock_app();
-        block_on(crate::connect("sim".into(), None, app.handle().clone())).unwrap();
+        block_on(crate::connect(
+            "sim".into(),
+            None,
+            None,
+            app.handle().clone(),
+        ))
+        .unwrap();
         let (rx, _) = watch_worker(&app, vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)]);
         let b = app.state::<BridgeState>();
-        let before = value(&app.state::<AppState>(), "root\\app\\delay\\fdbk");
+        let before = value(
+            &crate::session::default_state(app.handle()),
+            "root\\app\\delay\\fdbk",
+        );
         b.generation.fetch_add(1, Ordering::SeqCst); // another start took over
-        b.shared.wake_up();
-        b.shared.on_message(&[0xB0, 40, 127]);
+        wake_all(&b);
+        b.lanes.on_message(&[0xB0, 40, 127]);
         std::thread::sleep(Duration::from_millis(600));
         assert!(!rx.try_iter().any(|(n, _)| n == "bridge-change"));
         assert_eq!(
-            value(&app.state::<AppState>(), "root\\app\\delay\\fdbk"),
+            value(
+                &crate::session::default_state(app.handle()),
+                "root\\app\\delay\\fdbk"
+            ),
             before
         );
     }
@@ -895,12 +1084,13 @@ mod tests {
             target: target.into(),
             min: 0.0,
             max: 100.0,
+            unit: None,
         };
         // no pedal yet: rules are accepted, and stopping a bridge that never ran is harmless
         block_on(bridge_set_rules(vec![dto("root\\app\\delay\\fdbk")], h())).unwrap();
         block_on(bridge_stop(h())).unwrap();
         // with a pedal, a rule aimed at something the bridge must never write is refused, running or not
-        block_on(crate::connect("sim".into(), None, h())).unwrap();
+        block_on(crate::connect("sim".into(), None, None, h())).unwrap();
         let e = block_on(bridge_set_rules(vec![dto("root\\sys\\key")], h())).unwrap_err();
         assert!(!e.is_empty());
         block_on(bridge_set_rules(vec![dto("root\\app\\delay\\fdbk")], h())).unwrap();
@@ -924,6 +1114,7 @@ mod tests {
             target: "root\\x".into(),
             min: 1.0,
             max: 9.0,
+            unit: None,
         })
         .unwrap();
         assert_eq!(
@@ -1006,25 +1197,22 @@ mod tests {
             let _ = tx.send(e.payload().to_string());
         });
         let b = app.state::<BridgeState>();
-        b.shared.set_rules(vec![]);
-        b.shared.set_actions(vec![ActionRule {
+        let actions = vec![ActionRule {
             channel: None,
             trigger: ActionTrigger::AnyProgram,
             action: "setlist:programSong".into(),
-        }]);
+        }];
+        install(&app.state::<Units>(), &b, one(vec![], actions)).unwrap();
         let mine = b.generation.fetch_add(1, Ordering::SeqCst) + 1;
-        spawn_worker(
-            app.handle().clone(),
-            b.shared.clone(),
-            b.generation.clone(),
-            mine,
-        );
-        b.shared.on_message(&[0xC0, 6]);
+        for lane in b.lanes.list() {
+            spawn_worker(app.handle().clone(), lane, b.generation.clone(), mine);
+        }
+        b.lanes.on_message(&[0xC0, 6]);
         let payload: Value =
             serde_json::from_str(&rx.recv_timeout(Duration::from_secs(5)).unwrap()).unwrap();
         assert_eq!(
             payload,
-            json!([{"action": "setlist:programSong", "value": 6}])
+            json!([{"action": "setlist:programSong", "value": 6, "unit": "a"}])
         );
         stop_in(&b).unwrap();
     }
@@ -1086,22 +1274,24 @@ mod tests {
                 cc: 2,
                 value: 3,
             }),
+            "a",
             &mut last,
             &mut emit,
         );
-        forward(Out::Changes(vec![]), &mut last, &mut emit);
+        forward(Out::Changes(vec![]), "a", &mut last, &mut emit);
         forward(
             Out::Actions(vec![ActionSeen {
                 action: "setlist:next".into(),
                 value: 127,
             }]),
+            "a",
             &mut last,
             &mut emit,
         );
-        forward(Out::Error("first".into()), &mut last, &mut emit);
-        forward(Out::Error("second".into()), &mut last, &mut emit); // within a second: dropped
+        forward(Out::Error("first".into()), "a", &mut last, &mut emit);
+        forward(Out::Error("second".into()), "a", &mut last, &mut emit); // within a second: dropped
         last = Some(Instant::now() - ERROR_EVERY - Duration::from_millis(1));
-        forward(Out::Error("third".into()), &mut last, &mut emit);
+        forward(Out::Error("third".into()), "a", &mut last, &mut emit);
         let names: Vec<_> = got.iter().map(|g| g.0).collect();
         assert_eq!(
             names,
@@ -1114,7 +1304,10 @@ mod tests {
             ]
         );
         assert_eq!(got[0].1, json!({"channel": 1, "cc": 2, "value": 3}));
-        assert_eq!(got[2].1, json!([{"action": "setlist:next", "value": 127}]));
+        assert_eq!(
+            got[2].1,
+            json!([{"action": "setlist:next", "value": 127, "unit": "a"}])
+        );
         assert_eq!(
             (got[3].1.as_str(), got[4].1.as_str()),
             (Some("first"), Some("third"))
@@ -1124,22 +1317,26 @@ mod tests {
     #[test]
     fn start_installs_the_rules_and_a_failed_connection_leaves_nothing_running() {
         let st = state(true);
+        let units = Units::from(st.clone());
         let b = BridgeState::default();
-        let good = || vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)];
+        let good = || one(vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)], vec![]);
         // a bad rule is refused before anything changes
-        let bad = vec![rule(40, "root\\sys\\key", 0.0, 100.0)];
+        let bad = one(vec![rule(40, "root\\sys\\key", 0.0, 100.0)], vec![]);
         let g0 = b.generation.load(Ordering::SeqCst);
         let names = || Ok(vec!["nope".to_string()]);
         let none: [String; 0] = [];
-        assert!(
-            start_in(&st, &b, &none, (bad, vec![]), names, |_, _, _| Err(
-                "unused".into()
-            ))
-            .is_err()
-        );
+        assert!(start_in(
+            &units,
+            &b,
+            &none,
+            bad,
+            names,
+            |_, _, _| Err("unused".into())
+        )
+        .is_err());
         assert_eq!(b.generation.load(Ordering::SeqCst), g0);
         // a port that cannot be opened: the old connections are gone and the error is passed on
-        let e = start_in(&st, &b, &none, (good(), vec![]), names, |_, p, _| {
+        let e = start_in(&units, &b, &none, good(), names, |_, p, _| {
             Err(format!("{p} not found"))
         })
         .err()
@@ -1147,30 +1344,149 @@ mod tests {
         assert_eq!(e, "nope not found");
         assert_eq!(b.generation.load(Ordering::SeqCst), g0 + 1);
         // the rules were installed, so a CC that arrives is queued
-        b.shared.on_message(&[0xB0, 40, 127]);
-        assert!(run(&b.shared, &st)
+        let a = b.lanes.shared(DEFAULT_UNIT).unwrap();
+        b.lanes.on_message(&[0xB0, 40, 127]);
+        assert!(run(&a, &st).iter().any(|o| matches!(o, Out::Changes(_))));
+        // changing rules while stopped: nothing new to start
+        assert!(set_rules_in(&units, &b, good()).unwrap().is_empty());
+        let key = one(vec![rule(1, "root\\sys\\key", 0.0, 1.0)], vec![]);
+        assert!(set_rules_in(&units, &b, key).is_err());
+        // stopping drops what waits and invalidates the worker
+        b.lanes.on_message(&[0xB0, 40, 1]);
+        stop_in(&b).unwrap();
+        assert!(run(&a, &st).iter().all(|o| !matches!(o, Out::Changes(_))));
+        assert_eq!(b.generation.load(Ordering::SeqCst), g0 + 2);
+        b.clear_pending(None);
+    }
+
+    #[test]
+    fn rules_are_grouped_by_unit_and_the_default_unit_is_always_there() {
+        let dto = |v: Value| serde_json::from_value::<RuleDto>(v).unwrap();
+        let fdbk = json!({"channel": 1, "cc": 40, "target": "root\\app\\delay\\fdbk", "min": 0, "max": 100});
+        let mut on_b = fdbk.clone();
+        on_b["unit"] = json!("b");
+        let g = rules_by_unit(vec![dto(on_b.clone())]).unwrap();
+        assert_eq!(g.keys().collect::<Vec<_>>(), ["a", "b"]);
+        assert!(g["a"].0.is_empty());
+        assert_eq!(g["b"].0.len(), 1);
+        // no unit means the default one
+        let g = rules_by_unit(vec![dto(fdbk.clone())]).unwrap();
+        assert_eq!((g.len(), g["a"].0.len()), (1, 1));
+        let mut bad = fdbk;
+        bad["unit"] = json!("../x");
+        assert!(rules_by_unit(vec![dto(bad)])
+            .unwrap_err()
+            .contains("unknown pedal"));
+    }
+
+    #[test]
+    fn one_message_moves_each_units_own_parameter_on_its_own_pedal() {
+        const FDBK: &str = "root\\app\\delay\\fdbk";
+        const MIX: &str = "root\\app\\reverb\\mix";
+        let (sa, sb) = (state(true), state(true));
+        let units = Units::from(sa.clone());
+        let b = BridgeState::default();
+        // pedal b is a separate session of its own
+        *units.slot(Some("b")).unwrap().0.lock().unwrap() = sb.0.lock().unwrap().take();
+        let sb = units.slot(Some("b")).unwrap();
+        let (fdbk_b, mix_a) = (value(&sb, FDBK), value(&sa, MIX));
+        let rules: BTreeMap<String, Rules> = [
+            ("a".to_string(), (vec![rule(40, FDBK, 0.0, 100.0)], vec![])),
+            ("b".to_string(), (vec![rule(40, MIX, 0.0, 100.0)], vec![])),
+        ]
+        .into();
+        start_in(
+            &units,
+            &b,
+            &[],
+            rules,
+            || Ok(vec!["P".into()]),
+            |_, _, _| Ok(Box::new(()) as Conn),
+        )
+        .unwrap();
+        b.lanes.on_message(&[0xB0, 40, 127]);
+        let la = b.lanes.list().into_iter().find(|l| l.unit == "a").unwrap();
+        let lb = b.lanes.list().into_iter().find(|l| l.unit == "b").unwrap();
+        assert!(run(&la.shared, &la.state)
             .iter()
             .any(|o| matches!(o, Out::Changes(_))));
-        // changing rules while running
-        set_rules_in(&st, &b, (good(), vec![])).unwrap();
-        assert!(
-            set_rules_in(&st, &b, (vec![rule(1, "root\\sys\\key", 0.0, 1.0)], vec![])).is_err()
-        );
-        // stopping drops what waits and invalidates the worker
-        b.shared.on_message(&[0xB0, 40, 1]);
-        stop_in(&b).unwrap();
-        assert!(run(&b.shared, &st)
+        assert!(run(&lb.shared, &lb.state)
+            .iter()
+            .any(|o| matches!(o, Out::Changes(_))));
+        assert_eq!(value(&sa, FDBK), json!(100.0));
+        assert_eq!(value(&sa, MIX), mix_a, "a's rule only touches pedal a");
+        assert_eq!(value(&sb, MIX), json!(1.0));
+        assert_eq!(value(&sb, FDBK), fdbk_b, "b's rule only touches pedal b");
+        // a preset change on b drops only b's waiting values
+        b.lanes.on_message(&[0xB0, 40, 0]);
+        b.clear_pending(Some("b"));
+        assert!(run(&lb.shared, &lb.state)
             .iter()
             .all(|o| !matches!(o, Out::Changes(_))));
-        assert_eq!(b.generation.load(Ordering::SeqCst), g0 + 2);
-        b.clear_pending();
+        assert!(run(&la.shared, &la.state)
+            .iter()
+            .any(|o| matches!(o, Out::Changes(_))));
+        // a unit named for the first time while running needs a worker; a known one does not
+        let more: BTreeMap<String, Rules> = [("c".to_string(), (vec![], vec![]))].into();
+        let new = set_rules_in(&units, &b, more).unwrap();
+        assert_eq!(
+            new.iter().map(|l| l.unit.as_str()).collect::<Vec<_>>(),
+            ["c"]
+        );
+        assert!(set_rules_in(&units, &b, one(vec![], vec![]))
+            .unwrap()
+            .is_empty());
+        stop_in(&b).unwrap();
+    }
+
+    #[test]
+    fn a_rule_for_another_unit_is_checked_against_that_pedal() {
+        let units = Units::from(state(true));
+        let b = BridgeState::default();
+        *units.slot(Some("b")).unwrap().0.lock().unwrap() = state(true).0.lock().unwrap().take();
+        let key: BTreeMap<String, Rules> = [(
+            "b".to_string(),
+            (vec![rule(1, "root\\sys\\key", 0.0, 1.0)], vec![]),
+        )]
+        .into();
+        assert!(set_rules_in(&units, &b, key)
+            .err()
+            .unwrap()
+            .starts_with("pedal b: "));
+    }
+
+    #[test]
+    fn another_units_events_say_which_pedal_and_only_the_default_reports_midi() {
+        let mut got: Vec<(&'static str, Value)> = Vec::new();
+        let mut last = None;
+        let mut emit = |n: &'static str, v: Value| got.push((n, v));
+        let seen = || {
+            Out::Seen(MidiSeen {
+                channel: 1,
+                cc: 2,
+                value: 3,
+            })
+        };
+        forward(seen(), "b", &mut last, &mut emit);
+        forward(Out::Changes(vec![]), "b", &mut last, &mut emit);
+        forward(
+            Out::Error("not connected".into()),
+            "b",
+            &mut last,
+            &mut emit,
+        );
+        forward(seen(), "a", &mut last, &mut emit);
+        let names: Vec<_> = got.iter().map(|g| g.0).collect();
+        assert_eq!(names, ["bridge-change", "bridge-error", "bridge-midi"]);
+        assert_eq!(got[0].1, json!({"unit": "b", "changes": []}));
+        assert_eq!(got[1].1, json!("Pedal b: not connected"));
     }
 
     #[test]
     fn every_port_is_opened_except_the_excluded_ones_and_a_failing_port_is_skipped() {
-        let st = state(true);
+        let units = Units::from(state(true));
         let b = BridgeState::default();
-        let rules = || vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)];
+        let rules = || one(vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)], vec![]);
         let names = || {
             Ok(vec![
                 "A".into(),
@@ -1181,14 +1497,14 @@ mod tests {
             ])
         };
         let opened = std::cell::RefCell::new(Vec::new());
-        let open = |i: usize, n: &str, _: Arc<Shared>| {
+        let open = |i: usize, n: &str, _: Arc<Lanes>| {
             if n == "D" {
                 return Err("busy".to_string());
             }
             opened.borrow_mut().push((i, n.to_string()));
             Ok(Box::new(()) as Conn)
         };
-        let r = start_in(&st, &b, &["C".to_string()], (rules(), vec![]), names, open).unwrap();
+        let r = start_in(&units, &b, &["C".to_string()], rules(), names, open).unwrap();
         // identical names are opened by position; the excluded name is left out; the busy one is reported
         assert_eq!(
             *opened.borrow(),
@@ -1200,10 +1516,10 @@ mod tests {
         assert!(b.conn.lock().unwrap().is_empty());
         // everything excluded: nothing to listen on
         let e = start_in(
-            &st,
+            &units,
             &b,
             &["A".into()],
-            (rules(), vec![]),
+            rules(),
             || Ok(vec!["A".into()]),
             |_, _, _| Err("x".into()),
         )

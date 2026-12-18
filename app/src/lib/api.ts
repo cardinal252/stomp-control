@@ -6,6 +6,7 @@ import { ROUTER, chainToValue, parseChain, moved, validateRouter } from "./chain
 
 import { t } from "./i18n.svelte";
 import type { LibraryItem } from "./tone3000";
+import { DEFAULT_UNIT } from "./prefs";
 export type Source = "usb" | "ble" | "wifi" | "sim";
 export const sourceLabel = (s: Source | string | null) =>
   t(s === "usb" ? "source.usb" : s === "ble" ? "source.ble" : s === "wifi" ? "source.wifi" : "source.sim");
@@ -13,9 +14,29 @@ export interface Snapshot { source: Source; name: string; version: string; nodes
 
 export const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+// ---- Which pedal a call is for ----
+// Every call names a unit (`a`, `b`, ...), the backend's slot for one pedal. A store runs its calls inside `inUnit`
+// for its own pedal; anything else (the library, the models manager, a sheet) acts on the pedal on screen. The unit
+// is read when the call starts, before its first `await`, so calls for different pedals can overlap safely. The
+// default unit sends no `unit` argument at all, which is what the backend takes as the default.
+let callUnit: string | undefined;
+let screenUnit: () => string = () => DEFAULT_UNIT;
+/** Where calls made outside `inUnit` go: the store sets it to the pedal on screen. */
+export function setScreenUnit(f: () => string) { screenUnit = f; }
+/** The unit a call starting now is for. */
+export const currentUnit = () => callUnit ?? screenUnit();
+/** Run `fn` with every call it starts synchronously going to `unit`. */
+export function inUnit<T>(unit: string, fn: () => T): T {
+  const prev = callUnit;
+  callUnit = unit;
+  try { return fn(); } finally { callUnit = prev; }
+}
+const withUnit = (args: Record<string, unknown> | undefined, unit: string) => (unit === DEFAULT_UNIT ? args : { ...args, unit });
+
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const a = withUnit(args, currentUnit()); // before the first await: see above
   const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<T>(cmd, args);
+  return invoke<T>(cmd, a);
 }
 
 /** Browser demo: an in-memory stand-in for the device so editing can be tried and tested. */
@@ -78,12 +99,13 @@ export async function refreshPaths(paths: string[]): Promise<ValueChange[]> {
  */
 export async function startTuner(onSample: (s: import("./tuner").TunerSample) => void, onError: (msg: string) => void): Promise<() => void> {
   if (!inTauri()) return () => {};
+  const unit = currentUnit();
   const { listen } = await import("@tauri-apps/api/event");
   const offs: (() => void)[] = [];
   try {
     offs.push(await listen<import("./tuner").TunerSample>("tuner", (e) => onSample(e.payload)));
     offs.push(await listen<string>("tuner-error", (e) => onError(String(e.payload))));
-    await invoke("start_tuner");
+    await inUnit(unit, () => invoke("start_tuner"));
   } catch (e) {
     offs.forEach((f) => f()); // do not leave listeners behind when the poll could not start
     throw e;
@@ -94,13 +116,17 @@ export async function startTuner(onSample: (s: import("./tuner").TunerSample) =>
   };
 }
 
-interface QueuedWrite { path: string; value: unknown; resolve: (c: ValueChange) => void; reject: (e: unknown) => void }
+interface QueuedWrite { path: string; value: unknown; unit: string; resolve: (c: ValueChange) => void; reject: (e: unknown) => void }
 let writeQueue: QueuedWrite[] = [];
 
 /** Send what queued up this tick: one parameter as `write_value`, several as ONE `write_values` message to the pedal. */
 function flushWrites() {
-  const q = writeQueue;
+  const all = writeQueue;
   writeQueue = [];
+  // One message per pedal.
+  for (const unit of new Set(all.map((w) => w.unit))) inUnit(unit, () => flushUnit(all.filter((w) => w.unit === unit)));
+}
+function flushUnit(q: QueuedWrite[]) {
   if (!q.length) return;
   if (q.length === 1) {
     invoke<ValueChange>("write_value", { path: q[0].path, value: q[0].value }).then(q[0].resolve, q[0].reject);
@@ -121,8 +147,9 @@ function flushWrites() {
 export async function writeValue(path: string, value: unknown): Promise<ValueChange> {
   if (inTauri()) {
     return new Promise<ValueChange>((resolve, reject) => {
-      if (writeQueue.some((w) => w.path === path)) flushWrites();
-      writeQueue.push({ path, value, resolve, reject });
+      const unit = currentUnit();
+      if (writeQueue.some((w) => w.path === path && w.unit === unit)) flushWrites();
+      writeQueue.push({ path, value, unit, resolve, reject });
       if (writeQueue.length === 1) queueMicrotask(flushWrites);
     });
   }
@@ -237,6 +264,7 @@ function blankChanges(t: Tree): ValueChange[] {
  * captured from VoidX against the fake pedal, never against a real one. The browser demo only renames the slot. */
 export async function uploadIr(slot: number, name: string, id: string, onProgress?: (done: number, total: number) => void): Promise<ValueChange[]> {
   if (inTauri()) {
+    const unit = currentUnit(); // the progress listener is set up first
     // Over Bluetooth the chunks take several seconds: the backend reports each one as an `ir-progress` event.
     let off: (() => void) | undefined;
     if (onProgress) {
@@ -244,7 +272,7 @@ export async function uploadIr(slot: number, name: string, id: string, onProgres
       off = await listen<{ done: number; total: number }>("ir-progress", (e) => onProgress(e.payload.done, e.payload.total));
     }
     try {
-      return await invoke<ValueChange[]>("upload_ir", { slot, name, id });
+      return await inUnit(unit, () => invoke<ValueChange[]>("upload_ir", { slot, name, id }));
     } finally {
       off?.();
     }
@@ -264,13 +292,14 @@ export async function uploadIr(slot: number, name: string, id: string, onProgres
  * format is decoded from VoidX captures but this writer has not been tried on a pedal. The browser demo only names the slot. */
 export async function uploadModel(list: string, slot: number, name: string, id: string, onProgress?: (done: number, total: number) => void): Promise<ValueChange[]> {
   if (inTauri()) {
+    const unit = currentUnit(); // the progress listener is set up first
     let off: (() => void) | undefined;
     if (onProgress) {
       const { listen } = await import("@tauri-apps/api/event");
       off = await listen<{ done: number; total: number }>("ir-progress", (e) => onProgress(e.payload.done, e.payload.total));
     }
     try {
-      return await invoke<ValueChange[]>("upload_model", { list, slot, name, id });
+      return await inUnit(unit, () => invoke<ValueChange[]>("upload_model", { list, slot, name, id }));
     } finally {
       off?.();
     }
@@ -324,13 +353,14 @@ export async function moveModel(list: string, from: number, to: number): Promise
 /** Copy a NAM model off the pedal into the library (folder "From pedal"). Reading only. IRs cannot be read back. `null` in the browser demo. */
 export async function downloadModel(list: string, slot: number, name: string, onProgress?: (done: number, total: number) => void): Promise<LibraryItem | null> {
   if (inTauri()) {
+    const unit = currentUnit(); // the progress listener is set up first
     let off: (() => void) | undefined;
     if (onProgress) {
       const { listen } = await import("@tauri-apps/api/event");
       off = await listen<{ done: number; total: number }>("ir-progress", (e) => onProgress(e.payload.done, e.payload.total));
     }
     try {
-      return await invoke<LibraryItem>("download_model", { list, slot });
+      return await inUnit(unit, () => invoke<LibraryItem>("download_model", { list, slot }));
     } finally {
       off?.();
     }
@@ -559,8 +589,10 @@ export async function saveTextFile(fileName: string, text: string): Promise<stri
 
 export interface MidiSeen { channel: number; cc: number; value: number }
 /** A setlist action a rule fired (`action` is the rule's target, `value` the CC value, velocity or program). */
-export interface MidiAction { action: string; value: number }
-export interface BridgeRuleDto { channel: number | null; cc: number; kind?: string; target: string; min: number; max: number }
+/** `unit` is the pedal whose rule fired it. */
+export interface MidiAction { action: string; value: number; unit?: string }
+/** `unit` is the pedal the rule acts on; none means the default unit. */
+export interface BridgeRuleDto { channel: number | null; cc: number; kind?: string; target: string; min: number; max: number; unit?: string }
 
 /** MIDI input ports of this computer (desktop app only). */
 export async function bridgePorts(): Promise<string[]> {
@@ -572,12 +604,12 @@ export async function bridgePorts(): Promise<string[]> {
  * parameter. Live only: nothing is stored on the pedal. `on.skipped` gets the ports that could not be opened. Returns a
  * function that stops listening for the events (the bridge itself is stopped with `bridgeStop`).
  */
-export async function bridgeStart(exclude: string[], rules: BridgeRuleDto[], on: { change: (c: ValueChange[]) => void; seen: (s: MidiSeen) => void; error: (m: string) => void; skipped?: (ports: string[]) => void; action?: (a: MidiAction) => void }): Promise<() => void> {
+export async function bridgeStart(exclude: string[], rules: BridgeRuleDto[], on: { change: (c: ValueChange[], unit: string) => void; seen: (s: MidiSeen) => void; error: (m: string) => void; skipped?: (ports: string[]) => void; action?: (a: MidiAction) => void }): Promise<() => void> {
   if (!inTauri()) throw new Error("The MIDI bridge needs the desktop app");
   const { listen } = await import("@tauri-apps/api/event");
   const offs: (() => void)[] = [];
   try {
-    offs.push(await listen<ValueChange[]>("bridge-change", (e) => on.change(e.payload)));
+    offs.push(await listen<{ unit: string; changes: ValueChange[] }>("bridge-change", (e) => on.change(e.payload.changes, e.payload.unit)));
     offs.push(await listen<MidiSeen>("bridge-midi", (e) => on.seen(e.payload)));
     offs.push(await listen<MidiAction[]>("bridge-action", (e) => { for (const a of e.payload) on.action?.(a); }));
     offs.push(await listen<string>("bridge-error", (e) => on.error(String(e.payload))));

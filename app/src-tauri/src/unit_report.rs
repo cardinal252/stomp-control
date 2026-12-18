@@ -76,7 +76,7 @@ pub async fn unit_report_data<R: Runtime>(
 ) -> Result<UnitReportData, String> {
     blocking(move || {
         gather_guarded(
-            &app.state::<AppState>(),
+            &default_state(&app),
             &app.state::<TunerPoll>(),
             &source,
             address.as_deref(),

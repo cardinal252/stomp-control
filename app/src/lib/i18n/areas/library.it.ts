@@ -317,4 +317,9 @@ export const itLibrary: Record<keyof typeof enLibrary, string> = {
   "library.err.tplPath": "Percorso inatteso nel modello: {path}",
   "library.err.tplWrongKind": "“{name}” è per un {label}, non per un {target}.",
   "library.err.tplFull": "Puoi conservare {max} modelli di effetto; eliminane alcuni prima, oppure conserva gli altri come file.",
+  "library.rigNotConnected": "{pedal} non è connesso: il suo preset {preset} non è stato scelto.",
+  "library.rigNoPreset": "{pedal} non ha un preset chiamato {preset}: è rimasto com’era.",
+  "library.rigOn": "Preset su {pedal} con questo brano",
+  "library.rigNone": "{pedal}: nessun cambio",
+  "library.rigOffline": "{pedal} (non connesso): {preset}",
 };

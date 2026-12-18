@@ -316,4 +316,9 @@ export const enLibrary = {
   "library.err.tplPath": "Unexpected path in template: {path}",
   "library.err.tplWrongKind": "“{name}” is for a {label}, not a {target}.",
   "library.err.tplFull": "You can keep {max} effect templates; delete some first, or keep the rest as files.",
+  "library.rigNotConnected": "{pedal} is not connected: its preset {preset} was not chosen.",
+  "library.rigNoPreset": "{pedal} has no preset called {preset}: it was left as it is.",
+  "library.rigOn": "Preset on {pedal} with this song",
+  "library.rigNone": "{pedal}: no change",
+  "library.rigOffline": "{pedal} (not connected): {preset}",
 } as const;

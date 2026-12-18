@@ -185,6 +185,14 @@ export const csChrome: Record<keyof typeof enChrome, string> = {
   "chrome.palette.a.library": "Otevřít knihovnu",
   "chrome.palette.off": "vyp",
   "chrome.palette.on": "zap",
+  "chrome.pedals.slot": "Pedál {n}",
+  "chrome.pedals.numbered": "{name} (pedál {n})",
+  "chrome.pedals.choose": "Pedál na obrazovce",
+  "chrome.pedals.add": "Přidat další pedál",
+  "chrome.pedals.close": "Zavřít tento pedál",
+  "chrome.pedals.offline": "{name} (nepřipojeno)",
+  "chrome.pedals.busy": "Před přepnutím pedálu počkejte na dokončení probíhající operace.",
+  "chrome.pedals.dirtySkipped": "{pedal} má neuložené změny, proto se jeho preset nezměnil. Uložte je nebo zahoďte na jeho obrazovce.",
 };
 
 // Czech "few" plural forms (2–4). No counted keys in this area.

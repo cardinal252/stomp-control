@@ -67,7 +67,21 @@ export { serializeSnapshot };
 export const SONG_NOTE_MAX = 20000;
 /** A PDF attached to a song (a chart, lyrics): the file itself lives in IndexedDB (see pdfstore.ts), under `id`. */
 export interface PdfRef { id: string; name: string; size: number }
-export interface SetlistItem { preset: string; note: string; song: string; pdf?: PdfRef }
+/** A song's preset on another pedal of the rig: `key` is that pedal's (`pedalKey`), `name` what it was called when chosen. */
+export interface RigPreset { key: string; name: string; preset: string }
+/** Most other pedals a song can name (the app opens at most 8 pedals). */
+export const RIG_MAX = 7;
+export interface SetlistItem { preset: string; note: string; song: string; pdf?: PdfRef; /** Presets chosen on the other pedals with this song. */ rig?: RigPreset[] }
+/** A song's other-pedal presets from stored or imported data; anything malformed is dropped. */
+export function readRig(v: unknown): RigPreset[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: RigPreset[] = [];
+  for (const r of v.slice(0, RIG_MAX) as Record<string, unknown>[]) {
+    if (!r || typeof r.key !== "string" || !r.key || r.key.length > 80 || typeof r.preset !== "string" || !r.preset || out.some((x) => x.key === r.key)) continue;
+    out.push({ key: r.key, name: typeof r.name === "string" ? r.name.slice(0, 60) : "", preset: r.preset.slice(0, 60) });
+  }
+  return out.length ? out : undefined;
+}
 const readPdf = (v: any): PdfRef | undefined =>
   typeof v?.id === "string" && v.id.length <= 64 && typeof v.name === "string" && Number.isFinite(v.size) ? { id: v.id, name: v.name.slice(0, 120), size: Math.max(0, Number(v.size)) } : undefined;
 /** What to call a song on screen: its title, else its preset's name. */
@@ -82,21 +96,35 @@ export function loadSetlists(device: string): SetlistState {
     const raw = JSON.parse(getPref(slKey(device)) ?? "null");
     const lists: Setlist[] = (Array.isArray(raw?.lists) ? raw.lists : []).flatMap((l: any) =>
       typeof l?.id === "string" && typeof l?.name === "string" && Array.isArray(l.items)
-        ? [{ id: l.id, name: l.name.slice(0, 60), items: l.items.flatMap((i: any) => (typeof i?.preset === "string" ? [{ preset: i.preset, note: typeof i.note === "string" ? i.note.slice(0, SONG_NOTE_MAX) : "", song: typeof i.song === "string" ? i.song.slice(0, 60) : "", ...(readPdf(i.pdf) ? { pdf: readPdf(i.pdf) } : {}) }] : [])).slice(0, 200) }]
+        ? [{ id: l.id, name: l.name.slice(0, 60), items: l.items.flatMap((i: any) => (typeof i?.preset === "string" ? [{ preset: i.preset, note: typeof i.note === "string" ? i.note.slice(0, SONG_NOTE_MAX) : "", song: typeof i.song === "string" ? i.song.slice(0, 60) : "", ...(readPdf(i.pdf) ? { pdf: readPdf(i.pdf) } : {}), ...(readRig(i.rig) ? { rig: readRig(i.rig) } : {}) }] : [])).slice(0, 200) }]
         : []);
     const active = typeof raw?.active === "string" && lists.some((l) => l.id === raw.active) ? raw.active : null;
     return { lists, active };
   } catch { return { lists: [], active: null }; }
 }
 export const saveSetlists = (device: string, s: SetlistState): boolean => setPref(slKey(device), JSON.stringify(s));
+/** Where a pedal's setlists are kept: under the unit itself when its key is known (two pedals of one model each keep
+ *  their own), else under the model name as before. */
+export const setlistsKey = (unitKey: string | null, name: string) => (unitKey ? `unit.${unitKey}` : name);
+/** A pedal's setlists. The first time a unit is seen, it starts from what was kept under its model name. */
+export function loadSetlistsFor(unitKey: string | null, name: string): SetlistState {
+  const own = setlistsKey(unitKey, name);
+  return getPref(slKey(own)) !== null ? loadSetlists(own) : loadSetlists(name);
+}
 export const newSetlist = (name: string): Setlist => ({ id: newId(), name: name.trim().slice(0, 60) || "Setlist", items: [] });
 
 /** The preset after / before `current` in a setlist, skipping entries the pedal no longer has; null at either end. */
 export function setlistStep(list: Setlist, current: string, dir: -1 | 1, exists: (name: string) => boolean): string | null {
+  const i = setlistStepIndex(list, current, dir, exists);
+  return i === null ? null : list.items[i].preset;
+}
+/** The same as an index into the list, so the song (and its presets on other pedals) is known, not just the preset. */
+export function setlistStepIndex(list: Setlist, current: string, dir: -1 | 1, exists: (name: string) => boolean): number | null {
   const names = list.items.map((i) => i.preset);
   const at = names.indexOf(current);
-  if (at < 0) return dir === 1 ? names.find(exists) ?? null : [...names].reverse().find(exists) ?? null;
-  for (let i = at + dir; i >= 0 && i < names.length; i += dir) if (exists(names[i])) return names[i];
+  const order = names.map((_, i) => i);
+  if (at < 0) return (dir === 1 ? order : order.reverse()).find((i) => exists(names[i])) ?? null;
+  for (let i = at + dir; i >= 0 && i < names.length; i += dir) if (exists(names[i])) return i;
   return null;
 }
 

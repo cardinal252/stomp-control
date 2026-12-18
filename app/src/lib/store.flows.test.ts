@@ -965,10 +965,24 @@ describe("MIDI bridge", () => {
     expect(store.bridgeOn).toBe(true);
     store.dirty = false;
     const before = store.rev;
-    on().change([{ path: GATE, value: -33 }]);
+    on().change([{ path: GATE, value: -33 }], "a");
     expect(val(GATE)).toBe(-33);
     expect(store.rev).toBeGreaterThan(before);
     expect(store.dirty).toBe(false);
+  });
+
+  it("ignores changes and actions for a pedal that has no slot", async () => {
+    const { on } = await start();
+    const before = val(GATE);
+    const rev = store.rev;
+    on().change([{ path: GATE, value: before === -20 ? -21 : -20 }], "b");
+    expect(val(GATE)).toBe(before);
+    expect(store.rev).toBe(rev);
+    const run = vi.spyOn(store, "runSetlistAction").mockResolvedValue();
+    on().action?.({ action: "setlist:next", value: 127, unit: "b" });
+    on().action?.({ action: "setlist:prev", value: 127, unit: "a" });
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    expect(run).toHaveBeenCalledWith("setlist:prev", 127);
   });
 
   it("starts on every port except the switched-off ones and reports a port that would not open", async () => {

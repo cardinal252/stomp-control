@@ -1,7 +1,8 @@
 // Firmware check: is the connected pedal on the newest firmware the vendor lists? (Rust side: src-tauri/src/firmware.rs.)
 // Read-only: it never downloads firmware or writes to the pedal; "Open page" sends the user to the vendor's own page.
 import { invoke } from "@tauri-apps/api/core";
-import { inTauri } from "./api";
+import { currentUnit, inTauri } from "./api";
+import { DEFAULT_UNIT } from "./prefs";
 import { t } from "./i18n.svelte";
 
 export type FirmwareCheck =
@@ -87,10 +88,11 @@ class Firmware {
     this.installNote = "";
     this.progress = { done: 0, total: this.file.size };
     let off: (() => void) | undefined;
+    const unit = currentUnit(); // the pedal on screen when Install was pressed
     try {
       const { listen } = await import("@tauri-apps/api/event");
       off = await listen<{ done: number; total: number }>("firmware-progress", (e) => { this.progress = e.payload; });
-      await invoke("firmware_install");
+      await (unit === DEFAULT_UNIT ? invoke("firmware_install") : invoke("firmware_install", { unit }));
       this.installed = true;
       this.installNote = t("prefs.fw.install.done");
     } catch (e) {

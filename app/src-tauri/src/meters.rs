@@ -47,6 +47,9 @@ pub(crate) fn meters_in(session: Option<&mut Session>) -> Result<Meters, String>
 }
 
 #[tauri::command]
-pub async fn read_meters<R: Runtime>(app: AppHandle<R>) -> Result<Meters, String> {
-    with_session(app, meters_in).await
+pub async fn read_meters<R: Runtime>(
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<Meters, String> {
+    with_session(app, unit, meters_in).await
 }

@@ -185,4 +185,12 @@ export const deChrome: Record<keyof typeof enChrome, string> = {
   "chrome.palette.a.library": "Bibliothek öffnen",
   "chrome.palette.off": "aus",
   "chrome.palette.on": "an",
+  "chrome.pedals.slot": "Pedal {n}",
+  "chrome.pedals.numbered": "{name} (Pedal {n})",
+  "chrome.pedals.choose": "Angezeigtes Pedal",
+  "chrome.pedals.add": "Weiteres Pedal hinzufügen",
+  "chrome.pedals.close": "Dieses Pedal schließen",
+  "chrome.pedals.offline": "{name} (nicht verbunden)",
+  "chrome.pedals.busy": "Warte, bis der laufende Vorgang fertig ist, bevor du das Pedal wechselst.",
+  "chrome.pedals.dirtySkipped": "{pedal} hat ungespeicherte Änderungen, daher wurde sein Preset nicht gewechselt. Speichere oder verwirf sie auf seinem Bildschirm.",
 };

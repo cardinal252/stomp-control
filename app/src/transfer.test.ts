@@ -20,6 +20,17 @@ describe("bridge rules file", () => {
     ] });
     expect(parseBridgeRules(text)).toEqual([{ channel: null, cc: 5, target: "a", min: 0, max: 100 }]);
   });
+  it("keeps a rule's pedal, drops a bad one, and tells rules for different pedals apart", () => {
+    const text = JSON.stringify({ format: "stompstation-bridge-rules", version: 1, rules: [
+      { cc: 5, target: "x", min: 0, max: 100, unit: "b" }, { cc: 6, target: "x", min: 0, max: 100, unit: "../etc" }, { cc: 7, target: "x", min: 0, max: 100, unit: "a" },
+    ] });
+    expect(parseBridgeRules(text)).toEqual([
+      { channel: null, cc: 5, target: "x", min: 0, max: 100, unit: "b" },
+      { channel: null, cc: 6, target: "x", min: 0, max: 100 },
+      { channel: null, cc: 7, target: "x", min: 0, max: 100 },
+    ]);
+    expect(mergeBridgeRules([rule()], [rule({ unit: "b" }), rule({ unit: "a" })]).added).toBe(1);
+  });
   it("refuses other files and newer versions with a readable message", () => {
     expect(() => parseBridgeRules("not json")).toThrow(/not a MIDI bridge rules file/);
     expect(() => parseBridgeRules(JSON.stringify({ format: "stompstation-setlists", version: 1 }))).toThrow(/not a MIDI bridge rules file/);

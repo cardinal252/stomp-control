@@ -23,15 +23,109 @@ pub(crate) struct Session {
 /// A command remembers the generation it was submitted under and is refused if it has changed by the
 /// time it gets the device lock, so it can never run on a different connection. Both are shared so a
 /// disconnect can finish its cleanup on another thread when a request is holding the lock.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct AppState(
     pub(crate) std::sync::Arc<Mutex<Option<Session>>>,
     pub(crate) std::sync::Arc<AtomicU64>,
+    /// Which physical pedal the session is on ([`link_of`]), so no two units open the same one.
+    pub(crate) std::sync::Arc<Mutex<Option<String>>>,
 );
+
+/// The unit a command acts on when it names none: the first (and, until the screen can add another, only) pedal.
+pub(crate) const DEFAULT_UNIT: &str = "a";
+/// How many pedals can be open at once.
+pub(crate) const MAX_UNITS: usize = 8;
+
+/// One [`AppState`] per connected pedal, keyed by a short unit id the screen chooses (`a`, `b`, ...). Each unit
+/// has its own lock and generation, so a slow or stuck pedal never holds up another. The default unit always
+/// exists; others are made the first time a command names them.
+pub(crate) struct Units(Mutex<std::collections::BTreeMap<String, AppState>>);
+
+impl Default for Units {
+    fn default() -> Self {
+        Self::from(AppState::default())
+    }
+}
+
+impl From<AppState> for Units {
+    /// Units whose default unit is `state` (tests hand in a state with a session already open).
+    fn from(state: AppState) -> Self {
+        Self(Mutex::new([(DEFAULT_UNIT.to_string(), state)].into()))
+    }
+}
+
+/// A unit id is 1-8 lowercase letters, digits or `-`: it names a slot, never a path or a device.
+pub(crate) fn valid_unit(id: &str) -> bool {
+    (1..=8).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+impl Units {
+    /// The state of `unit` (the default unit when `None`), made if it is new.
+    pub(crate) fn slot(&self, unit: Option<&str>) -> Result<AppState, String> {
+        let id = unit.unwrap_or(DEFAULT_UNIT);
+        if !valid_unit(id) {
+            return Err("unknown unit".to_string());
+        }
+        let mut units = self.0.lock().map_err(err)?;
+        if let Some(s) = units.get(id) {
+            return Ok(s.clone());
+        }
+        if units.len() >= MAX_UNITS {
+            return Err(format!("at most {MAX_UNITS} pedals can be open at once"));
+        }
+        Ok(units.entry(id.to_string()).or_default().clone())
+    }
+
+    /// The default unit's state (the bridge and the tuner act on it until they learn about units).
+    pub(crate) fn default_slot(&self) -> AppState {
+        self.slot(None).unwrap_or_default()
+    }
+
+    /// Every other unit's state, with its id.
+    pub(crate) fn others(&self, unit: &str) -> Vec<(String, AppState)> {
+        self.0
+            .lock()
+            .map(|u| {
+                u.iter()
+                    .filter(|(id, _)| id.as_str() != unit)
+                    .map(|(id, s)| (id.clone(), s.clone()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Every unit's state, for closing them all.
+    pub(crate) fn all(&self) -> Vec<AppState> {
+        self.0
+            .lock()
+            .map(|u| u.values().cloned().collect())
+            .unwrap_or_default()
+    }
+}
+
+/// The state of `unit` in a running app.
+pub(crate) fn unit_state<R: Runtime>(
+    app: &AppHandle<R>,
+    unit: Option<&str>,
+) -> Result<AppState, String> {
+    app.state::<Units>().slot(unit)
+}
+
+/// The default unit's state in a running app.
+pub(crate) fn default_state<R: Runtime>(app: &AppHandle<R>) -> AppState {
+    app.state::<Units>().default_slot()
+}
 
 impl From<Mutex<Option<Session>>> for AppState {
     fn from(slot: Mutex<Option<Session>>) -> Self {
-        Self(std::sync::Arc::new(slot), std::sync::Arc::default())
+        Self(
+            std::sync::Arc::new(slot),
+            std::sync::Arc::default(),
+            std::sync::Arc::default(),
+        )
     }
 }
 
@@ -68,14 +162,16 @@ pub(crate) async fn blocking<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(f).await.map_err(err)?
 }
 
-/// Run `f` on a blocking thread with the session (if any) locked.
+/// Run `f` on a blocking thread with `unit`'s session (if any) locked; `None` is the default unit.
 pub(crate) async fn with_session<R: Runtime, T: Send + 'static>(
     app: AppHandle<R>,
+    unit: Option<String>,
     f: impl FnOnce(Option<&mut Session>) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
+    let state = unit_state(&app, unit.as_deref())?;
     // The ticket is taken here, before the command waits for a thread and then for the device lock.
-    let ticket = app.state::<AppState>().1.load(Ordering::SeqCst);
-    blocking(move || with_ticket(&app.state::<AppState>(), ticket, f)).await
+    let ticket = state.1.load(Ordering::SeqCst);
+    blocking(move || with_ticket(&state, ticket, f)).await
 }
 
 #[cfg(test)]
@@ -155,10 +251,76 @@ pub(crate) fn first_pedal(found: Vec<stomp_core::net::Found>) -> Result<String, 
     })
 }
 
+/// The physical pedal a connection reaches: the USB port, `ble` (Bluetooth opens the first pedal it finds, so one
+/// unit at a time), or the Wi-Fi `host:port`. The simulator has none: any number of units can use it.
+pub(crate) fn link_of(source: &str, address: Option<&str>) -> Option<String> {
+    let a = address.map(str::trim).filter(|a| !a.is_empty());
+    match (source, a) {
+        ("sim", _) => None,
+        ("ble", _) => Some("ble".to_string()),
+        (s, Some(a)) => Some(format!("{s}:{a}")),
+        (s, None) => Some(s.to_string()),
+    }
+}
+
+/// The unit that already holds `link`, if any other does (a live session on the same pedal).
+pub(crate) fn held_by(units: &Units, unit: &str, link: &str) -> Option<String> {
+    units.others(unit).into_iter().find_map(|(id, st)| {
+        let open = st.0.lock().is_ok_and(|s| s.is_some());
+        let same = st.2.lock().is_ok_and(|l| l.as_deref() == Some(link));
+        (open && same).then_some(id)
+    })
+}
+
+/// Refuse a pedal another unit already has open. For USB with no port given, the first StompStation port no other
+/// unit holds is chosen (`ports` lists them in order), so a second pedal is found on its own.
+pub(crate) fn claim_link(
+    units: &Units,
+    unit: &str,
+    source: &str,
+    address: Option<&str>,
+    ports: impl FnOnce() -> Vec<String>,
+) -> Result<(Option<String>, Option<String>), String> {
+    let mut address = address.map(str::to_string);
+    if source == "usb" && address.as_deref().is_none_or(|a| a.trim().is_empty()) {
+        let ports = ports();
+        let free = ports
+            .iter()
+            .find(|p| held_by(units, unit, &format!("usb:{p}")).is_none());
+        match free {
+            Some(p) => address = Some(p.clone()),
+            None if !ports.is_empty() => {
+                return Err("Every pedal on USB is already open as another pedal.".to_string())
+            }
+            None => {} // none found: the connect reports that itself
+        }
+    }
+    let link = link_of(source, address.as_deref());
+    if let Some(l) = &link {
+        if let Some(other) = held_by(units, unit, l) {
+            return Err(if l == "ble" {
+                format!("Pedal {other} is using Bluetooth: only one pedal can connect over Bluetooth at a time.")
+            } else {
+                format!("That pedal is already open as pedal {other}.")
+            });
+        }
+    }
+    Ok((address, link))
+}
+
+/// The USB serial ports that look like a StompStation, in the order the first-port connect would try them.
+fn usb_ports() -> Vec<String> {
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    return stomp_core::serial::find_ports().unwrap_or_default();
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    Vec::new()
+}
+
 // The `#[tauri::command]` wrappers are generic over the runtime and tested on Tauri's mock runtime
 // (`command_tests.rs`); only `run`, `start_tuner`'s real window events and the OS dialogs need a live app.
 pub(crate) fn connect_blocking<R: Runtime>(
     app: &AppHandle<R>,
+    unit: Option<&str>,
     source: &str,
     address: Option<&str>,
 ) -> Result<Snapshot, String> {
@@ -179,6 +341,10 @@ pub(crate) fn connect_blocking<R: Runtime>(
             }
         }
     })));
+    let state = unit_state(app, unit)?;
+    let id = unit.unwrap_or(DEFAULT_UNIT);
+    let (address, _) = claim_link(&app.state::<Units>(), id, source, address, usb_ports)?;
+    let address = address.as_deref();
     // Wi-Fi: find the pedal first (typed address, announcement, last address, sweep), so the address
     // that worked can be remembered for next time.
     let resolved = if source == "wifi" {
@@ -192,12 +358,26 @@ pub(crate) fn connect_blocking<R: Runtime>(
     } else {
         address.map(str::to_string)
     };
+    // Wi-Fi may have found the pedal on its own: it must not be one another unit has open.
+    let link = link_of(source, resolved.as_deref());
+    if let Some(other) = link
+        .as_deref()
+        .and_then(|l| held_by(&app.state::<Units>(), id, l))
+    {
+        stomp_core::progress::set_sink(None);
+        return Err(format!(
+            "That pedal is already open as pedal {other}. Enter the other pedal's address."
+        ));
+    }
     let result = connect_in(
-        &app.state::<AppState>(),
+        &state,
         &app.state::<TunerPoll>(),
         source,
         resolved.as_deref(),
     );
+    if let Ok(mut l) = state.2.lock() {
+        *l = result.as_ref().ok().and(link);
+    }
     stomp_core::progress::set_sink(None);
     if let (true, Ok(_), Some(a)) = (source == "wifi", &result, &resolved) {
         update_memory(app, |m| m.remember(a));
@@ -417,17 +597,19 @@ pub(crate) fn connect_guarded<T>(
 }
 
 /// Connect to the pedal over USB (`usb`), Bluetooth LE (`ble`), Wi-Fi (`wifi`, optionally at
-/// `address` as `host:port`, else discovered) or to the built-in simulator (`sim`).
+/// `address` as `host:port`, else discovered) or to the built-in simulator (`sim`), as `unit` (the default
+/// unit when `None`). For USB, `address` is the serial port, so two pedals can be told apart.
 #[tauri::command]
 pub async fn connect<R: Runtime>(
     source: String,
     address: Option<String>,
+    unit: Option<String>,
     app: AppHandle<R>,
 ) -> Result<Snapshot, String> {
     blocking(move || {
-        // One connect at a time: two racing would fight over the single USB/BLE connection.
+        // One connect at a time, for every unit: two racing would fight over the same USB/BLE connection.
         connect_guarded(&app.state::<TunerPoll>().1, || {
-            connect_blocking(&app, &source, address.as_deref())
+            connect_blocking(&app, unit.as_deref(), &source, address.as_deref())
         })
     })
     .await
@@ -446,8 +628,11 @@ pub(crate) fn refresh_in(session: Option<&mut Session>) -> Result<Vec<ValueChang
 
 /// Re-read the live values under `root\app` and return only what changed.
 #[tauri::command]
-pub async fn refresh<R: Runtime>(app: AppHandle<R>) -> Result<Vec<ValueChange>, String> {
-    with_session(app, refresh_in).await
+pub async fn refresh<R: Runtime>(
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<Vec<ValueChange>, String> {
+    with_session(app, unit, refresh_in).await
 }
 
 /// Re-read a handful of parameters (Live mode's four dials). Read-only, and limited to `root\\app`.
@@ -473,9 +658,10 @@ pub(crate) fn refresh_paths_in(
 #[tauri::command]
 pub async fn refresh_paths<R: Runtime>(
     paths: Vec<String>,
+    unit: Option<String>,
     app: AppHandle<R>,
 ) -> Result<Vec<ValueChange>, String> {
-    with_session(app, move |s| refresh_paths_in(s, &paths)).await
+    with_session(app, unit, move |s| refresh_paths_in(s, &paths)).await
 }
 
 /// A timeout or I/O error means the link is probably dead: remember it so cleanup does not block on it.
@@ -507,8 +693,12 @@ pub(crate) fn editable(session: Option<&mut Session>) -> Result<&mut Session, St
 }
 
 #[tauri::command]
-pub async fn set_editing<R: Runtime>(on: bool, app: AppHandle<R>) -> Result<(), String> {
-    with_session(app, move |s| set_editing_in(s, on)).await
+pub async fn set_editing<R: Runtime>(
+    on: bool,
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<(), String> {
+    with_session(app, unit, move |s| set_editing_in(s, on)).await
 }
 
 pub(crate) fn set_editing_in(session: Option<&mut Session>, on: bool) -> Result<(), String> {
@@ -519,9 +709,13 @@ pub(crate) fn set_editing_in(session: Option<&mut Session>, on: bool) -> Result<
 }
 
 #[tauri::command]
-pub async fn disconnect<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+pub async fn disconnect<R: Runtime>(unit: Option<String>, app: AppHandle<R>) -> Result<(), String> {
+    let state = unit_state(&app, unit.as_deref())?;
     app.state::<TunerPoll>().0.fetch_add(1, Ordering::SeqCst);
-    blocking(move || disconnect_in(&app.state::<AppState>())).await
+    if let Ok(mut l) = state.2.lock() {
+        *l = None;
+    }
+    blocking(move || disconnect_in(&state)).await
 }
 
 /// End the session without waiting for a request that holds the device lock: the generation changes at

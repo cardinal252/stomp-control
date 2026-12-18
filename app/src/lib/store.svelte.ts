@@ -8,14 +8,14 @@ import type { ValueChange } from "./model";
 import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
-import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname } from "./prefs";
+import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
 import { hardwareBlock, WIFI_SETTINGS } from "./policy";
 import { t, type MessageKey } from "./i18n.svelte";
 import { bandResetChanges, type BandReset } from "./eqBand";
 import { UndoCompare } from "./undo.svelte";
 import { pathLabel, type Snapshot } from "./snapshot";
-import { loadSetlists } from "./library";
-import type { LibraryEntry, Setlist, SetlistItem } from "./library";
+import { loadSetlistsFor, setlistsKey } from "./library";
+import type { LibraryEntry, RigPreset, Setlist, SetlistItem } from "./library";
 import type { IncomingPdf } from "./transfer";
 import { SnapshotLibrary } from "./library.svelte";
 import { Templates } from "./templates.svelte";
@@ -95,7 +95,36 @@ function editingPhrase(what: string): string {
 }
 
 
-class AppStore {
+/** The api module with every call it starts going to `unit` (see `inUnit` in api.ts). Looked up at call time, so a
+ *  test that replaces an api function still sees its calls. */
+function unitApi(unit: string): typeof api {
+  return new Proxy(api, {
+    get(target, prop) {
+      const v = (target as Record<string | symbol, unknown>)[prop];
+      return typeof v === "function" ? (...args: unknown[]) => api.inUnit(unit, () => (v as (...a: unknown[]) => unknown)(...args)) : v;
+    },
+  });
+}
+
+/** Everything about one pedal (unit `a`, `b`, ...): its connection, tree, presets, edits and undo history. The pedal on
+ *  screen is `store`; the others keep their connection and take MIDI bridge changes in the background (`pedals`). */
+export class AppStore {
+  /** The backend slot this pedal uses. */
+  readonly unit: string;
+  readonly #api: typeof api;
+  constructor(unit: string = DEFAULT_UNIT) {
+    this.unit = unit;
+    this.#api = unit === DEFAULT_UNIT ? api : unitApi(unit);
+  }
+  /** Read the appearance and other app-wide preferences again (another pedal's screen may have changed them). */
+  reloadPrefs() {
+    this.theme = loadTheme();
+    this.accent = loadAccent();
+    this.controlStyle = loadControlStyle();
+    this.devMode = loadDevMode();
+    this.chainView = loadChainView();
+    applyAppearance(this.theme, this.accent);
+  }
   status = $state<"idle" | "connecting" | "connected">("idle");
   error = $state("");
   source = $state<api.Source | null>(null);
@@ -134,7 +163,14 @@ class AppStore {
   get facesView(): boolean { return this.chainView === "faces"; }
 
   /** MIDI bridge (desktop app); see bridge.svelte.ts. The members below forward to it. */
-  readonly #bridge = new MidiBridge({ connected: () => !!this.tree, applyChanges: (c) => this.#applyChanges(c), setNotice: (t) => { this.notice = t; }, runAction: (a, v) => this.runSetlistAction(a, v) });
+  /** One bridge for every pedal: each rule names its pedal, and a change or a setlist step goes to that pedal's store. */
+  static readonly #sharedBridge = new MidiBridge({
+    connected: () => pedals.list.some((p) => !!p.tree),
+    applyChanges: (c, unit) => { const p = pedals.get(unit); if (p) p.#applyChanges(c); },
+    setNotice: (t) => { store.notice = t; },
+    runAction: (a, v, unit) => pedals.get(unit)?.runSetlistAction(a, v) ?? Promise.resolve(),
+  });
+  readonly #bridge = AppStore.#sharedBridge;
   get bridgeOff() { return this.#bridge.off; }
   set bridgeOff(v) { this.#bridge.off = v; }
   get bridgeRules() { return this.#bridge.rules; }
@@ -338,7 +374,7 @@ class AppStore {
       })
       .catch(() => () => {});
     try {
-      const snap = await api.connect(source, address);
+      const snap = await this.#api.connect(source, address);
       if (epoch !== this.#epoch) return; // disconnected while connecting: do not bring it back
       const tree = new Tree(snap.nodes);
       this.source = snap.source;
@@ -352,7 +388,7 @@ class AppStore {
       this.selected = null; // nothing selected: the chain fills the screen until a block is clicked
       this.dirty = false;
       this.#resetHistory();
-      this.setlists = loadSetlists(snap.name);
+      this.setlists = loadSetlistsFor(this.unitKey, snap.name);
       // A unit reached over Wi-Fi has Wi-Fi whatever its tree shows (an AMP Station, 2026-12-18 log).
       if (snap.source !== "sim") saveLastUnitHasWifi(snap.source === "wifi" || tree.get(WIFI_SETTINGS) !== undefined);
       this.editing = true;
@@ -377,8 +413,8 @@ class AppStore {
     if (this.status !== "connected" || this.source === "sim" || this.switching || this.#looking) return;
     this.#looking = true; // a look takes seconds: never start a second one on top of it
     try {
-      const bluetooth = this.source !== "ble" && (await api.bluetoothDefault()) === true;
-      const found = await api.scan(bluetooth, this.tree?.get(WIFI_SETTINGS) !== undefined).catch(() => null);
+      const bluetooth = this.source !== "ble" && (await this.#api.bluetoothDefault()) === true;
+      const found = await this.#api.scan(bluetooth, this.tree?.get(WIFI_SETTINGS) !== undefined).catch(() => null);
       if (found === null || this.status !== "connected" || this.switching) return;
       this.looked = { found, checked: true, bluetooth };
       this.lastLookAt = Date.now();
@@ -405,7 +441,7 @@ class AppStore {
       const why = this.error || t("editor.msg.noReply");
       await this.connect(prev, before);
       const back = this.status === "connected";
-      const is = (t: string) => api.sourceLabel(t as api.Source);
+      const is = (t: string) => this.#api.sourceLabel(t as api.Source);
       if (back) this.notice = t("editor.msg.switchFailBack", { target: is(target), why, prev: is(prev) });
       else this.error = t("editor.msg.switchFail", { target: is(target), why, prev: is(prev), error: this.error });
     } finally {
@@ -436,12 +472,12 @@ class AppStore {
     this.deleteDialog = null;
     this.#tl.stopTunerPoll();
     this.#tl.stopLive();
-    if (this.bridgeOn) await this.stopBridge();
+    if (this.bridgeOn && !pedals.list.some((p) => p !== this && p.tree)) await this.stopBridge();
     this.view = "main";
     this.settingsSection = 0;
     this.editorHeight = null;
     this.#answer("cancel");
-    await api.disconnect().catch(() => {});
+    await this.#api.disconnect().catch(() => {});
     this.status = "idle";
     this.tree = null;
     this.unitKey = null;
@@ -564,7 +600,7 @@ class AppStore {
     this.editing = on && this.status === "connected";
     if (this.status !== "connected") return;
     // The backend keeps its own lock; writes wait for it to be in step with the UI.
-    this.#lock = api.setEditing(this.editing).catch((e) => {
+    this.#lock = this.#api.setEditing(this.editing).catch((e) => {
       this.editing = false;
       this.writeError = e instanceof Error ? e.message : String(e);
     });
@@ -606,13 +642,15 @@ class AppStore {
   async selectPreset(name: string) {
     const tree = this.tree;
     if (!tree || tree.get("root\\app\\preset")?.value === name) return;
+    // A pedal off screen (a rig setlist, a MIDI rule) cannot ask about its unsaved edits: leave it as it is.
+    if (this !== store && this.dirty) { store.notice = t("chrome.pedals.dirtySkipped", { pedal: pedals.label(this) }); return; }
     if (!(await this.confirmDiscard("switch", name))) return;
     await this.#exclusive(async () => {
       const previous = tree.get("root\\app\\preset")?.value;
       this.#showValue(tree, "root\\app\\preset", name);
       try {
         this.#clearPending();
-        this.#applyChanges(await api.selectPreset(name));
+        this.#applyChanges(await this.#api.selectPreset(name));
         this.dirty = false;
         this.#resetHistory();
       } catch (e) {
@@ -633,7 +671,7 @@ class AppStore {
     await this.#exclusive(async () => {
       this.#showValue(tree, path, name);
       try {
-        this.#applyChanges(await api.selectModel(path, name));
+        this.#applyChanges(await this.#api.selectModel(path, name));
         this.dirty = true;
         if (!this.#undo.replaying) { this.history.record(path, previous, name, pathLabel(tree, path)); this.#undo.recorded(); }
       } catch (e) {
@@ -675,7 +713,7 @@ class AppStore {
     return this.#exclusive(async () => {
       this.#showValue(tree, ROUTER, value);
       try {
-        const changes = await api.setChain(value);
+        const changes = await this.#api.setChain(value);
         this.#applyChanges(changes);
         // The echo is not proof: the firmware enforces fixed slots and reverts such writes.
         // The backend reads the router back, so what it reports is what the pedal holds.
@@ -866,7 +904,7 @@ class AppStore {
     let ok = false;
     await this.#exclusive(async () => {
       try {
-        await api.savePreset();
+        await this.#api.savePreset();
         this.dirty = false;
         this.#undo.saved();
         ok = true;
@@ -934,7 +972,7 @@ class AppStore {
     let ok = false;
     await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await api.storePreset(clean, d.slot, !d.copyOf));
+        this.#applyChanges(await this.#api.storePreset(clean, d.slot, !d.copyOf));
         this.dirty = false;
         this.#resetHistory();
         ok = true;
@@ -967,7 +1005,7 @@ class AppStore {
     let err: string | null = null;
     const ran = await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await api.uploadIr(slot, name, id, onProgress));
+        this.#applyChanges(await this.#api.uploadIr(slot, name, id, onProgress));
         this.notice = t("editor.msg.sentIr", { name });
       } catch (e) {
         err = e instanceof Error ? e.message : String(e);
@@ -983,7 +1021,7 @@ class AppStore {
     let err: string | null = null;
     const ran = await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await api.uploadModel(list, slot, name, id, onProgress));
+        this.#applyChanges(await this.#api.uploadModel(list, slot, name, id, onProgress));
         this.notice = t("editor.msg.sentIr", { name });
       } catch (e) {
         err = e instanceof Error ? e.message : String(e);
@@ -1015,7 +1053,7 @@ class AppStore {
     let out: { item?: LibraryItem; error?: string } = {};
     const ran = await this.#exclusive(async () => {
       try {
-        out = { item: (await api.downloadModel(list, slot, name, onProgress)) ?? t3k.addDemoPedalModel(name) };
+        out = { item: (await this.#api.downloadModel(list, slot, name, onProgress)) ?? t3k.addDemoPedalModel(name) };
       } catch (e) {
         out = { error: e instanceof Error ? e.message : String(e) };
       }
@@ -1036,7 +1074,7 @@ class AppStore {
     let ok = false;
     await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await api.deletePreset(d.slot));
+        this.#applyChanges(await this.#api.deletePreset(d.slot));
         ok = true;
         this.notice = t("editor.msg.deleted", { name: d.name });
       } catch (e) {
@@ -1060,7 +1098,7 @@ class AppStore {
     if (!ctl || !this.tree) return;
     await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await api.assignKnob(ctl, target));
+        this.#applyChanges(await this.#api.assignKnob(ctl, target));
         this.dirty = true;
         this.#undo.unrecorded();
       } catch (e) {
@@ -1077,7 +1115,7 @@ class AppStore {
     if (!this.tree) return;
     await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await api.assignController(ctl, link));
+        this.#applyChanges(await this.#api.assignController(ctl, link));
         this.dirty = true;
         this.#undo.unrecorded();
       } catch (e) {
@@ -1095,7 +1133,7 @@ class AppStore {
     if (!(await this.confirmDiscard("reorder"))) return;
     await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await api.swapPresets(a, b));
+        this.#applyChanges(await this.#api.swapPresets(a, b));
         this.dirty = false;
       } catch (e) {
         this.writeError = e instanceof Error ? e.message : String(e);
@@ -1114,7 +1152,7 @@ class AppStore {
     const sent = kind === "pc" ? `PC ${number} on channel ${channel}` : `CC ${number} = ${value} on channel ${channel}`;
     await this.#exclusive(async () => {
       try {
-        const r = await api.sendMidi(kind, channel, number, value);
+        const r = await this.#api.sendMidi(kind, channel, number, value);
         this.#applyChanges(r.changes);
         if (r.changes.some((c) => affectsPreset(c.path))) {
           const switched = r.changes.some((c) => c.path === "root\\app\\preset");
@@ -1138,7 +1176,7 @@ class AppStore {
     if (!(await this.confirmDiscard("reorder"))) return;
     await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await api.movePreset(from, to));
+        this.#applyChanges(await this.#api.movePreset(from, to));
         this.dirty = false;
       } catch (e) {
         this.writeError = e instanceof Error ? e.message : String(e);
@@ -1147,17 +1185,19 @@ class AppStore {
   }
 
   // ---- Library of snapshots, preset files and backups (library.svelte.ts) ----
-  readonly #library = new SnapshotLibrary({
-    tree: () => this.tree, version: () => this.version, deviceName: () => this.name,
-    setNotice: (t) => { this.notice = t; }, setWriteError: (t) => { this.writeError = t; },
-    dirty: () => this.dirty,
-    markClean: () => { this.dirty = false; this.#resetHistory(); },
-    currentSnapshot: (n) => this.currentSnapshot(n),
-    selectPreset: (n) => this.selectPreset(n),
-    importAsNew: (snap) => this.importAsNew(snap),
-    exclusive: (fn) => this.#exclusive(fn),
-    applyChanges: (c) => this.#applyChanges(c),
+  // Shared by every pedal (it is kept on this computer, not on a pedal) and always acts on the pedal on screen.
+  static readonly #sharedLibrary = new SnapshotLibrary({
+    tree: () => store.tree, version: () => store.version, deviceName: () => store.name,
+    setNotice: (t) => { store.notice = t; }, setWriteError: (t) => { store.writeError = t; },
+    dirty: () => store.dirty,
+    markClean: () => { store.dirty = false; store.#resetHistory(); },
+    currentSnapshot: (n) => store.currentSnapshot(n),
+    selectPreset: (n) => store.selectPreset(n),
+    importAsNew: (snap) => store.importAsNew(snap),
+    exclusive: (fn) => { const s = store; return s.#exclusive(() => api.inUnit(s.unit, fn)); },
+    applyChanges: (c) => store.#applyChanges(c),
   });
+  readonly #library = AppStore.#sharedLibrary;
   replaceLibrary(items: LibraryEntry[]) { return this.#library.replaceEntries(items); }
   get library() { return this.#library.entries; }
   set library(v) { this.#library.entries = v; }
@@ -1179,13 +1219,15 @@ class AppStore {
   exportBackup() { return this.#library.exportBackup(); }
 
   // ---- Effect templates (templates.svelte.ts) ----
-  readonly #templates = new Templates({
-    tree: () => this.tree, version: () => this.version, source: () => this.source, editing: () => this.editing,
-    setNotice: (t) => { this.notice = t; },
-    requireEditing: (what) => this.requireEditing(what),
-    addBlock: (slot, entry, wire) => this.addBlock(slot, entry, wire),
-    recall: (entry, target) => this.#undo.recallTemplate(entry, target),
+  // Shared by every pedal, like the library; acts on the pedal on screen.
+  static readonly #sharedTemplates = new Templates({
+    tree: () => store.tree, version: () => store.version, source: () => store.source, editing: () => store.editing,
+    setNotice: (t) => { store.notice = t; },
+    requireEditing: (what) => store.requireEditing(what),
+    addBlock: (slot, entry, wire) => store.addBlock(slot, entry, wire),
+    recall: (entry, target) => store.#undo.recallTemplate(entry, target),
   });
+  readonly #templates = AppStore.#sharedTemplates;
   replaceTemplates(items: TemplateEntry[]) { return this.#templates.replaceEntries(items); }
   get templates() { return this.#templates.entries; }
   set templates(v) { this.#templates.entries = v; }
@@ -1214,10 +1256,23 @@ class AppStore {
 
   // ---- Setlists (setlists.svelte.ts) ----
   readonly #setlists = new Setlists({
-    tree: () => this.tree, deviceName: () => this.name,
+    tree: () => this.tree, storageKey: () => setlistsKey(this.unitKey, this.name),
     setNotice: (t) => { this.notice = t; },
     selectPreset: (n) => this.selectPreset(n),
+    selectRig: (rig) => this.#selectRig(rig),
   });
+  /** A song's presets on the other pedals: each connected one switches (side by side); a pedal that is not
+   *  connected or lacks the preset is skipped, and the screen says so. */
+  async #selectRig(rig: RigPreset[]) {
+    await Promise.all(rig.map(async (r) => {
+      const p = pedals.list.find((q) => q !== this && q.tree && pedalKey(q) === r.key);
+      if (!p) { store.notice = t("library.rigNotConnected", { pedal: r.name || r.key, preset: r.preset }); return; }
+      if (!presetListOf(p.tree!).some((x) => x.name === r.preset)) { store.notice = t("library.rigNoPreset", { pedal: pedals.label(p), preset: r.preset }); return; }
+      await p.selectPreset(r.preset);
+    }));
+  }
+  /** Choose (or clear, with null) the preset `pedal` plays with a song of this pedal's setlist. */
+  setSetlistRig(id: string, index: number, pedal: AppStore, preset: string | null) { this.#setlists.setRig(id, index, { key: pedalKey(pedal), name: pedals.label(pedal) }, preset); }
   collectSetlistPdfs(lists: Setlist[]) { return this.#setlists.collectPdfs(lists); }
   restoreSetlists(lists: Setlist[], pdfs: Map<SetlistItem, IncomingPdf>) { this.#setlists.restoreLists(lists, pdfs); }
   get setlists() { return this.#setlists.state; }
@@ -1293,7 +1348,7 @@ class AppStore {
     await this.#lock;
     this.#lastSent.set(path, Date.now());
     try {
-      const reply = await api.writeValue(path, sent);
+      const reply = await this.#api.writeValue(path, sent);
       if (this.tree !== tree || this.#pending.get(path) !== p) return; // disconnected or reset
       p.inflight = false;
       p.confirmed = reply.value;
@@ -1354,7 +1409,7 @@ class AppStore {
     this.#busy = true;
     const started = Date.now();
     try {
-      const fetched = await api.refresh();
+      const fetched = await this.#api.refresh();
       this.applyPolled(fetched, started);
     } catch (e) {
       this.error = t("editor.msg.lostConnection", { why: e instanceof Error ? e.message : String(e) });
@@ -1365,4 +1420,65 @@ class AppStore {
   }
 }
 
-export const store = new AppStore();
+/** How a setlist names a pedal: its unit key (stable across connections), else its slot. */
+export const pedalKey = (p: AppStore) => p.unitKey ?? `slot.${p.unit}`;
+
+/** Most pedals open at once (the backend's `MAX_UNITS`). */
+export const MAX_PEDALS = 8;
+const UNIT_IDS = "abcdefgh".split("").slice(0, MAX_PEDALS);
+
+/** Every pedal the app has a slot for, and which one is on screen. */
+class Pedals {
+  list = $state.raw<AppStore[]>([]);
+  active = $state(DEFAULT_UNIT);
+  get(unit: string): AppStore | undefined { return this.list.find((p) => p.unit === unit); }
+  get canAdd() { return this.list.length < MAX_PEDALS; }
+  /** A slot for another pedal, put on screen (its connect screen shows until it is connected). */
+  add(): AppStore | null {
+    const unit = UNIT_IDS.find((u) => !this.get(u));
+    if (!unit) return null;
+    const p = new AppStore(unit);
+    this.list = [...this.list, p];
+    this.activate(unit);
+    return p;
+  }
+  /** Put a pedal on screen. Its own state comes back as it was; the app-wide preferences are read again. */
+  activate(unit: string) {
+    const p = this.get(unit);
+    if (!p || unit === this.active) return;
+    // A preset operation (a backup, a template recall) runs against the pedal on screen: let it finish first.
+    if (store.busy) { store.notice = t("chrome.pedals.busy"); return; }
+    store = p;
+    this.active = unit;
+    p.reloadPrefs();
+  }
+  /** Close a pedal's slot (never the first one): asks about unsaved edits, then disconnects it. */
+  async remove(unit: string): Promise<boolean> {
+    const p = this.get(unit);
+    if (!p || unit === DEFAULT_UNIT) return false;
+    if (unit === this.active) {
+      if (!(await p.confirmDiscard("disconnect"))) return false;
+      this.activate(DEFAULT_UNIT);
+    } else if (p.dirty) {
+      this.activate(unit);
+      return false; // let the user see and decide
+    }
+    await p.disconnect();
+    this.list = this.list.filter((x) => x !== p);
+    return true;
+  }
+  /** What to call a pedal: its nickname, else its name, else its slot. Two pedals that would read the same (two
+   *  units of one model with no nickname) also get their number. */
+  label(p: AppStore): string {
+    const n = UNIT_IDS.indexOf(p.unit) + 1;
+    const base = (q: AppStore) => q.nickname || (q.tree ? q.name : "");
+    const name = base(p);
+    if (!name) return t("chrome.pedals.slot", { n });
+    return this.list.some((q) => q !== p && base(q) === name) ? t("chrome.pedals.numbered", { name, n }) : name;
+  }
+}
+export const pedals = new Pedals();
+/** The pedal on screen. Reassigned by `pedals.activate`; the app re-mounts its views when that happens. */
+export let store = new AppStore(DEFAULT_UNIT);
+pedals.list = [store];
+api.setScreenUnit(() => pedals.active);

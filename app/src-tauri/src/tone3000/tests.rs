@@ -1170,7 +1170,6 @@ fn the_library_and_account_commands_work_on_an_empty_app_folder() {
 
 #[test]
 fn a_library_ir_goes_to_the_pedal_through_the_upload_command() {
-    use crate::session::AppState;
     let app = mock_app();
     let h = || app.handle().clone();
     let base = base_dir(&h()).unwrap();
@@ -1185,9 +1184,9 @@ fn a_library_ir_goes_to_the_pedal_through_the_upload_command() {
     assert!(library_ir_bytes(&h(), "models/click.nam").is_err());
     assert!(run(tone3000_library(h())).unwrap().len() == 1);
 
-    run(crate::connect("sim".into(), None, h())).unwrap();
+    run(crate::connect("sim".into(), None, None, h())).unwrap();
     let free = {
-        let st = app.state::<AppState>();
+        let st = crate::session::default_state(app.handle());
         let g = st.0.lock().unwrap();
         let list = g.as_ref().unwrap().tree.get("root\\ir_list").unwrap();
         list.value
@@ -1201,6 +1200,7 @@ fn a_library_ir_goes_to_the_pedal_through_the_upload_command() {
         free,
         "Click".into(),
         "irs/click.wav".into(),
+        None,
         h(),
     ))
     .unwrap();
@@ -1209,6 +1209,7 @@ fn a_library_ir_goes_to_the_pedal_through_the_upload_command() {
         free + 1,
         "Gone".into(),
         "irs/gone.wav".into(),
+        None,
         h()
     ))
     .is_err());

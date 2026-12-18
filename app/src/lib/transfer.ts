@@ -1,9 +1,9 @@
 // Moving MIDI bridge rules and setlists between devices as small JSON files (desktop to iPhone, a backup, a
 // bandmate's setup). Nothing here touches the pedal. Files are checked and trimmed on the way in: a file is data, not
 // something to trust, so every field is validated and unknown fields are dropped.
-import { SONG_NOTE_MAX, newSetlist, type Setlist, type SetlistItem } from "./library";
+import { SONG_NOTE_MAX, newSetlist, readRig, type Setlist, type SetlistItem } from "./library";
 import { PDF_MAX_BYTES } from "./pdfstore";
-import { isBridgeKind, type BridgeRule } from "./prefs";
+import { DEFAULT_UNIT, isBridgeKind, isUnitId, type BridgeRule } from "./prefs";
 import { isActionTarget, parseAction } from "./midiactions";
 
 const BRIDGE_FORMAT = "stompstation-bridge-rules";
@@ -57,12 +57,13 @@ export function parseBridgeRules(text: string): BridgeRule[] {
     out.push({
       channel: Number.isInteger(ch) && (ch as number) >= 1 && (ch as number) <= 16 ? (ch as number) : null,
       cc: r.cc as number, ...(kind ? { kind } : {}), target: r.target, min: clamp(r.min, 0, 100), max: clamp(r.max, 0, 100),
+      ...(isUnitId(r.unit) && r.unit !== DEFAULT_UNIT ? { unit: r.unit } : {}),
     });
   }
   return out;
 }
 
-const same = (a: BridgeRule, b: BridgeRule) => a.channel === b.channel && a.cc === b.cc && (a.kind ?? "cc") === (b.kind ?? "cc") && a.target === b.target && a.min === b.min && a.max === b.max;
+const same = (a: BridgeRule, b: BridgeRule) => a.channel === b.channel && a.cc === b.cc && (a.kind ?? "cc") === (b.kind ?? "cc") && a.target === b.target && a.min === b.min && a.max === b.max && (a.unit ?? DEFAULT_UNIT) === (b.unit ?? DEFAULT_UNIT);
 /** Imported rules after the ones already there; an identical rule is not added twice. */
 export function mergeBridgeRules(have: BridgeRule[], incoming: BridgeRule[]): { rules: BridgeRule[]; added: number } {
   const rules = [...have];
@@ -78,7 +79,7 @@ export interface IncomingPdf { name: string; bytes: Uint8Array }
 export function serializeSetlists(lists: Setlist[], pdfs: Map<string, string> = new Map()): string {
   const item = (i: SetlistItem) => {
     const data = i.pdf ? pdfs.get(i.pdf.id) : undefined;
-    return { preset: i.preset, song: i.song, note: i.note, ...(i.pdf && data ? { pdf: { name: i.pdf.name, data } } : {}) };
+    return { preset: i.preset, song: i.song, note: i.note, ...(i.rig?.length ? { rig: i.rig } : {}), ...(i.pdf && data ? { pdf: { name: i.pdf.name, data } } : {}) };
   };
   const out = lists.map((l) => ({ name: l.name, items: l.items.map(item) }));
   return JSON.stringify({ format: SETLIST_FORMAT, version: 1, setlists: out }, null, 2) + "\n";
@@ -110,6 +111,8 @@ export function parseSetlistsWithPdfs(text: string): { lists: Setlist[]; pdfs: M
         song: typeof i.song === "string" ? i.song.slice(0, 60) : "",
         note: typeof i.note === "string" ? i.note.slice(0, SONG_NOTE_MAX) : "",
       };
+      const rig = readRig(i.rig);
+      if (rig) song.rig = rig;
       const pdf = decodePdf(i.pdf);
       if (pdf) pdfs.set(song, pdf);
       list.items.push(song);

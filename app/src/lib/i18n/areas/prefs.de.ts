@@ -203,6 +203,7 @@ export const dePrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.minAria": "Minimum in Prozent",
   "prefs.bridge.maxAria": "Maximum in Prozent",
   "prefs.bridge.removeRule": "Regel entfernen",
+  "prefs.bridge.pedalAria": "Pedal, auf das diese Regel wirkt",
   "prefs.bridge.addRule": "Regel hinzufügen",
   "prefs.bridge.exportRules": "Regeln exportieren…",
   "prefs.bridge.importRules": "Regeln importieren…",

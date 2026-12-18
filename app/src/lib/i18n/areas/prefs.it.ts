@@ -203,6 +203,7 @@ export const itPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.minAria": "Percentuale minima",
   "prefs.bridge.maxAria": "Percentuale massima",
   "prefs.bridge.removeRule": "Rimuovi regola",
+  "prefs.bridge.pedalAria": "Pedale su cui agisce questa regola",
   "prefs.bridge.addRule": "Aggiungi una regola",
   "prefs.bridge.exportRules": "Esporta regole…",
   "prefs.bridge.importRules": "Importa regole…",

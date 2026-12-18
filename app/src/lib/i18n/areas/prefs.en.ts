@@ -202,6 +202,7 @@ export const enPrefs = {
   "prefs.bridge.minAria": "Minimum percent",
   "prefs.bridge.maxAria": "Maximum percent",
   "prefs.bridge.removeRule": "Remove rule",
+  "prefs.bridge.pedalAria": "Pedal this rule acts on",
   "prefs.bridge.addRule": "Add a rule",
   "prefs.bridge.exportRules": "Export rules…",
   "prefs.bridge.importRules": "Import rules…",

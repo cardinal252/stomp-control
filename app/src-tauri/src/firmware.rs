@@ -155,6 +155,7 @@ pub async fn firmware_choose_file<R: Runtime>(
 /// events. The file stays chosen, so a failed attempt can be tried again.
 #[tauri::command]
 pub async fn firmware_install<R: Runtime>(
+    unit: Option<String>,
     app: AppHandle<R>,
     state: State<'_, FirmwareState>,
 ) -> Result<(), String> {
@@ -166,7 +167,7 @@ pub async fn firmware_install<R: Runtime>(
         .map(|(_, b)| b.clone())
         .ok_or("Choose a firmware file first.")?;
     let events = app.clone();
-    with_session(app, move |s| {
+    with_session(app, unit, move |s| {
         install_in(s, &image, &mut |done, total| {
             let _ = events.emit(
                 "firmware-progress",
