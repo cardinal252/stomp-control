@@ -19,8 +19,9 @@ export const saveControlStyle = (v: ControlStyle) => set("stomp.controlStyle", v
 export const loadSidebar = (device: string): boolean => get(`stomp.sidebar.${device}`) !== "hidden";
 export const saveSidebar = (device: string, open: boolean) => set(`stomp.sidebar.${device}`, open ? "shown" : "hidden");
 
-/** Whether the last real unit connected has Wi-Fi settings (an AMP Station has none). When it has none, the start
- * screen does not wait the longer 9 s for it on the network. Unknown (nothing connected yet) counts as having Wi-Fi. */
+/** Whether the last real unit connected has Wi-Fi: it was reached over Wi-Fi or its tree has Wi-Fi settings. When it
+ * has none, the start screen does not wait the longer 9 s for it on the network. Unknown (nothing connected yet) counts
+ * as having Wi-Fi. An AMP Station has been reached over Wi-Fi (port 8080), so connecting that way always counts. */
 export const loadLastUnitHasWifi = (): boolean => get("stomp.lastUnitWifi") !== "none";
 export const saveLastUnitHasWifi = (has: boolean) => set("stomp.lastUnitWifi", has ? "yes" : "none");
 

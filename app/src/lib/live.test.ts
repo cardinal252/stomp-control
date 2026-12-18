@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fx from "../../public/tree.json";
 import { Tree } from "./model";
-import { assignableParams, DEFAULT_KNOBS, KNOB_CONTROLLERS, bankSwitches, liveKnobs, liveParamPaths } from "./live";
+import { assignableParams, DEFAULT_KNOBS, FALLBACK_KNOBS, KNOB_CONTROLLERS, bankSwitches, liveKnobs, liveParamPaths } from "./live";
 
 const full = () => new Tree(fx.nodes as any);
 const tiny = (nodes: [string, Record<string, unknown>][]) => new Tree(nodes.map(([path, meta]) => ({ path, meta })));
@@ -38,6 +38,21 @@ describe("liveKnobs", () => {
     const k = liveKnobs(t);
     expect(k[0].assigned).toBe(false);
     expect(k[1].assigned).toBe(false);
+  });
+
+  it("falls back to the eq tone controls when the amp has only gain (the AMP Station)", () => {
+    const f = (p: string) => [p, { type: "float", value: 0 }] as [string, Record<string, unknown>];
+    const t = tiny([
+      ["root\\app\\amp", { desc: "Amp", type: "item", item_type: "hfolder" }],
+      ["root\\app\\eq", { desc: "EQ", type: "item", item_type: "hfolder" }],
+      f("root\\app\\amp\\gain"), f("root\\app\\eq\\low"), f("root\\app\\eq\\mid"), f("root\\app\\eq\\treble"),
+    ]);
+    expect(liveParamPaths(t)).toEqual([...FALLBACK_KNOBS]);
+    expect(liveKnobs(t).every((k) => !k.assigned)).toBe(true);
+    // The PRO's amp keeps its own controls even when it also has an eq folder.
+    const pro = full();
+    expect(liveParamPaths(pro)).toEqual(liveKnobs(pro).map((k) => k.node?.path).filter(Boolean));
+    expect(liveKnobs(pro).slice(0, 3).every((k) => !k.node?.path.startsWith("root\\app\\eq\\"))).toBe(true);
   });
 
   it("copes with a tree that lacks the default parameters or their block", () => {
