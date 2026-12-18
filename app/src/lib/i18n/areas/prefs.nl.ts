@@ -55,6 +55,8 @@ export const nlPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.device.connectedVia": "Verbonden via",
   "prefs.device.demo": "Demo (simulator)",
   "prefs.device.name": "Naam",
+  "prefs.device.nickname": "Bijnaam",
+  "prefs.device.nicknameNote": "Wordt in deze app op dit apparaat getoond in plaats van de naam van het apparaat, zodat je apparaten uit elkaar kunt houden. Wordt niet naar de pedaal gestuurd.",
   "prefs.device.arch": "Architectuur",
   "prefs.device.author": "Auteur",
   "prefs.device.backup": "Back-up",

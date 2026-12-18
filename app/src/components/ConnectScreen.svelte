@@ -6,7 +6,8 @@
   import Diagnostics from "./Diagnostics.svelte";
   import UnitReport from "./UnitReport.svelte";
   import { fastest, signalLevel } from "../lib/transports";
-  import { availableSources, bluetoothDefault, inTauri, scan, type Discovered } from "../lib/api";
+  import { nicknameFor } from "../lib/prefs";
+  import { availableSources, bluetoothDefault, inTauri, scan, wifiLastAddress, type Discovered } from "../lib/api";
   import { loadLastUnitHasWifi } from "../lib/prefs";
   const desktop = inTauri();
   let address = $state("");
@@ -48,6 +49,8 @@
   let sources = $state<string[]>(["usb", "ble", "wifi", "sim"]);
   onMount(() => {
     void availableSources().then((s) => (sources = s));
+    // The last Wi-Fi address that connected, unless the user has already started typing one.
+    void wifiLastAddress().then((a) => { if (!address && a) address = a; });
     if (busy) return;
     scanning = true; // show "Looking…" at once, while the build says whether to include Bluetooth
     let gone = false;
@@ -59,6 +62,8 @@
   const how = (d: Discovered) => d.source === "usb" ? t("connect.viaUsbCable") : d.source === "wifi" ? t("connect.viaWifi", { address: d.address ?? "" }).trim() : t("connect.viaBluetooth");
   const signal = (d: Discovered) => (typeof d.signal === "number" ? t("connect.signal", { level: t(`connect.signal.${signalLevel(d.signal)}`), dbm: d.signal }) : "");
   const key = (d: Discovered) => `${d.source}:${d.address ?? d.name}`;
+  // A nickname given on this device, found by the unit's key (a hash of its id) when the scan learned it.
+  const nick = (d: Discovered) => nicknameFor(d.key);
   const quickest = $derived(fastest(found));
   const connecting = (d: Discovered) => via(d.source);
 </script>
@@ -94,7 +99,7 @@
         <ul class="list" data-testid="found-list">
           {#each found as d (key(d))}
             <li>
-              <span class="nm"><strong>{d.name}</strong><span class="dim small">{how(d)}{#if signal(d)} · <span data-testid="found-signal">{signal(d)}</span>{/if}{#if found.length > 1 && d === quickest} · {t("connect.fastest")}{/if}</span></span>
+              <span class="nm"><strong data-testid="found-name">{nick(d) || d.name}</strong><span class="dim small">{#if nick(d)}{d.name} · {/if}{how(d)}{#if signal(d)} · <span data-testid="found-signal">{signal(d)}</span>{/if}{#if found.length > 1 && d === quickest} · {t("connect.fastest")}{/if}</span></span>
               <button class:primary={found.length < 2 || d === quickest} data-testid="connect-found" data-source={d.source} disabled={busy} aria-busy={connecting(d)} onclick={() => store.connect(d.source, d.address ?? undefined)}>
                 {#if connecting(d)}{@render spin()}{t("connect.connecting")}{:else}{t("connect.connect")}{/if}
               </button>

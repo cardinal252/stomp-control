@@ -14,6 +14,7 @@ mod tone3000;
 mod tuner;
 mod unit_report;
 mod updater;
+mod wifi_memory;
 
 use device::*;
 use diagnostics::*;
@@ -22,6 +23,7 @@ use export::*;
 use session::*;
 use tuner::*;
 use unit_report::unit_report_data;
+use wifi_memory::*;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -96,6 +98,7 @@ pub fn run() {
             join_wifi,
             wifi_state,
             wifi_network,
+            wifi_last_address,
             set_editing,
             select_preset,
             select_model,

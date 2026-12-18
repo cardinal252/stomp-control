@@ -121,3 +121,30 @@ export const saveBridge = (v: BridgePrefs) => set("stomp.bridge", JSON.stringify
 /** Look for a new version when the desktop app starts (default on). Nothing is downloaded without asking. */
 export const loadAutoUpdate = (): boolean => get("stomp.autoUpdate") !== "off";
 export const saveAutoUpdate = (v: boolean) => set("stomp.autoUpdate", v ? "on" : "off");
+
+/** Longest nickname kept. */
+export const NICKNAME_MAX = 40;
+const NICKNAMES = "stomp.nicknames";
+
+/** Nicknames for units, kept on this device only and keyed by the unit's key (a hash of its id, never the id). */
+export function loadNicknames(): Record<string, string> {
+  try {
+    const v: unknown = JSON.parse(get(NICKNAMES) ?? "{}");
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== ""));
+  } catch {
+    return {};
+  }
+}
+
+/** The nickname for a unit's key ("" when none or no key). */
+export const nicknameFor = (key: string | null | undefined): string => (key ? loadNicknames()[key] ?? "" : "");
+
+/** Set (or, when empty, clear) a unit's nickname. Trimmed, without line breaks, at most {@link NICKNAME_MAX} characters. Says whether it was kept. */
+export function saveNickname(key: string, nickname: string): boolean {
+  const all = loadNicknames();
+  const clean = nickname.replace(/[\r\n\t]+/g, " ").trim().slice(0, NICKNAME_MAX);
+  if (clean) all[key] = clean;
+  else delete all[key];
+  return set(NICKNAMES, JSON.stringify(all));
+}

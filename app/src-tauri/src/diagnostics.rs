@@ -113,7 +113,11 @@ mod tests {
     fn a_scan_logs_the_usb_ports_and_a_short_network_wait() {
         let _g = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         diagnostics_set(true);
-        let _ = crate::discovery::scan_devices(false, false);
+        let _ = crate::discovery::scan_devices(
+            false,
+            &crate::wifi_memory::WifiMemory::default(),
+            false,
+        );
         let log = diagnostics_report();
         diagnostics_clear();
         diagnostics_set(false);

@@ -46,6 +46,8 @@ pub(crate) struct Snapshot {
     pub(crate) source: String,
     pub(crate) name: String,
     pub(crate) version: String,
+    /// The unit's key ([`stomp_core::net::unit_key`] of its id), for its nickname; never the id.
+    pub(crate) key: Option<String>,
     pub(crate) nodes: Vec<NodeDto>,
 }
 
@@ -105,13 +107,15 @@ pub(crate) fn close_session(mut old: Option<Session>) {
 /// How long to look for the pedal on the network before suggesting a manual address.
 pub(crate) const DISCOVERY_WAIT: Duration = Duration::from_secs(5);
 
-/// The address to use for Wi-Fi: the one the user typed, else the first pedal that announces itself.
-pub(crate) fn wifi_address(address: Option<&str>) -> Result<String, String> {
+/// The address to use for Wi-Fi: the one the user typed, else the first pedal found on the network
+/// (announcing itself, at the last address that worked, or by a sweep on known ports).
+pub(crate) fn wifi_address(address: Option<&str>, memory: &WifiMemory) -> Result<String, String> {
     if let Some(a) = address.map(str::trim).filter(|a| !a.is_empty()) {
         return Ok(a.to_string());
     }
-    // coverage: `discover` needs a pedal announcing itself over mDNS; `first_pedal` is tested.
-    first_pedal(stomp_core::net::discover(DISCOVERY_WAIT).map_err(err)?)
+    stomp_core::progress::stage("Looking for the pedal on the network");
+    // coverage: finding needs a real network; `first_pedal` and the parts of `find_wifi` are tested.
+    first_pedal(find_wifi(memory, DISCOVERY_WAIT, DISCOVERY_WAIT, true))
 }
 
 pub(crate) fn first_pedal(found: Vec<stomp_core::net::Found>) -> Result<String, String> {
@@ -145,13 +149,29 @@ pub(crate) fn connect_blocking<R: Runtime>(
             }
         }
     })));
+    // Wi-Fi: find the pedal first (typed address, announcement, last address, sweep), so the address
+    // that worked can be remembered for next time.
+    let resolved = if source == "wifi" {
+        match wifi_address(address, &load_memory(app)) {
+            Ok(a) => Some(a),
+            Err(e) => {
+                stomp_core::progress::set_sink(None);
+                return Err(e);
+            }
+        }
+    } else {
+        address.map(str::to_string)
+    };
     let result = connect_in(
         &app.state::<AppState>(),
         &app.state::<TunerPoll>(),
         source,
-        address,
+        resolved.as_deref(),
     );
     stomp_core::progress::set_sink(None);
+    if let (true, Ok(_), Some(a)) = (source == "wifi", &result, &resolved) {
+        update_memory(app, |m| m.remember(a));
+    }
     result
 }
 
@@ -209,7 +229,10 @@ pub(crate) fn open_transport(source: &str, address: Option<&str>) -> Result<Boxe
         "ble" => Box::new(BleTransport::connect_first().map_err(err)?),
         #[cfg(target_os = "android")]
         "ble" => return Err("Bluetooth is not available on this platform".into()),
-        "wifi" => Box::new(TcpTransport::connect(&wifi_address(address)?).map_err(err)?),
+        // `connect_blocking` has already found the pedal when no address was typed.
+        "wifi" => Box::new(
+            TcpTransport::connect(&wifi_address(address, &WifiMemory::default())?).map_err(err)?,
+        ),
         "sim" => Box::new(SimDevice::from_browse(SIM_TREE).map_err(err)?),
         other => return Err(format!("unknown source: {other}")),
     };
@@ -279,6 +302,7 @@ pub(crate) fn open_session(
         },
         Snapshot {
             source: source.to_string(),
+            key: stomp_core::net::unit_key(&info.id),
             name: info.name,
             version: info.version,
             nodes,

@@ -12,6 +12,8 @@ pub(crate) struct Discovered {
     pub(crate) address: Option<String>,
     /// Signal strength in dBm where the scan reports one (Bluetooth only); none otherwise.
     pub(crate) signal: Option<i16>,
+    /// The unit's key ([`stomp_core::net::unit_key`]) when the scan learned it (Wi-Fi), for its nickname.
+    pub(crate) key: Option<String>,
 }
 
 /// How long the network and Bluetooth scans listen.
@@ -27,10 +29,50 @@ pub(crate) fn network_scan_longest(usb_found: bool, patient: bool) -> Duration {
     }
 }
 
+/// How long the last Wi-Fi address may take to answer when it is tried directly.
+const DIRECT_CONNECT: Duration = Duration::from_millis(1500);
+const DIRECT_REPLY: Duration = Duration::from_millis(1500);
+
+/// Pedals on the network: the ones announcing themselves over mDNS (listening for `wait`, up to
+/// `longest` while none answers), plus the last address that connected, asked directly at the same
+/// time. If neither finds one and `sweep` is set, the local network is swept on the ports pedals have
+/// been heard on (none known, no sweep).
+// coverage: needs a real network; the parts (`discover_done`, `probe`, `sweep_targets`, `WifiMemory`) are tested.
+pub(crate) fn find_wifi(
+    memory: &WifiMemory,
+    wait: Duration,
+    longest: Duration,
+    sweep: bool,
+) -> Vec<stomp_core::net::Found> {
+    use stomp_core::net::{probe, Probe};
+    let last = memory.last.clone();
+    let direct = std::thread::spawn(move || {
+        let addr = last?.parse::<std::net::SocketAddr>().ok()?;
+        match probe(addr, DIRECT_CONNECT, DIRECT_REPLY) {
+            Probe::Pedal(f) => Some(f),
+            other => {
+                stomp_core::diag::log("wifi", format!("last address: {other:?}"));
+                None
+            }
+        }
+    });
+    let mut found = stomp_core::net::discover_up_to(wait, longest).unwrap_or_default();
+    if let Some(f) = direct.join().ok().flatten() {
+        if !found.iter().any(|g| g.address == f.address) {
+            stomp_core::diag::log("wifi", "the last address answered as a pedal");
+            found.push(f);
+        }
+    }
+    if found.is_empty() && sweep && !memory.ports.is_empty() {
+        found = stomp_core::net::sweep(&memory.ports);
+    }
+    found
+}
+
 /// Look for pedals on USB ports and the local network at once, and over Bluetooth when asked. A transport
 /// that is unavailable (no adapter, no network) just contributes nothing.
 // coverage: what the scans find needs real hardware or network announcements; `discovered` puts it together and is tested.
-pub(crate) fn scan_devices(bluetooth: bool, patient: bool) -> Vec<Discovered> {
+pub(crate) fn scan_devices(bluetooth: bool, memory: &WifiMemory, patient: bool) -> Vec<Discovered> {
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     let ports = stomp_core::serial::find_ports().unwrap_or_default();
     // every USB serial port, matched or not, so a unit the app misses on USB shows up in a user's log
@@ -51,9 +93,10 @@ pub(crate) fn scan_devices(bluetooth: bool, patient: bool) -> Vec<Discovered> {
             "network scan kept short: the last unit connected has no Wi-Fi settings",
         );
     }
-    let wifi = std::thread::spawn(move || {
-        stomp_core::net::discover_up_to(SCAN_WAIT, longest).unwrap_or_default()
-    });
+    // Sweeping the network is a fallback for when nothing is plugged in either.
+    let sweep = ports.is_empty();
+    let memory = memory.clone();
+    let wifi = std::thread::spawn(move || find_wifi(&memory, SCAN_WAIT, longest, sweep));
     // Bluetooth is only scanned on request: the first scan makes macOS ask for permission.
     #[cfg(not(target_os = "android"))]
     let ble = bluetooth
@@ -91,18 +134,21 @@ pub(crate) fn discovered(
         name: "StompStation".into(),
         address: Some(port),
         signal: None,
+        key: None,
     });
     let net = wifi.into_iter().map(|f| Discovered {
         source: "wifi".into(),
         name: f.name,
         address: Some(f.address),
         signal: None,
+        key: f.key,
     });
     let bt = ble.into_iter().map(|f| Discovered {
         source: "ble".into(),
         name: f.name,
         address: None,
         signal: f.rssi,
+        key: None,
     });
     usb.chain(net).chain(bt).collect()
 }
@@ -150,9 +196,29 @@ pub fn available_sources() -> Vec<&'static str> {
     )
 }
 
-/// Find the pedals that are available right now, for the start screen.
+/// Find the pedals that are available right now, for the start screen. The ports of pedals found on
+/// the network are remembered for later sweeps.
 #[tauri::command]
-pub async fn scan(bluetooth: bool, patient: Option<bool>) -> Result<Vec<Discovered>, String> {
-    let patient = patient.unwrap_or(true);
-    blocking(move || Ok(scan_devices(bluetooth, patient))).await
+pub async fn scan<R: Runtime>(
+    bluetooth: bool,
+    app: AppHandle<R>,
+    patient: Option<bool>,
+) -> Result<Vec<Discovered>, String> {
+    blocking(move || {
+        let found = scan_devices(bluetooth, &load_memory(&app), patient.unwrap_or(true));
+        update_memory(&app, |m| {
+            // Learn every port (no short cut: each address is noted).
+            let mut changed = false;
+            for a in found
+                .iter()
+                .filter(|d| d.source == "wifi")
+                .filter_map(|d| d.address.as_deref())
+            {
+                changed |= m.learn(a);
+            }
+            changed
+        });
+        Ok(found)
+    })
+    .await
 }

@@ -166,8 +166,11 @@ fn the_tuner_poll_starts_emits_and_stops_through_the_commands() {
 
 #[test]
 fn scanning_through_the_command_works_without_bluetooth() {
-    let found = run(scan(false, None)).unwrap(); // None: the patient default
+    let app = mock_app();
+    let found = run(scan(false, app.handle().clone(), None)).unwrap();
     assert!(found.iter().all(|d| d.source != "ble"));
+    // the start screen's address box reads the remembered address (a string, empty when none)
+    let _ = wifi_last_address(app.handle().clone());
 }
 
 /// A stand-in for the Save dialog that answers `answer` (one closure type, so one instantiation of `save_with`).
@@ -223,7 +226,8 @@ fn exports_are_checked_before_a_dialog_and_written_where_it_chose() {
 #[test]
 fn the_start_screen_list_has_usb_then_the_network_then_bluetooth() {
     let found = stomp_core::net::Found {
-        name: "voidx1A2B".into(),
+        name: "StompStation".into(),
+        key: Some("k1".into()),
         address: "192.168.1.20:5555".into(),
     };
     let list = discovered(
@@ -236,6 +240,9 @@ fn the_start_screen_list_has_usb_then_the_network_then_bluetooth() {
     );
     let signals: Vec<_> = list.iter().map(|d| d.signal).collect();
     assert_eq!(signals, [None, None, Some(-64)]);
+    // only the network entry knows its unit's key (for a nickname)
+    let keys: Vec<_> = list.iter().map(|d| d.key.as_deref()).collect();
+    assert_eq!(keys, [None, Some("k1"), None]);
     let seen: Vec<_> = list
         .iter()
         .map(|d| (d.source.as_str(), d.name.as_str(), d.address.as_deref()))
@@ -244,7 +251,7 @@ fn the_start_screen_list_has_usb_then_the_network_then_bluetooth() {
         seen,
         [
             ("usb", "StompStation", Some("/dev/ttyACM0")),
-            ("wifi", "voidx1A2B", Some("192.168.1.20:5555")),
+            ("wifi", "StompStation", Some("192.168.1.20:5555")),
             ("ble", "StompStation", None),
         ]
     );

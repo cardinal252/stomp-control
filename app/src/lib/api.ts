@@ -9,7 +9,7 @@ import type { LibraryItem } from "./tone3000";
 export type Source = "usb" | "ble" | "wifi" | "sim";
 export const sourceLabel = (s: Source | string | null) =>
   t(s === "usb" ? "source.usb" : s === "ble" ? "source.ble" : s === "wifi" ? "source.wifi" : "source.sim");
-export interface Snapshot { source: Source; name: string; version: string; nodes: RawNode[] }
+export interface Snapshot { source: Source; name: string; version: string; nodes: RawNode[]; /** The unit's key (a hash of its id, never the id), for its nickname. */ key?: string | null }
 
 export const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -23,7 +23,7 @@ let demo: Tree | null = null;
 let demoBase = new Map<string, unknown>();
 
 /** A pedal the start screen found and how to reach it (`address` is the USB port path or the Wi-Fi `host:port`). */
-export interface Discovered { source: Exclude<Source, "sim">; name: string; address: string | null; /** dBm where the scan reports it (Bluetooth only). */ signal?: number | null }
+export interface Discovered { source: Exclude<Source, "sim">; name: string; address: string | null; /** dBm where the scan reports it (Bluetooth only). */ signal?: number | null; /** The unit's key when the scan learned it (Wi-Fi), for its nickname. */ key?: string | null }
 
 /** Look for pedals over USB and on the network, and over Bluetooth when `bluetooth` is set (the first
  * Bluetooth scan makes the system ask for permission, so it is only done on request). With `patient` false the
@@ -471,6 +471,17 @@ export async function joinWifi(ssid: string, password: string): Promise<string> 
   if (password && (password.length < 8 || password.length > 63)) throw new Error("the password must be 8 to 63 characters (or empty for an open network)");
   demoSsid = ssid;
   return (demoWifi = "CONNECTED");
+}
+
+/** The last Wi-Fi address (`ip:port`) that connected on this device, for the start screen ("" when none). */
+export async function wifiLastAddress(): Promise<string> {
+  if (!inTauri()) return "";
+  try {
+    const a = await invoke<string>("wifi_last_address");
+    return typeof a === "string" ? a : "";
+  } catch {
+    return "";
+  }
 }
 
 /** The network name the pedal has stored ("" when none). */

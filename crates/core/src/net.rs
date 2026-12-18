@@ -43,6 +43,7 @@ pub struct TcpTransport {
     stream: TcpStream,
     reader: FrameReader,
     idle_timeout: Duration,
+    total_timeout: Duration,
 }
 
 impl TcpTransport {
@@ -76,11 +77,18 @@ impl TcpTransport {
             stream,
             reader: FrameReader::new(),
             idle_timeout: IDLE_TIMEOUT,
+            total_timeout: TOTAL_TIMEOUT,
         })
     }
 
     pub fn set_idle_timeout(&mut self, t: Duration) {
         self.idle_timeout = t;
+    }
+
+    /// Cap one reply, however steadily it trickles in (90 s unless set; a probe sets it short so a
+    /// chatty service that is not a pedal cannot hold it).
+    pub fn set_total_timeout(&mut self, t: Duration) {
+        self.total_timeout = t;
     }
 }
 
@@ -99,7 +107,7 @@ impl Transport for TcpTransport {
         let started = Instant::now();
         let mut last_data = started;
         let mut buf = [0u8; 4096];
-        while last_data.elapsed() < self.idle_timeout && started.elapsed() < TOTAL_TIMEOUT {
+        while last_data.elapsed() < self.idle_timeout && started.elapsed() < self.total_timeout {
             match self.stream.read(&mut buf) {
                 Ok(0) => {
                     return Err(Error::Io(std::io::Error::new(
@@ -139,8 +147,12 @@ pub struct BleFound {
 /// A pedal found on the network.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
-    /// mDNS instance name, e.g. `voidx1A2B`.
+    /// What to call it: the unit's own name when it was asked (a sweep), else `StompStation`. Never the
+    /// mDNS instance name: on a real PRO that carries the full device id (`voidx` + id).
     pub name: String,
+    /// [`unit_key`] of the unit's id, when it is known (from the announcement or a sweep): lets the app
+    /// show a nickname without ever holding the id.
+    pub key: Option<String>,
     /// `ip:port`, ready for [`TcpTransport::connect`].
     pub address: String,
 }
@@ -152,6 +164,74 @@ pub fn is_stomp_service(instance: &str, txt_id: Option<&str>) -> bool {
         || n.contains("stompstation")
         || n.contains("sonulab")
         || txt_id.is_some_and(|i| i.eq_ignore_ascii_case("voidx"))
+}
+
+/// Does a unit's own name (`root\sys\_name`, or a Bluetooth name) look like a StompStation?
+pub fn is_unit_name(name: &str) -> bool {
+    let n = name.to_lowercase();
+    n.contains("stompstation") || n.contains("sonulab") || n.contains("amp station")
+}
+
+/// What asking one address for its name found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Probe {
+    /// Nothing accepted a connection.
+    Closed,
+    /// Something accepted the connection but did not answer as a pedal.
+    Other,
+    Pedal(Found),
+}
+
+/// Ask `addr` for its name, read-only: connect within `connect`, send `read root\sys\_name` and
+/// give the reply `reply` in all. Nothing else is read (not the device id).
+pub fn probe(addr: SocketAddr, connect: Duration, reply: Duration) -> Probe {
+    let Ok(stream) = TcpStream::connect_timeout(&addr, connect) else {
+        return Probe::Closed;
+    };
+    let Ok(mut t) = TcpTransport::from_stream(stream) else {
+        return Probe::Other;
+    };
+    t.set_idle_timeout(reply);
+    t.set_total_timeout(reply);
+    // The name says whether it is a pedal; the id only becomes a key and is dropped here.
+    let paths = ["root\\sys\\_name", "root\\sys\\_id"].map(String::from);
+    let got = crate::client::Client::new(t)
+        .read_values(&paths)
+        .unwrap_or_default();
+    let text = |i: usize| -> Option<String> { got.get(i)?.as_ref()?.as_str().map(str::to_string) };
+    match text(0) {
+        Some(name) if is_unit_name(&name) => Probe::Pedal(Found {
+            name,
+            key: text(1).and_then(|id| unit_key(&id)),
+            address: addr.to_string(),
+        }),
+        _ => Probe::Other,
+    }
+}
+
+/// The addresses a sweep tries around `own` on a network with netmask `mask`: the whole subnet, but
+/// never more than the /24 around `own` (a wide office network is not swept), without `own`, the
+/// network and the broadcast address. Only private (RFC 1918) networks are swept.
+pub fn sweep_hosts(own: std::net::Ipv4Addr, mask: std::net::Ipv4Addr) -> Vec<std::net::Ipv4Addr> {
+    if !own.is_private() {
+        return Vec::new();
+    }
+    let mask = u32::from(mask) | 0xFFFF_FF00;
+    let ip = u32::from(own);
+    let network = ip & mask;
+    let broadcast = network | !mask;
+    (network + 1..broadcast)
+        .filter(|&a| a != ip)
+        .map(std::net::Ipv4Addr::from)
+        .collect()
+}
+
+/// After a sweep: how much was tried and what answered, for the diagnostics log (no names).
+#[derive(Default, Debug, PartialEq, Eq)]
+pub struct Swept {
+    pub tried: usize,
+    pub open: usize,
+    pub pedals: usize,
 }
 
 /// The pedal an mDNS announcement (full name, TXT `id`, addresses, port) describes, if it is one
@@ -171,9 +251,31 @@ fn found_from_parts(
     v4.sort();
     let ip = v4.first()?;
     Some(Found {
-        name: instance.to_string(),
+        name: "StompStation".to_string(),
+        // A PRO's instance is `voidx` + its device id (checked on a real PRO, 2026-12-18).
+        key: instance
+            .get(..5)
+            .filter(|p| p.eq_ignore_ascii_case("voidx"))
+            .and_then(|_| unit_key(&instance[5..])),
         address: format!("{ip}:{port}"),
     })
+}
+
+/// A short, stable key for a unit, made from its device id (`root\sys\_id`) so the app can remember
+/// things about a unit (a nickname) without keeping or showing the id: SHA-256 of the id's hex digits,
+/// lower case, cut to 16 hex characters. `None` when the id has too few hex digits to tell units apart.
+pub fn unit_key(id: &str) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let hex: String = id
+        .chars()
+        .filter(char::is_ascii_hexdigit)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    if hex.len() < 8 {
+        return None;
+    }
+    let digest = Sha256::digest(hex.as_bytes());
+    Some(digest.iter().take(8).map(|b| format!("{b:02x}")).collect())
 }
 
 /// After the first pedal answers, how long a scan keeps listening for others.
@@ -313,6 +415,108 @@ fn browse(wait: Duration, longest: Duration) -> Result<Vec<Found>> {
     Ok(found)
 }
 
+/// The private IPv4 networks this machine is on, as (own address, netmask).
+#[cfg(feature = "wifi")]
+pub fn local_networks() -> Vec<(std::net::Ipv4Addr, std::net::Ipv4Addr)> {
+    let Ok(ifs) = if_addrs::get_if_addrs() else {
+        return Vec::new();
+    };
+    let mut nets: Vec<_> = ifs
+        .into_iter()
+        .filter(|i| !i.is_loopback())
+        .filter_map(|i| match i.addr {
+            if_addrs::IfAddr::V4(v4) if v4.ip.is_private() => Some((v4.ip, v4.netmask)),
+            _ => None,
+        })
+        .collect();
+    nets.sort();
+    nets.dedup();
+    nets
+}
+
+/// How many addresses a sweep asks at once.
+const SWEEP_THREADS: usize = 64;
+/// At most this many ports are swept (the ones the app has seen pedals on).
+pub const SWEEP_PORTS: usize = 4;
+
+/// Look for pedals without mDNS: ask every address on this machine's private networks (at most the
+/// /24 around each) on each of `ports` for its name, read-only (see [`probe`]). For when announcements
+/// do not get through; the ports come from earlier announcements or addresses that worked.
+#[cfg(feature = "wifi")]
+pub fn sweep(ports: &[u16]) -> Vec<Found> {
+    let mut ports: Vec<u16> = ports.iter().copied().filter(|&p| p != 0).collect();
+    ports.dedup();
+    ports.truncate(SWEEP_PORTS);
+    let nets = local_networks();
+    let targets: Vec<SocketAddr> = nets
+        .iter()
+        .flat_map(|&(ip, mask)| sweep_hosts(ip, mask))
+        .flat_map(|h| ports.iter().map(move |&p| SocketAddr::from((h, p))))
+        .collect();
+    let (found, swept) = sweep_targets(
+        &targets,
+        Duration::from_millis(300),
+        Duration::from_millis(800),
+    );
+    crate::diag::log(
+        "wifi",
+        format!(
+            "sweep of {} network(s) on {} port(s): asked {} address(es), {} accepted a connection, {} pedal(s)",
+            nets.len(),
+            ports.len(),
+            swept.tried,
+            swept.open,
+            swept.pedals
+        ),
+    );
+    for f in &found {
+        crate::diag::log("wifi", format!("sweep found a pedal at {}", f.address));
+    }
+    found
+}
+
+/// Probe `targets` in parallel; pedals in the order of `targets`.
+pub fn sweep_targets(
+    targets: &[SocketAddr],
+    connect: Duration,
+    reply: Duration,
+) -> (Vec<Found>, Swept) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<(usize, Probe)>> = Mutex::new(Vec::new());
+    std::thread::scope(|s| {
+        for _ in 0..SWEEP_THREADS.min(targets.len()) {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some(&addr) = targets.get(i) else { break };
+                let p = probe(addr, connect, reply);
+                if p != Probe::Closed {
+                    if let Ok(mut r) = results.lock() {
+                        r.push((i, p));
+                    }
+                }
+            });
+        }
+    });
+    let mut results = results.into_inner().unwrap_or_default();
+    results.sort_by_key(|(i, _)| *i);
+    let mut swept = Swept {
+        tried: targets.len(),
+        open: results.len(),
+        ..Swept::default()
+    };
+    let found: Vec<Found> = results
+        .into_iter()
+        .filter_map(|(_, p)| match p {
+            Probe::Pedal(f) => Some(f),
+            _ => None,
+        })
+        .collect();
+    swept.pedals = found.len();
+    (found, swept)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -360,7 +564,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(f.address, "192.168.1.5:5555");
-        assert_eq!(f.name, "voidx1A2B");
+        assert_eq!(
+            f.name, "StompStation",
+            "never the instance name: it holds the device id"
+        );
+        assert_eq!(f.key, None, "too short an id to key");
+        // a PRO's instance is `voidx` + its id: the key is the id's, and the id itself is not kept
+        let pro = found_from_parts(
+            "VOIDX0123456789abcdef0123456789ab._http._tcp.local.",
+            None,
+            vec![ip(192, 168, 1, 5)],
+            8080,
+        )
+        .unwrap();
+        assert_eq!(pro.key, unit_key("0123456789ABCDEF0123456789AB"));
+        assert!(!format!("{pro:?}").contains("0123456789"));
+        // a pedal recognised by name or TXT only has no key
+        let named = found_from_parts(
+            "StompStation PRO._http._tcp.local.",
+            None,
+            vec![ip(10, 0, 0, 2)],
+            80,
+        )
+        .unwrap();
+        assert_eq!(named.key, None);
         // not a pedal
         assert!(
             found_from_parts("Printer._http._tcp.local.", None, vec![ip(1, 2, 3, 4)], 80).is_none()
@@ -384,6 +611,56 @@ mod tests {
         // `longest` shorter than `wait` (plain `discover`) still waits `wait`
         assert!(!discover_done(s(2_000), None, wait, s(0)));
         assert!(discover_done(s(3_000), None, wait, s(0)));
+    }
+
+    #[test]
+    fn a_sweep_covers_the_private_slash_24_around_this_machine() {
+        let ip = std::net::Ipv4Addr::new;
+        let hosts = sweep_hosts(ip(192, 168, 1, 20), ip(255, 255, 255, 0));
+        assert_eq!(hosts.len(), 253); // .1 to .254, without .20
+        assert_eq!(hosts.first(), Some(&ip(192, 168, 1, 1)));
+        assert_eq!(hosts.last(), Some(&ip(192, 168, 1, 254)));
+        assert!(!hosts.contains(&ip(192, 168, 1, 20)));
+        // a wider network is cut to the /24 around this machine
+        let wide = sweep_hosts(ip(10, 0, 5, 9), ip(255, 0, 0, 0));
+        assert_eq!(wide.len(), 253);
+        assert!(wide.iter().all(|h| h.octets()[..3] == [10, 0, 5]));
+        // a narrower one is kept as it is
+        let narrow = sweep_hosts(ip(172, 16, 0, 66), ip(255, 255, 255, 192));
+        assert_eq!(narrow.first(), Some(&ip(172, 16, 0, 65)));
+        assert_eq!(narrow.last(), Some(&ip(172, 16, 0, 126)));
+        assert_eq!(narrow.len(), 61);
+        // public, link-local and loopback addresses are never swept
+        assert!(sweep_hosts(ip(8, 8, 8, 8), ip(255, 255, 255, 0)).is_empty());
+        assert!(sweep_hosts(ip(169, 254, 3, 4), ip(255, 255, 0, 0)).is_empty());
+        assert!(sweep_hosts(ip(127, 0, 0, 1), ip(255, 0, 0, 0)).is_empty());
+    }
+
+    #[test]
+    fn a_unit_key_is_short_stable_and_hides_the_id() {
+        let k = unit_key("0123456789abcdef0123456789ab").unwrap();
+        assert_eq!(k.len(), 16);
+        assert!(k.chars().all(|c| c.is_ascii_hexdigit()));
+        // case, separators and stray characters do not change it
+        assert_eq!(unit_key("0123456789ABCDEF0123456789AB\r\n").unwrap(), k);
+        assert_eq!(
+            unit_key("01:23:45:67:89:ab:cd:ef:01:23:45:67:89:ab").unwrap(),
+            k
+        );
+        assert_ne!(unit_key("0123456789abcdef0123456789ac").unwrap(), k);
+        assert!(!k.contains("0123"));
+        // too little to tell units apart
+        assert_eq!(unit_key(""), None);
+        assert_eq!(unit_key("1a2b"), None);
+    }
+
+    #[test]
+    fn unit_names_are_recognised() {
+        assert!(is_unit_name("StompStation PRO"));
+        assert!(is_unit_name("StompStation CORE"));
+        assert!(is_unit_name("AMP Station"));
+        assert!(!is_unit_name("Living room TV"));
+        assert!(!is_unit_name(""));
     }
 
     #[test]
