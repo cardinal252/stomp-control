@@ -8,7 +8,7 @@ import type { ValueChange } from "./model";
 import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
-import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle } from "./prefs";
+import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname } from "./prefs";
 import { hardwareBlock } from "./policy";
 import { t, type MessageKey } from "./i18n.svelte";
 import { bandResetChanges, type BandReset } from "./eqBand";
@@ -101,6 +101,9 @@ class AppStore {
   source = $state<api.Source | null>(null);
   name = $state("");
   version = $state("");
+  /** The connected unit's key (a hash of its id), and the nickname this device keeps for it. */
+  unitKey = $state<string | null>(null);
+  nickname = $state("");
   tree = $state.raw<Tree | null>(null);
   /** Bumped whenever values change so derived views re-read the (mutable) tree. */
   rev = $state(0);
@@ -341,6 +344,8 @@ class AppStore {
       this.source = snap.source;
       this.name = snap.name;
       this.version = snap.version;
+      this.unitKey = snap.key ?? null;
+      this.nickname = nicknameFor(this.unitKey);
       this.tree = tree;
       this.sidebarOpen = loadSidebar(snap.name);
       this.drawerOpen = false;
@@ -406,6 +411,13 @@ class AppStore {
     }
   }
 
+  /** Name the connected unit on this device (empty clears it). Kept in the app only, never sent to the pedal. */
+  setNickname(nickname: string) {
+    if (!this.unitKey) return;
+    saveNickname(this.unitKey, nickname);
+    this.nickname = nicknameFor(this.unitKey);
+  }
+
   async disconnect() {
     this.#epoch++;
     this.#stopPolling();
@@ -430,6 +442,8 @@ class AppStore {
     await api.disconnect().catch(() => {});
     this.status = "idle";
     this.tree = null;
+    this.unitKey = null;
+    this.nickname = "";
     this.selected = null;
   }
 

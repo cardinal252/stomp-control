@@ -582,3 +582,14 @@ fn latency_batch_compares_one_frame_with_single_writes_and_restores_the_values()
         before
     );
 }
+
+#[test]
+fn sweep_needs_a_port() {
+    let o = ctl(&["sweep"]);
+    assert!(!o.status.success());
+    assert!(
+        text(&o.stderr).contains("sweep needs a port"),
+        "{}",
+        text(&o.stderr)
+    );
+}

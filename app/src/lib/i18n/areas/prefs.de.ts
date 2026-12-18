@@ -55,6 +55,8 @@ export const dePrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.device.connectedVia": "Verbunden über",
   "prefs.device.demo": "Demo (Simulator)",
   "prefs.device.name": "Name",
+  "prefs.device.nickname": "Spitzname",
+  "prefs.device.nicknameNote": "Wird in dieser App auf diesem Gerät statt des Gerätenamens angezeigt, damit du Geräte unterscheiden kannst. Wird nicht an das Pedal gesendet.",
   "prefs.device.arch": "Architektur",
   "prefs.device.author": "Autor",
   "prefs.device.backup": "Backup",

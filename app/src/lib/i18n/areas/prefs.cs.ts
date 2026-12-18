@@ -55,6 +55,8 @@ export const csPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.device.connectedVia": "Připojeno přes",
   "prefs.device.demo": "Demo (simulátor)",
   "prefs.device.name": "Název",
+  "prefs.device.nickname": "Přezdívka",
+  "prefs.device.nicknameNote": "Zobrazuje se v této aplikaci na tomto zařízení místo názvu jednotky, abyste jednotky rozlišili. Do pedálu se neodesílá.",
   "prefs.device.arch": "Architektura",
   "prefs.device.author": "Autor",
   "prefs.device.backup": "Záloha",

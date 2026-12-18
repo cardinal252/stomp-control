@@ -55,6 +55,8 @@ export const itPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.device.connectedVia": "Connesso tramite",
   "prefs.device.demo": "Demo (simulatore)",
   "prefs.device.name": "Nome",
+  "prefs.device.nickname": "Soprannome",
+  "prefs.device.nicknameNote": "Mostrato in questa app su questo dispositivo al posto del nome dell'unità, per distinguere le unità. Non viene inviato al pedale.",
   "prefs.device.arch": "Architettura",
   "prefs.device.author": "Autore",
   "prefs.device.backup": "Backup",

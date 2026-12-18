@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store } from "../lib/store.svelte";
   import { sourceLabel } from "../lib/api";
+  import { NICKNAME_MAX } from "../lib/prefs";
   import Diagnostics from "./Diagnostics.svelte";
   import UnitReport from "./UnitReport.svelte";
   import { SECTION_LABELS, navEntries, settingLabel, groupNote, groupTitle, maskId, sectionLabel, settingsSections, type SettingsGroup } from "../lib/settings";
@@ -158,6 +159,12 @@
           <div><h3>{t("prefs.device.connection")}</h3><div class="card">
             <div class="row"><span class="lbl">{t("prefs.device.connectedVia")}</span><span class="val">{store.source === "sim" ? t("prefs.device.demo") : sourceLabel(store.source)}</span></div>
             <div class="row"><span class="lbl">{t("prefs.device.name")}</span><span class="val">{sys("_name")}</span></div>
+            {#if store.unitKey}
+              <label class="row"><span class="lbl">{t("prefs.device.nickname")}</span>
+                <input class="nick" data-testid="nickname" value={store.nickname} maxlength={NICKNAME_MAX} placeholder={sys("_name")} autocomplete="off" spellcheck="false" onchange={(e) => store.setNickname(e.currentTarget.value)} />
+              </label>
+              <p class="note nicknote">{t("prefs.device.nicknameNote")}</p>
+            {/if}
             <div class="row"><span class="lbl">{t("prefs.device.arch")}</span><span class="val">{sys("_arch")}</span></div>
             <div class="row"><span class="lbl">{t("prefs.device.author")}</span><span class="val">{sys("_author")}</span></div>
           </div></div>
@@ -369,6 +376,8 @@
   .note { margin: 6px 14px 0; font-size: 11px; color: var(--color-text-tertiary); }
   .row { min-height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--color-separator); }
   .row:last-child { border-bottom: 0; }
+  .row input.nick { display: inline-block; width: 55%; margin-top: 0; }
+  .nicknote { margin-bottom: 10px; }
   .appearance { display: flex; gap: 40px; max-width: 1040px; }
   .left { width: 600px; flex: none; display: flex; flex-direction: column; gap: 22px; }
   .right { flex: 1; min-width: 260px; }

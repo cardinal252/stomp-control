@@ -8,7 +8,8 @@ fn usage() -> ! {
     eprintln!(
         "usage: stompctl [--port PATH | --ble | --wifi [HOST:PORT]] [--allow-write] <command>\n\n\
          commands:\n  ports                     list StompStation USB serial ports\n  \
-         scan                      find pedals on the network (Wi-Fi / Ethernet)\n  \
+         scan                      find pedals on the network (Wi-Fi / Ethernet): address, name, unit key\n  \
+         sweep PORT...             ask every address on the local network for a pedal on PORT (read-only)\n  \
          info                      name, firmware version, id\n  \
          presets                   list preset names\n  \
          tree [PATH]               print the node tree (default root\\app)\n  \
@@ -62,7 +63,31 @@ fn run() -> stomp_core::Result<()> {
     // `--ble` needs a Bluetooth adapter and `--port`/USB auto-pick needs the device (see tests/cli.rs).
     if cmd == "scan" {
         for f in stomp_core::net::discover(std::time::Duration::from_secs(5))? {
-            println!("{}\t{}", f.address, f.name);
+            println!(
+                "{}\t{}\t{}",
+                f.address,
+                f.name,
+                f.key.as_deref().unwrap_or("-")
+            );
+        }
+        return Ok(());
+    }
+    // `sweep PORT...`: ask every address on this machine's private networks for its name on those
+    // ports (read-only), for when mDNS announcements do not get through.
+    if cmd == "sweep" {
+        let ports: Vec<u16> = args[1..].iter().filter_map(|p| p.parse().ok()).collect();
+        if ports.is_empty() {
+            return Err(stomp_core::Error::Protocol(
+                "sweep needs a port, like: stompctl sweep 5555".into(),
+            ));
+        }
+        for f in stomp_core::net::sweep(&ports) {
+            println!(
+                "{}\t{}\t{}",
+                f.address,
+                f.name,
+                f.key.as_deref().unwrap_or("-")
+            );
         }
         return Ok(());
     }

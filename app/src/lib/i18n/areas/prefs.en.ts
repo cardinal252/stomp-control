@@ -54,6 +54,8 @@ export const enPrefs = {
   "prefs.device.connectedVia": "Connected via",
   "prefs.device.demo": "Demo (simulator)",
   "prefs.device.name": "Name",
+  "prefs.device.nickname": "Nickname",
+  "prefs.device.nicknameNote": "Shown in this app on this device instead of the unit's name, so you can tell units apart. Not sent to the pedal.",
   "prefs.device.arch": "Architecture",
   "prefs.device.author": "Author",
   "prefs.device.backup": "Backup",
