@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.9.16 - 2026-12-19
+
+### Added
+- **Which presets use each capture or IR** ([guide](docs/guide/models-irs.md#captures-and-irs-tone3000)): on a StompStation PRO with firmware 2.5.3, the pedal reports the capture and IRs each stored preset uses. **On the pedal** in Captures and IRs now shows "Used by N presets" under each capture or IR (the presets on hover), keeps it in view while renaming, and the delete question names those presets. The pedal sends this list only when the app connects, so after you save, move, copy or delete a preset the counts are hidden until you reconnect, rather than shown out of date. Units that do not report it (older firmware, Core, AMP Station) show nothing new.
+- **Presets that use a capture or IR no longer on the pedal are flagged** in each list, with the preset and the missing name, and how to fix one (load it, choose another, save). On the developer's PRO this found 7 presets naming a removed drive capture and 2 naming a removed IR.
+
+### Changed
+- **Firmware 2.5.3: the amp, drive and Dual Amp offer one model picker.** 2.5.3 adds Parametric NAM, with a second model picker switched by the block's new Type setting; the editor showed both, the second always empty. It now offers only the one the Type uses. The twelve Parametric NAM parameters are not shown yet: no Parametric NAM model has been seen on a pedal.
+- **Diagnostics and unit reports say more about an unknown unit:** why each line the unit sent could not be read (the reason and where, never the text), the details of settings of a kind the app does not know yet, and up to 100 missing sections instead of 40.
+- `stompctl`: commands whose writes are already enabled on a real pedal need only `--allow-write`; `--experimental` is still needed for the rest.
+
+### Fixed
+- A read the pedal refuses no longer marks the connection broken, which stopped the MIDI bridge; only a timeout or a lost link does.
+- `stompctl latency` and `latency-batch` with a count of 0 crashed; they now say the count must be at least 1.
+- The simulator (`stompsim`) no longer logs Wi-Fi details or the session token.
+- **A lost Bluetooth link now counts as a lost connection.** A dropped link was reported as a different kind of error, so the MIDI bridge and the tuner kept trying to write to it. Not yet tried with a real pedal over Bluetooth.
+
+Read on a real PRO (firmware 2.5.3, over USB, read only). Not yet seen: what the pedal plays for a preset whose capture is gone, and renaming or deleting from the list on a real pedal with these counts shown.
+
 ## 0.9.15 - 2026-12-19
 
 ### Added
