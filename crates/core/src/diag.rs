@@ -89,23 +89,9 @@ pub fn report(header: &str) -> String {
     format!("{header}\nlines: {}\n\n{}\n", lines.len(), lines.join("\n"))
 }
 
-/// Does this text mention something that must never be recorded?
-fn is_secret(text: &str) -> bool {
-    let t = text.to_ascii_lowercase();
-    [
-        "\\sys\\key",
-        "\\sys\\pwd",
-        "\\sys\\wifi",
-        "\\sys\\_id",
-        "_license",
-    ]
-    .iter()
-    .any(|p| t.contains(p))
-}
-
 /// Text fit for the log: one line, control characters dropped, secrets replaced, cut to [`PREVIEW`] characters.
 pub fn safe(text: &str) -> String {
-    if is_secret(text) {
+    if crate::secrets::mentions_secret(text) {
         return "[redacted]".to_string();
     }
     // Cut first: a reply can be 100 KB and only the start is kept.

@@ -64,7 +64,7 @@ fn float_write_is_validated_against_min_max() {
     let mut c = client();
     let p = "root\\usb\\_volume"; // read-only (leading underscore) -> unchanged
     let before = c.read_value(p).unwrap();
-    assert_eq!(c.write(p, &json!(-5.0)).unwrap(), before);
+    assert_eq!(c.write_unchecked(p, &json!(-5.0)).unwrap(), before);
 
     let t = c.browse("root\\app").unwrap();
     let node = t
@@ -76,10 +76,13 @@ fn float_write_is_validated_against_min_max() {
         unreachable!()
     };
     let mid = (min + max) / 2.0;
-    assert_eq!(c.write(&node.path, &json!(mid)).unwrap(), json!(mid));
+    assert_eq!(
+        c.write_unchecked(&node.path, &json!(mid)).unwrap(),
+        json!(mid)
+    );
     // out of range -> rejected, value stays
     assert_eq!(
-        c.write(&node.path, &json!(max + 100.0)).unwrap(),
+        c.write_unchecked(&node.path, &json!(max + 100.0)).unwrap(),
         json!(mid)
     );
     assert_eq!(c.read_value(&node.path).unwrap(), json!(mid));
@@ -89,8 +92,14 @@ fn float_write_is_validated_against_min_max() {
 fn enum_write_accepts_only_listed_options() {
     let mut c = client();
     let p = "root\\usb\\mode";
-    assert_eq!(c.write(p, &json!("STANDARD")).unwrap(), json!("STANDARD"));
-    assert_eq!(c.write(p, &json!("NOPE")).unwrap(), json!("STANDARD"));
+    assert_eq!(
+        c.write_unchecked(p, &json!("STANDARD")).unwrap(),
+        json!("STANDARD")
+    );
+    assert_eq!(
+        c.write_unchecked(p, &json!("NOPE")).unwrap(),
+        json!("STANDARD")
+    );
 }
 
 #[test]
@@ -98,7 +107,8 @@ fn refresh_applies_changed_values_to_an_existing_tree() {
     let mut c = client();
     let mut tree = c.browse("root\\usb").unwrap();
     assert_eq!(tree.get("root\\usb\\mode").unwrap().value, json!("MONITOR"));
-    c.write("root\\usb\\mode", &json!("STANDARD")).unwrap();
+    c.write_unchecked("root\\usb\\mode", &json!("STANDARD"))
+        .unwrap();
     assert_eq!(c.refresh(&mut tree, "root\\usb").unwrap(), 1);
     assert_eq!(
         tree.get("root\\usb\\mode").unwrap().value,
@@ -128,7 +138,8 @@ fn refresh_changes_reports_paths_and_values_and_boxed_transport_works() {
         .refresh_changes(&mut tree, "root\\usb")
         .unwrap()
         .is_empty());
-    c.write("root\\usb\\mode", &json!("STANDARD")).unwrap();
+    c.write_unchecked("root\\usb\\mode", &json!("STANDARD"))
+        .unwrap();
     let ch = c.refresh_changes(&mut tree, "root\\usb").unwrap();
     assert_eq!(ch, vec![("root\\usb\\mode".to_string(), json!("STANDARD"))]);
 }
@@ -186,7 +197,7 @@ fn device_error_reply_is_an_error() {
     }
     let mut c = Client::new(Err1);
     assert!(matches!(
-        c.write("root\\x", &json!(1)),
+        c.write_unchecked("root\\x", &json!(1)),
         Err(stomp_core::Error::Protocol(_))
     ));
     // a reply that omits the node is NotFound
@@ -197,7 +208,7 @@ fn device_error_reply_is_an_error() {
         }
     }
     assert!(matches!(
-        Client::new(Empty).write("root\\x", &json!(1)),
+        Client::new(Empty).write_unchecked("root\\x", &json!(1)),
         Err(stomp_core::Error::NotFound(_))
     ));
 }
@@ -301,7 +312,9 @@ fn sim_echoes_then_reverts_a_write_moving_a_fixed_slot() {
     let base = Chain::from_tree(&t).unwrap();
     let mut moved = base.clone();
     moved.slots.swap(6, 7); // slot 6 is the fixed amp
-    let echoed = c.write("root\\app\\router", &moved.to_value()).unwrap();
+    let echoed = c
+        .write_unchecked("root\\app\\router", &moved.to_value())
+        .unwrap();
     assert_eq!(echoed, moved.to_value(), "the echo claims it was accepted");
     let held = c.confirm_chain(&mut t).unwrap();
     assert_eq!(

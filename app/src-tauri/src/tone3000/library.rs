@@ -308,240 +308,249 @@ pub struct ImportReport {
     pub skipped: Vec<Skipped>,
 }
 
-/// Most entries looked at in one zip, and most bytes taken out of one (a zip can claim far more than it holds).
-const ZIP_MAX_ENTRIES: usize = 20_000;
-const ZIP_MAX_TOTAL: u64 = 1 << 30;
+/// Bulk import from files the user picked: only the desktop file dialog (and the tests) reach it.
+#[cfg(any(desktop, test))]
+mod import {
+    use super::*;
 
-/// Copy the chosen files into the library, sorted by extension: `.nam` into `models`, `.wav` into `irs`, and the
-/// `.nam` and `.wav` files inside a `.zip` the same way, whatever folders they sit in (other files in a zip, such as
-/// readmes and images, are ignored). Anything else, a file whose content does not match its extension, or one over the
-/// size cap is skipped with a reason. A name that is already taken gets " (2)", " (3)" … so nothing in the library
-/// is overwritten.
-pub(super) fn import_files_in(lib: &Path, paths: &[PathBuf]) -> ImportReport {
-    let mut report = ImportReport::default();
-    for p in paths {
-        let file = p
-            .file_name()
-            .and_then(|f| f.to_str())
-            .unwrap_or("?")
-            .to_string();
-        let ext = p
-            .extension()
-            .and_then(|x| x.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        if ext == "zip" {
-            import_zip(lib, p, &file, &mut report);
-            continue;
-        }
-        let skip = |reason: &str| Skipped {
-            file: file.clone(),
-            reason: reason.into(),
-        };
-        let Some((dir, ext)) = kind_dir(&ext) else {
-            report.skipped.push(skip(
-                "Only .nam models, .wav IRs and .zip files of them can be imported.",
-            ));
-            continue;
-        };
-        match import_one(lib, p, dir, ext) {
-            Ok(item) => report.added.push(item),
-            Err(reason) => report.skipped.push(skip(&reason)),
-        }
-    }
-    report
-}
+    /// Most entries looked at in one zip, and most bytes taken out of one (a zip can claim far more than it holds).
+    const ZIP_MAX_ENTRIES: usize = 20_000;
+    const ZIP_MAX_TOTAL: u64 = 1 << 30;
 
-/// Library folder and extension for a lower-case file extension.
-fn kind_dir(ext: &str) -> Option<(&'static str, &'static str)> {
-    match ext {
-        "nam" => Some(("models", "nam")),
-        "wav" => Some(("irs", "wav")),
-        _ => None,
-    }
-}
-
-/// How many zips inside zips are opened (a pack of packs); deeper ones are reported, not opened.
-const ZIP_MAX_DEPTH: usize = 3;
-
-/// What one import may take out of all the zips it opens, however they nest.
-struct ZipBudget {
-    bytes: u64,
-    entries: usize,
-}
-
-fn import_zip(lib: &Path, path: &Path, zip_name: &str, report: &mut ImportReport) {
-    let skip = |report: &mut ImportReport, file: &str, reason: &str| {
-        report.skipped.push(Skipped {
-            file: file.into(),
-            reason: reason.into(),
-        })
-    };
-    let opened = std::fs::File::open(path)
-        .map_err(|e| e.to_string())
-        .and_then(|f| zip::ZipArchive::new(f).map_err(|e| e.to_string()));
-    match opened {
-        Ok(a) => {
-            let mut budget = ZipBudget {
-                bytes: 0,
-                entries: 0,
-            };
-            let pack = zip_name.rsplit_once('.').map_or(zip_name, |(s, _)| s);
-            import_archive(lib, a, zip_name, pack, 0, &mut budget, report);
-        }
-        Err(_) => skip(report, zip_name, "Not a readable zip file."),
-    }
-}
-
-/// Take the `.nam` and `.wav` files out of one open archive, and open the `.zip` files inside it (up to
-/// [`ZIP_MAX_DEPTH`] deep). `label` names the archive in reports ("outer.zip › inner.zip").
-fn import_archive<R: Read + std::io::Seek>(
-    lib: &Path,
-    mut archive: zip::ZipArchive<R>,
-    label: &str,
-    pack: &str,
-    depth: usize,
-    budget: &mut ZipBudget,
-    report: &mut ImportReport,
-) {
-    let skip = |report: &mut ImportReport, file: &str, reason: &str| {
-        report.skipped.push(Skipped {
-            file: file.into(),
-            reason: reason.into(),
-        })
-    };
-    let mut found = false; // a model, an IR or a zip was in here, whether or not it could be taken
-    for i in 0..archive.len() {
-        budget.entries += 1;
-        if budget.entries > ZIP_MAX_ENTRIES {
-            skip(
-                report,
-                label,
-                "Too many files in this zip; the rest was left out.",
-            );
-            return;
-        }
-        let Ok(mut entry) = archive.by_index(i) else {
-            continue;
-        };
-        if !entry.is_file() {
-            continue;
-        }
-        // Only the last part of the entry's name is used: a folder in the zip, or a `..`, never reaches the disk.
-        let entry_path = entry
-            .name()
-            .map(|n| n.replace('\\', "/"))
-            .unwrap_or_default();
-        let name = entry_path.rsplit('/').next().unwrap_or("").to_string();
-        if name.is_empty() || name.starts_with("._") || entry_path.starts_with("__MACOSX/") {
-            continue;
-        }
-        let ext = name
-            .rsplit_once('.')
-            .map(|(_, e)| e.to_ascii_lowercase())
-            .unwrap_or_default();
-        let is_zip = ext == "zip";
-        let kind = kind_dir(&ext);
-        if kind.is_none() && !is_zip {
-            continue;
-        }
-        found = true;
-        let what = format!("{label}: {name}");
-        if entry.encrypted() {
-            skip(report, &what, "Password protected.");
-            continue;
-        }
-        if entry.size() > MAX_DOWNLOAD_BYTES {
-            skip(report, &what, "Larger than 64 MB.");
-            continue;
-        }
-        budget.bytes += entry.size();
-        if budget.bytes > ZIP_MAX_TOTAL {
-            skip(
-                report,
-                label,
-                "Too much data in this zip; the rest was left out.",
-            );
-            return;
-        }
-        let mut data = Vec::new();
-        let read = (&mut entry)
-            .take(MAX_DOWNLOAD_BYTES + 1)
-            .read_to_end(&mut data);
-        if read.is_err() || data.len() as u64 > MAX_DOWNLOAD_BYTES {
-            skip(report, &what, "Could not read it from the zip.");
-            continue;
-        }
-        if is_zip {
-            if depth + 1 >= ZIP_MAX_DEPTH {
-                skip(report, &what, "Zips are nested too deeply to open.");
+    /// Copy the chosen files into the library, sorted by extension: `.nam` into `models`, `.wav` into `irs`, and the
+    /// `.nam` and `.wav` files inside a `.zip` the same way, whatever folders they sit in (other files in a zip, such as
+    /// readmes and images, are ignored). Anything else, a file whose content does not match its extension, or one over the
+    /// size cap is skipped with a reason. A name that is already taken gets " (2)", " (3)" … so nothing in the library
+    /// is overwritten.
+    pub(in crate::tone3000) fn import_files_in(lib: &Path, paths: &[PathBuf]) -> ImportReport {
+        let mut report = ImportReport::default();
+        for p in paths {
+            let file = p
+                .file_name()
+                .and_then(|f| f.to_str())
+                .unwrap_or("?")
+                .to_string();
+            let ext = p
+                .extension()
+                .and_then(|x| x.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if ext == "zip" {
+                import_zip(lib, p, &file, &mut report);
                 continue;
             }
-            match zip::ZipArchive::new(std::io::Cursor::new(data)) {
-                Ok(inner) => import_archive(
-                    lib,
-                    inner,
-                    &format!("{label} › {name}"),
-                    name.rsplit_once('.').map_or(&name, |(s, _)| s),
-                    depth + 1,
-                    budget,
-                    report,
-                ),
-                Err(_) => skip(report, &what, "Not a readable zip file."),
+            let skip = |reason: &str| Skipped {
+                file: file.clone(),
+                reason: reason.into(),
+            };
+            let Some((dir, ext)) = kind_dir(&ext) else {
+                report.skipped.push(skip(
+                    "Only .nam models, .wav IRs and .zip files of them can be imported.",
+                ));
+                continue;
+            };
+            match import_one(lib, p, dir, ext) {
+                Ok(item) => report.added.push(item),
+                Err(reason) => report.skipped.push(skip(&reason)),
             }
-            continue;
         }
-        let Some((dir, ext)) = kind else { continue };
-        let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(&name);
-        // The folder the file sat in inside the zip, or the zip's own name when it was at the top.
-        let sub = entry_path
-            .rsplit('/')
-            .nth(1)
-            .and_then(folder_name)
-            .or_else(|| folder_name(pack))
-            .unwrap_or_default();
-        match place(
-            lib,
-            dir,
-            &sub,
-            ext,
-            stem,
-            &data[..data.len().min(16)],
-            |to| std::fs::write(to, &data),
-        ) {
-            Ok(item) => report.added.push(item),
-            Err(reason) => skip(report, &what, &reason),
+        report
+    }
+
+    /// Library folder and extension for a lower-case file extension.
+    fn kind_dir(ext: &str) -> Option<(&'static str, &'static str)> {
+        match ext {
+            "nam" => Some(("models", "nam")),
+            "wav" => Some(("irs", "wav")),
+            _ => None,
         }
     }
-    if !found {
-        skip(
-            report,
-            label,
-            "No .nam models or .wav IRs in this zip (presets go in through the Library).",
-        );
+
+    /// How many zips inside zips are opened (a pack of packs); deeper ones are reported, not opened.
+    const ZIP_MAX_DEPTH: usize = 3;
+
+    /// What one import may take out of all the zips it opens, however they nest.
+    struct ZipBudget {
+        bytes: u64,
+        entries: usize,
+    }
+
+    fn import_zip(lib: &Path, path: &Path, zip_name: &str, report: &mut ImportReport) {
+        let skip = |report: &mut ImportReport, file: &str, reason: &str| {
+            report.skipped.push(Skipped {
+                file: file.into(),
+                reason: reason.into(),
+            })
+        };
+        let opened = std::fs::File::open(path)
+            .map_err(|e| e.to_string())
+            .and_then(|f| zip::ZipArchive::new(f).map_err(|e| e.to_string()));
+        match opened {
+            Ok(a) => {
+                let mut budget = ZipBudget {
+                    bytes: 0,
+                    entries: 0,
+                };
+                let pack = zip_name.rsplit_once('.').map_or(zip_name, |(s, _)| s);
+                import_archive(lib, a, zip_name, pack, 0, &mut budget, report);
+            }
+            Err(_) => skip(report, zip_name, "Not a readable zip file."),
+        }
+    }
+
+    /// Take the `.nam` and `.wav` files out of one open archive, and open the `.zip` files inside it (up to
+    /// [`ZIP_MAX_DEPTH`] deep). `label` names the archive in reports ("outer.zip › inner.zip").
+    fn import_archive<R: Read + std::io::Seek>(
+        lib: &Path,
+        mut archive: zip::ZipArchive<R>,
+        label: &str,
+        pack: &str,
+        depth: usize,
+        budget: &mut ZipBudget,
+        report: &mut ImportReport,
+    ) {
+        let skip = |report: &mut ImportReport, file: &str, reason: &str| {
+            report.skipped.push(Skipped {
+                file: file.into(),
+                reason: reason.into(),
+            })
+        };
+        let mut found = false; // a model, an IR or a zip was in here, whether or not it could be taken
+        for i in 0..archive.len() {
+            budget.entries += 1;
+            if budget.entries > ZIP_MAX_ENTRIES {
+                skip(
+                    report,
+                    label,
+                    "Too many files in this zip; the rest was left out.",
+                );
+                return;
+            }
+            let Ok(mut entry) = archive.by_index(i) else {
+                continue;
+            };
+            if !entry.is_file() {
+                continue;
+            }
+            // Only the last part of the entry's name is used: a folder in the zip, or a `..`, never reaches the disk.
+            let entry_path = entry
+                .name()
+                .map(|n| n.replace('\\', "/"))
+                .unwrap_or_default();
+            let name = entry_path.rsplit('/').next().unwrap_or("").to_string();
+            if name.is_empty() || name.starts_with("._") || entry_path.starts_with("__MACOSX/") {
+                continue;
+            }
+            let ext = name
+                .rsplit_once('.')
+                .map(|(_, e)| e.to_ascii_lowercase())
+                .unwrap_or_default();
+            let is_zip = ext == "zip";
+            let kind = kind_dir(&ext);
+            if kind.is_none() && !is_zip {
+                continue;
+            }
+            found = true;
+            let what = format!("{label}: {name}");
+            if entry.encrypted() {
+                skip(report, &what, "Password protected.");
+                continue;
+            }
+            if entry.size() > MAX_DOWNLOAD_BYTES {
+                skip(report, &what, "Larger than 64 MB.");
+                continue;
+            }
+            budget.bytes += entry.size();
+            if budget.bytes > ZIP_MAX_TOTAL {
+                skip(
+                    report,
+                    label,
+                    "Too much data in this zip; the rest was left out.",
+                );
+                return;
+            }
+            let mut data = Vec::new();
+            let read = (&mut entry)
+                .take(MAX_DOWNLOAD_BYTES + 1)
+                .read_to_end(&mut data);
+            if read.is_err() || data.len() as u64 > MAX_DOWNLOAD_BYTES {
+                skip(report, &what, "Could not read it from the zip.");
+                continue;
+            }
+            if is_zip {
+                if depth + 1 >= ZIP_MAX_DEPTH {
+                    skip(report, &what, "Zips are nested too deeply to open.");
+                    continue;
+                }
+                match zip::ZipArchive::new(std::io::Cursor::new(data)) {
+                    Ok(inner) => import_archive(
+                        lib,
+                        inner,
+                        &format!("{label} › {name}"),
+                        name.rsplit_once('.').map_or(&name, |(s, _)| s),
+                        depth + 1,
+                        budget,
+                        report,
+                    ),
+                    Err(_) => skip(report, &what, "Not a readable zip file."),
+                }
+                continue;
+            }
+            let Some((dir, ext)) = kind else { continue };
+            let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(&name);
+            // The folder the file sat in inside the zip, or the zip's own name when it was at the top.
+            let sub = entry_path
+                .rsplit('/')
+                .nth(1)
+                .and_then(folder_name)
+                .or_else(|| folder_name(pack))
+                .unwrap_or_default();
+            match place(
+                lib,
+                dir,
+                &sub,
+                ext,
+                stem,
+                &data[..data.len().min(16)],
+                |to| std::fs::write(to, &data),
+            ) {
+                Ok(item) => report.added.push(item),
+                Err(reason) => skip(report, &what, &reason),
+            }
+        }
+        if !found {
+            skip(
+                report,
+                label,
+                "No .nam models or .wav IRs in this zip (presets go in through the Library).",
+            );
+        }
+    }
+
+    fn import_one(lib: &Path, src: &Path, dir: &str, ext: &str) -> Result<LibraryItem, String> {
+        let meta = std::fs::metadata(src).map_err(|_| "Could not read the file.".to_string())?;
+        if !meta.is_file() {
+            return Err("Not a file.".into());
+        }
+        if meta.len() > MAX_DOWNLOAD_BYTES {
+            return Err("Larger than 64 MB.".into());
+        }
+        let mut head = [0u8; 16];
+        let n = std::fs::File::open(src)
+            .and_then(|mut f| f.read(&mut head))
+            .map_err(|_| "Could not read the file.".to_string())?;
+        let stem = src
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("imported");
+        place(lib, dir, "", ext, stem, &head[..n], |to| {
+            std::fs::copy(src, to).map(|_| ())
+        })
     }
 }
 
-fn import_one(lib: &Path, src: &Path, dir: &str, ext: &str) -> Result<LibraryItem, String> {
-    let meta = std::fs::metadata(src).map_err(|_| "Could not read the file.".to_string())?;
-    if !meta.is_file() {
-        return Err("Not a file.".into());
-    }
-    if meta.len() > MAX_DOWNLOAD_BYTES {
-        return Err("Larger than 64 MB.".into());
-    }
-    let mut head = [0u8; 16];
-    let n = std::fs::File::open(src)
-        .and_then(|mut f| f.read(&mut head))
-        .map_err(|_| "Could not read the file.".to_string())?;
-    let stem = src
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("imported");
-    place(lib, dir, "", ext, stem, &head[..n], |to| {
-        std::fs::copy(src, to).map(|_| ())
-    })
-}
+#[cfg(any(desktop, test))]
+pub(super) use import::import_files_in;
 
 /// Put a file into the library folder `dir` as `<stem>.<ext>` (made safe, and unique with " (2)" …) if its first bytes
 /// look like `ext`; `write` puts the content at the path it is given.

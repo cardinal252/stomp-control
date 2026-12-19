@@ -24,9 +24,11 @@ use std::time::{Duration, Instant};
 use stomp_core::bridge_queue::FiredAction;
 use stomp_core::bridge_queue::{BridgeOut, BridgeTarget, Shared as CoreShared};
 use stomp_core::{
-    is_action_target, validate_rule, ActionRule, ActionTrigger, BridgeRule, MidiEvent, MidiParser,
-    Trigger,
+    is_action_target, validate_rule, ActionRule, ActionTrigger, BridgeRule, MidiEvent, Trigger,
 };
+// Android has no MIDI input yet, so only a real port (and the tests) parse bytes.
+#[cfg(any(test, not(target_os = "android")))]
+use stomp_core::MidiParser;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// The shortest gap between two rounds of writes (the sliders send at most one write per 40 ms): a fast knob sweep
@@ -214,6 +216,7 @@ impl Shared {
     }
 
     /// Called for every event read from a port; cheap, takes no session lock.
+    #[cfg_attr(target_os = "android", allow(dead_code))] // no MIDI ports on Android yet
     pub fn on_event(&self, ev: &MidiEvent) {
         self.inner.on_event(ev);
     }
@@ -295,6 +298,7 @@ impl Lanes {
 
 /// Where a MIDI input hands what it reads.
 pub trait EventSink: Send + Sync + 'static {
+    #[cfg_attr(target_os = "android", allow(dead_code))] // no MIDI ports on Android yet
     fn on_event(&self, ev: &MidiEvent);
 }
 
@@ -915,7 +919,7 @@ mod tests {
         g.as_mut()
             .unwrap()
             .client
-            .write(&paths[1], &json!(0.9))
+            .write_unchecked(&paths[1], &json!(0.9))
             .unwrap();
         let before = frames.load(Ordering::SeqCst);
         let c = crate::refresh_paths_in(g.as_mut(), &paths).unwrap();

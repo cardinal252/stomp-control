@@ -24,7 +24,6 @@ pub enum FirmwareCheck {
 }
 
 use crate::session::{note_link, with_session, Session};
-use std::io::Read;
 use std::sync::Mutex;
 use stomp_core::policy::{hardware_write_allowed, WriteKind};
 use tauri::{AppHandle, Emitter, Runtime, State};
@@ -43,7 +42,9 @@ pub struct FirmwareFile {
 /// The firmware image in a chosen file: the file itself, or the one `.upd` inside the vendor's zip. Refuses anything
 /// that is not an ELF image of a sane size (`check_image`), a zip with no or several `.upd` files, and a zip entry that
 /// is too big, before it is read whole.
+#[cfg(any(desktop, test))]
 pub(crate) fn image_from_file(name: &str, bytes: Vec<u8>) -> Result<(String, Vec<u8>), String> {
+    use std::io::Read;
     use stomp_core::client::firmware_update::{check_image, MAX_IMAGE};
     if !bytes.starts_with(b"PK") {
         check_image(&bytes).map_err(|e| e.to_string())?;
@@ -244,7 +245,10 @@ pub fn firmware_open_page(core: Option<bool>) -> Result<(), String> {
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
     return open::that(model_of(core).page_url()).map_err(|e| e.to_string());
     #[cfg(any(target_os = "ios", target_os = "android"))]
-    Err("Not available on this device.".into())
+    {
+        let _ = core;
+        Err("Not available on this device.".into())
+    }
 }
 
 #[cfg(test)]

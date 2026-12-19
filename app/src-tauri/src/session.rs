@@ -14,8 +14,9 @@ pub(crate) struct Session {
     pub(crate) source: String,
     /// Mirrors the UI's "Enable editing" lock; every write command refuses while it is off.
     pub(crate) editing: bool,
-    /// Set when a read failed: the link is probably dead, so cleanup must not try to write to it
-    /// (that would block until the transport times out).
+    /// Set when a request timed out or hit an I/O error ([`note_link`]): the link is probably dead, so cleanup and
+    /// the MIDI bridge must not try to write to it (that would block until the transport times out). A reply the
+    /// pedal refused leaves it unset.
     pub(crate) broken: bool,
 }
 
@@ -328,7 +329,9 @@ pub(crate) fn connect_blocking<R: Runtime>(
     // Byte counts are throttled: a Bluetooth reply is hundreds of notifications.
     let events = app.clone();
     let last_bytes = Mutex::new(Instant::now() - Duration::from_secs(1));
-    stomp_core::progress::set_sink(Some(std::sync::Arc::new(move |p| match p {
+    // Removed when this function returns, whichever way (an early `?` used to leave it installed, and every later
+    // reply then reported bytes to the screen as if a connect were running).
+    let _progress = stomp_core::progress::install(std::sync::Arc::new(move |p| match p {
         stomp_core::progress::Progress::Stage(s) => {
             let _ = events.emit("connect-progress", serde_json::json!({ "stage": s }));
         }
@@ -340,7 +343,7 @@ pub(crate) fn connect_blocking<R: Runtime>(
                 }
             }
         }
-    })));
+    }));
     let state = unit_state(app, unit)?;
     let id = unit.unwrap_or(DEFAULT_UNIT);
     let (address, _) = claim_link(&app.state::<Units>(), id, source, address, usb_ports)?;
@@ -348,13 +351,7 @@ pub(crate) fn connect_blocking<R: Runtime>(
     // Wi-Fi: find the pedal first (typed address, announcement, last address, sweep), so the address
     // that worked can be remembered for next time.
     let resolved = if source == "wifi" {
-        match wifi_address(address, &load_memory(app)) {
-            Ok(a) => Some(a),
-            Err(e) => {
-                stomp_core::progress::set_sink(None);
-                return Err(e);
-            }
-        }
+        Some(wifi_address(address, &load_memory(app))?)
     } else {
         address.map(str::to_string)
     };
@@ -364,7 +361,6 @@ pub(crate) fn connect_blocking<R: Runtime>(
         .as_deref()
         .and_then(|l| held_by(&app.state::<Units>(), id, l))
     {
-        stomp_core::progress::set_sink(None);
         return Err(format!(
             "That pedal is already open as pedal {other}. Enter the other pedal's address."
         ));
@@ -378,7 +374,6 @@ pub(crate) fn connect_blocking<R: Runtime>(
     if let Ok(mut l) = state.2.lock() {
         *l = result.as_ref().ok().and(link);
     }
-    stomp_core::progress::set_sink(None);
     if let (true, Ok(_), Some(a)) = (source == "wifi", &result, &resolved) {
         update_memory(app, |m| m.remember(a));
     }
@@ -520,41 +515,16 @@ pub(crate) fn open_session(
     ))
 }
 
-/// Last four characters only, never a byte slice (ids are ASCII, but this must not panic on
-/// anything else).
-pub(crate) fn mask_tail(s: &str) -> String {
-    let n = s.chars().count();
-    if n == 0 {
-        return String::new();
-    }
-    format!(
-        "•••• {}",
-        s.chars().skip(n.saturating_sub(4)).collect::<String>()
-    )
-}
-
-/// Values that must never reach the webview or the IPC channel: the licence, key, password and
-/// anything under `wifi`. The device id is sent masked (last four characters).
-pub(crate) fn is_secret(path: &str) -> bool {
-    let p = path.to_ascii_lowercase();
-    p == "root\\sys\\key"
-        || p == "root\\sys\\pwd"
-        || p == "root\\sys\\_license"
-        || p == "root\\sys\\wifi"
-        || p.starts_with("root\\sys\\wifi\\")
-}
-
 /// The node list for the UI, with secrets stripped and the id masked. Names, version, arch and
 /// author are kept.
 pub(crate) fn snapshot_nodes(tree: &Tree) -> Vec<NodeDto> {
     tree.iter()
         .map(|n| {
             let mut meta = n.meta.clone();
-            let lower = n.path.to_ascii_lowercase();
-            let new = if is_secret(&n.path) {
+            let new = if is_secret_path(&n.path) {
                 Some(Value::String(String::new()))
-            } else if lower == "root\\sys\\_id" {
-                Some(Value::String(mask_tail(n.value.as_str().unwrap_or(""))))
+            } else if is_id_path(&n.path) {
+                Some(Value::String(mask_id(n.value.as_str().unwrap_or(""))))
             } else {
                 None
             };
@@ -619,10 +589,7 @@ pub(crate) fn refresh_in(session: Option<&mut Session>) -> Result<Vec<ValueChang
     let s = session.ok_or("not connected")?;
     match s.client.refresh_changes(&mut s.tree, "root\\app") {
         Ok(c) => Ok(changes(c)),
-        Err(e) => {
-            s.broken = true;
-            Err(err(e))
-        }
+        Err(e) => Err(note_link(s, e)),
     }
 }
 

@@ -48,7 +48,10 @@ fn paths_with_control_characters_never_reach_the_transport() {
     for p in ["root\r\nwrite root\\sys\\key", "root\0", "a\nb"] {
         assert!(matches!(c.read_value(p), Err(Error::Rejected(_))));
         assert!(matches!(c.browse(p), Err(Error::Rejected(_))));
-        assert!(matches!(c.write(p, &Value::Null), Err(Error::Rejected(_))));
+        assert!(matches!(
+            c.write_unchecked(p, &Value::Null),
+            Err(Error::Rejected(_))
+        ));
     }
     assert_eq!(c.into_inner().frames_handled, 0);
 }
@@ -67,12 +70,12 @@ fn missing_or_error_replies_are_reported() {
     let mut c = Client::new(Canned(String::new()));
     assert!(matches!(c.read_value("root\\x"), Err(Error::NotFound(_))));
     assert!(matches!(
-        c.write("root\\x", &Value::Null),
+        c.write_unchecked("root\\x", &Value::Null),
         Err(Error::NotFound(_))
     ));
     let mut c = Client::new(Canned("root\\x:{\"error\":\"nope\"}".into()));
     assert!(matches!(
-        c.write("root\\x", &Value::Null),
+        c.write_unchecked("root\\x", &Value::Null),
         Err(Error::Protocol(_))
     ));
 }
@@ -1015,7 +1018,7 @@ fn several_reads_are_one_frame_and_a_glued_reply_is_understood() {
     assert!(v[0].is_some() && v[1].is_none() && v[2].is_some());
     assert_eq!(v[0].as_ref(), Some(&t.get(&paths[0]).unwrap().value));
     // refresh several paths: only what differs is reported, in one frame
-    c.write("root\\app\\delay\\fdbk", &Value::from(77.0))
+    c.write_unchecked("root\\app\\delay\\fdbk", &Value::from(77.0))
         .unwrap();
     let before = c.transport.frames_handled;
     let ch = c.refresh_paths_changes(&mut t, &paths).unwrap();

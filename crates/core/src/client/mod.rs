@@ -192,7 +192,7 @@ impl<T: Transport> Client<T> {
     /// This is the only write entry point the app and CLI use.
     pub fn write_checked(&mut self, tree: &mut Tree, path: &str, value: &Value) -> Result<Value> {
         let v = tree.validate_write(path, value)?;
-        let reported = self.write(path, &v)?;
+        let reported = self.write_unchecked(path, &v)?;
         tree.set_value(path, reported.clone());
         Ok(reported)
     }
@@ -201,7 +201,7 @@ impl<T: Transport> Client<T> {
     /// values, so everything under `root\app` (router included) is re-read; returns the changes.
     pub fn select_preset(&mut self, tree: &mut Tree, name: &str) -> Result<Vec<(String, Value)>> {
         tree.validate_preset_select(name)?;
-        self.write("root\\app\\preset", &Value::from(name))?;
+        self.write_unchecked("root\\app\\preset", &Value::from(name))?;
         self.refresh_changes(tree, "root\\app")
     }
 
@@ -214,7 +214,7 @@ impl<T: Transport> Client<T> {
         name: &str,
     ) -> Result<Vec<(String, Value)>> {
         let name = tree.validate_model_select(path, name)?;
-        let reported = self.write(path, &Value::from(name))?;
+        let reported = self.write_unchecked(path, &Value::from(name))?;
         tree.set_value(path, reported.clone());
         Ok(vec![(path.to_string(), reported)])
     }
@@ -222,7 +222,7 @@ impl<T: Transport> Client<T> {
     /// Write a whole new chain (`write root\app\router`) after validating it.
     pub fn set_chain(&mut self, tree: &mut Tree, value: &Value) -> Result<Vec<(String, Value)>> {
         let v = tree.validate_router_write(value)?;
-        self.write(crate::chain::ROUTER, &v)?;
+        self.write_unchecked(crate::chain::ROUTER, &v)?;
         self.confirm_chain(tree)
     }
 
@@ -282,9 +282,11 @@ impl<T: Transport> Client<T> {
             .collect())
     }
 
-    /// Write a value without validation; returns the value the device reports afterwards.
-    /// Prefer [`Client::write_checked`].
-    pub fn write(&mut self, path: &str, value: &Value) -> Result<Value> {
+    /// Write a value with no check against the tree; returns the value the device reports afterwards. Only the
+    /// checked writes in this module and tests call it: everything else goes through [`Client::write_checked`]
+    /// (and, for a pedal, `policy::hardware_write_allowed`).
+    #[doc(hidden)]
+    pub fn write_unchecked(&mut self, path: &str, value: &Value) -> Result<Value> {
         check_path(path)?;
         let resp = self.transport.request(&[write_line(path, value)])?;
         write_reply(&resp, path)

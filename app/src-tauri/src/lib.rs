@@ -34,6 +34,7 @@ use std::time::{Duration, Instant};
 use stomp_core::ble::BleTransport;
 use stomp_core::net::TcpTransport;
 use stomp_core::policy::{TUNER_ON, TUNER_REF};
+use stomp_core::secrets::{is_id_path, is_secret_path, mask_id};
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 use stomp_core::serial::SerialTransport;
 use stomp_core::tuner::note_from_freq;

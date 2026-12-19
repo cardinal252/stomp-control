@@ -404,6 +404,31 @@ mod tests {
     }
 
     #[test]
+    fn a_14_bit_high_half_still_counts_after_the_rules_change() {
+        // MIDI sends the high half once and then only low halves while a knob moves finely, so the last high
+        // half stays valid when the rules are replaced (the controller has not changed); resetting it would
+        // drop every fine move until the knob crossed a coarse step.
+        let any = |target: &str| BridgeRule {
+            channel: None,
+            trigger: Trigger::Cc14(1),
+            target: target.into(),
+            min: 0.0,
+            max: 100.0,
+        };
+        let s = rules(vec![any(MIX)]);
+        s.on_event(&cc(1, 1, 127));
+        s.set_rules(vec![any(FDBK)]);
+        s.on_event(&cc(1, 33, 127));
+        assert!(s.wait_for_work(Duration::from_millis(1)));
+        let mut t = Fake::new();
+        flush(&s, &mut t);
+        assert_eq!(
+            t.batches[0],
+            vec![(FDBK.to_string(), serde_json::json!(100.0))]
+        );
+    }
+
+    #[test]
     fn a_target_that_cannot_be_written_is_reported_and_nothing_is_sent() {
         let s = rules(vec![BridgeRule::cc(None, 1, MIX, 0.0, 100.0)]);
         let mut t = Fake::new();

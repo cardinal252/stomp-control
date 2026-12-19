@@ -283,6 +283,14 @@ impl Default for Tone3000State {
 }
 
 impl Tone3000State {
+    /// The sign-in tokens. A thread that panicked while holding them cannot have left them half-written (every
+    /// writer replaces the whole value), so a poisoned lock is used as it is rather than failing every command.
+    fn tokens(&self) -> std::sync::MutexGuard<'_, Option<Session>> {
+        self.session
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     fn remember(&self, tone_id: u64, sel: &Selection) {
         if let Ok(mut l) = self.last.lock() {
             *l = Some((tone_id, sel.clone()));
@@ -350,7 +358,7 @@ fn load_session(dir: &Path, st: &Tone3000State) -> Result<(), String> {
         .ok()
         .and_then(|b| serde_json::from_slice::<Session>(&b).ok())
     {
-        *st.session.lock().unwrap() = Some(s);
+        *st.tokens() = Some(s);
     }
     Ok(())
 }
@@ -363,7 +371,7 @@ fn fresh_token_in(
     cid: Option<String>,
 ) -> Result<String, String> {
     load_session(dir, st)?;
-    let mut g = st.session.lock().unwrap();
+    let mut g = st.tokens();
     let cur = g.clone().ok_or("Sign in to TONE3000 first.")?;
     if cur.expires_at > now() + 60 {
         return Ok(cur.access_token);
@@ -395,7 +403,7 @@ fn fresh_token_in(
 
 fn status_in(dir: &Path, st: &Tone3000State, configured: bool) -> Result<Status, String> {
     load_session(dir, st)?;
-    let g = st.session.lock().unwrap();
+    let g = st.tokens();
     Ok(Status {
         configured,
         signed_in: g.is_some(),
@@ -456,7 +464,7 @@ fn finish_sign_in(
     save_session(dir, &s)?;
     let token = s.access_token.clone();
     st.loaded.store(true, Ordering::SeqCst);
-    *st.session.lock().unwrap() = Some(s);
+    *st.tokens() = Some(s);
     match (opts.select && !cb.canceled, cb.tone_id) {
         (true, Some(id)) => fetch_selection(http, &token, id).map(Some),
         _ => Ok(None),
@@ -588,7 +596,12 @@ pub async fn tone3000_sign_in<R: Runtime>(
                 #[cfg(not(any(target_os = "ios", target_os = "android")))]
                 return open_sign_in(&app2, url);
                 #[cfg(any(target_os = "ios", target_os = "android"))]
-                return Err("Signing in to TONE3000 is not available on this device yet.".into());
+                {
+                    let _ = url;
+                    return Err(
+                        "Signing in to TONE3000 is not available on this device yet.".into(),
+                    );
+                }
             },
             || close_sign_in(&app2),
             || base_dir(&app2),
@@ -611,7 +624,7 @@ pub fn tone3000_cancel_sign_in(st: State<'_, Tone3000State>) {
 
 fn sign_out_in(dir: &Path, st: &Tone3000State) -> Result<(), String> {
     load_session(dir, st)?;
-    *st.session.lock().unwrap() = None;
+    *st.tokens() = None;
     match std::fs::remove_file(session_path(dir)) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

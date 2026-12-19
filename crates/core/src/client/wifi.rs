@@ -35,8 +35,8 @@ impl<T: Transport> Client<T> {
     /// the hardware write gate (it is simulator-only until confirmed on the pedal).
     pub fn join_wifi(&mut self, ssid: &str, password: &str) -> Result<()> {
         validate_wifi(ssid, password)?;
-        self.write(WIFI_SSID, &Value::from(ssid))?;
-        self.write(WIFI_PASSWORD, &Value::from(password))?;
+        self.write_unchecked(WIFI_SSID, &Value::from(ssid))?;
+        self.write_unchecked(WIFI_PASSWORD, &Value::from(password))?;
         Ok(())
     }
 
