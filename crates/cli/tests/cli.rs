@@ -60,7 +60,7 @@ fn info_masks_the_device_id() {
     assert!(o.status.success());
     let out = text(&o.stdout);
     assert!(out.starts_with("StompStation PRO fw "), "{out}");
-    assert!(out.contains("id …"), "{out}");
+    assert!(out.contains("id •••• "), "{out}");
 }
 
 #[test]
@@ -143,25 +143,19 @@ fn ports_lists_without_hardware() {
 }
 
 #[test]
-fn save_as_needs_both_flags_and_reports_the_slot_read_back_from_the_device() {
+fn save_as_needs_allow_write_and_reports_the_slot_read_back_from_the_device() {
     let addr = serve();
     let w = ["--wifi", &addr];
-    // nothing is sent without both flags
-    for flags in [&[][..], &["--allow-write"][..], &["--experimental"][..]] {
+    // nothing is sent without --allow-write (--experimental is no substitute)
+    for flags in [&[][..], &["--experimental"][..]] {
         let mut a: Vec<&str> = w.to_vec();
         a.extend_from_slice(flags);
         a.extend_from_slice(&["save-as", "Test One"]);
         let o = ctl(&a);
         assert_eq!(o.status.code(), Some(3), "{flags:?}");
     }
-    let o = ctl(&[
-        "--wifi",
-        &addr,
-        "--allow-write",
-        "--experimental",
-        "save-as",
-        "Test One",
-    ]);
+    // save as is enabled on a pedal (write-policy.md), so --allow-write is enough
+    let o = ctl(&["--wifi", &addr, "--allow-write", "save-as", "Test One"]);
     let out = text(&o.stdout);
     assert!(o.status.success(), "{out} {}", text(&o.stderr));
     assert!(out.contains("stored \"Test One\""), "{out}");
@@ -182,10 +176,10 @@ fn save_as_needs_both_flags_and_reports_the_slot_read_back_from_the_device() {
 const EXP: [&str; 2] = ["--allow-write", "--experimental"];
 
 #[test]
-fn move_and_delete_preset_need_both_flags_and_numeric_slots() {
+fn move_and_delete_preset_need_allow_write_and_numeric_slots() {
     let addr = serve();
     for cmd in [&["move-preset", "0", "1"][..], &["delete-preset", "0"][..]] {
-        for flags in [&[][..], &["--allow-write"][..], &["--experimental"][..]] {
+        for flags in [&[][..], &["--experimental"][..]] {
             let mut a = vec!["--wifi", addr.as_str()];
             a.extend_from_slice(flags);
             a.extend_from_slice(cmd);
@@ -248,13 +242,13 @@ fn ctl_assign_is_experimental_checked_and_reads_every_node_back() {
     };
     let c3 = "root\\settings\\misc\\ctl3";
     let mix = "root\\app\\reverb\\mix";
-    // refused without both flags, before anything is sent
+    // refused without --allow-write, before anything is sent
     assert_eq!(
         run(&["ctl-assign", c3, "1", "41", mix]).status.code(),
         Some(3)
     );
     assert_eq!(
-        run(&["--allow-write", "ctl-assign", c3, "1", "41", mix])
+        run(&["--experimental", "ctl-assign", c3, "1", "41", mix])
             .status
             .code(),
         Some(3)
@@ -318,6 +312,23 @@ fn latency_rejects_bad_arguments_and_non_numbers_and_the_policy() {
     let o = ctl(&["--wifi", &addr, "--allow-write", "latency", p, "many"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(text(&o.stderr).contains("N must be a number"));
+    // zero writes would leave nothing to time (it used to panic)
+    for n in ["0", "-1"] {
+        let o = ctl(&["--wifi", &addr, "--allow-write", "latency", p, n]);
+        assert_eq!(o.status.code(), Some(1), "{}", text(&o.stderr));
+        assert!(text(&o.stderr).contains("N must be a number from 1"));
+    }
+    let o = ctl(&[
+        "--wifi",
+        &addr,
+        "--allow-write",
+        "--experimental",
+        "latency-batch",
+        "0",
+        p,
+        "root\\app\\reverb\\decay",
+    ]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o.stderr));
     // a node that is not a number
     let o = ctl(&[
         "--wifi",
@@ -350,6 +361,53 @@ fn latency_rejects_bad_arguments_and_non_numbers_and_the_policy() {
         "write",
         "root\\sys\\key",
         "1",
+    ]);
+    assert_eq!(o.status.code(), Some(3));
+}
+
+#[test]
+fn firmware_install_is_refused_by_the_policy_unless_experimental() {
+    // installing firmware is not enabled on a pedal yet, so --allow-write alone is refused before the file is read
+    let addr = serve();
+    let o = ctl(&[
+        "--wifi",
+        &addr,
+        "--allow-write",
+        "firmware-update",
+        "nope.upd",
+    ]);
+    assert_eq!(o.status.code(), Some(3));
+    let err = text(&o.stderr);
+    assert!(
+        err.contains("installing firmware") && err.contains("--experimental"),
+        "{err}"
+    );
+    // `check` only looks, so it needs no flag (and here fails on the missing file, not the gate)
+    let o = ctl(&["--wifi", &addr, "firmware-update", "nope.upd", "check"]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o.stderr));
+    // with both flags the gate lets it through (and the missing file is the error)
+    let o = ctl(&[
+        "--wifi",
+        &addr,
+        "--allow-write",
+        "--experimental",
+        "firmware-update",
+        "nope.upd",
+    ]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o.stderr));
+}
+
+#[test]
+fn rename_model_long_still_needs_experimental() {
+    let addr = serve();
+    let o = ctl(&[
+        "--wifi",
+        &addr,
+        "--allow-write",
+        "rename-model-long",
+        "amp",
+        "0",
+        "x",
     ]);
     assert_eq!(o.status.code(), Some(3));
 }
@@ -415,7 +473,7 @@ fn new_preset_stores_a_blank_one_and_send_ir_uploads_a_wav() {
     assert!(o.status.success(), "{}", text(&o.stderr));
     assert!(text(&o.stdout).contains("stored \"Blank Test\""));
 
-    // send-ir: refused without both flags, then a real upload into an empty slot
+    // send-ir: refused without --allow-write, then a real upload into an empty slot
     // cargo gives integration tests their own scratch folder inside target/, so nothing is written to a shared temp dir
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("stompctl-ir-{}", std::process::id()));
@@ -558,8 +616,16 @@ fn latency_batch_compares_one_frame_with_single_writes_and_restores_the_values()
     let addr = serve();
     let (a, b) = ("root\\app\\reverb\\mix", "root\\app\\delay\\fdbk");
     let before = [a, b].map(|p| text(&ctl(&["--wifi", &addr, "read", p]).stdout));
-    // refused without both flags
-    let o = ctl(&["--wifi", &addr, "--allow-write", "latency-batch", "3", a, b]);
+    // refused without --allow-write
+    let o = ctl(&[
+        "--wifi",
+        &addr,
+        "--experimental",
+        "latency-batch",
+        "3",
+        a,
+        b,
+    ]);
     assert_eq!(o.status.code(), Some(3));
     let o = ctl(&[
         "--wifi",

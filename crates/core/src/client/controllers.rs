@@ -114,7 +114,7 @@ impl<T: Transport> Client<T> {
             if tree.get(&path).is_none() {
                 continue;
             }
-            let held = self.write(&path, &Value::from(v))?;
+            let held = self.write_unchecked(&path, &Value::from(v))?;
             if held.as_str() != Some(v) {
                 return Err(Error::Rejected(format!("the pedal did not keep {path}")));
             }
@@ -218,7 +218,7 @@ impl<T: Transport> Client<T> {
         }
         let mut out = Vec::new();
         for (path, want) in writes {
-            let held = self.write(&path, &want)?;
+            let held = self.write_unchecked(&path, &want)?;
             let same = match (held.as_f64(), want.as_f64()) {
                 (Some(a), Some(b)) => (a - b).abs() < 1e-6,
                 _ => held == want,

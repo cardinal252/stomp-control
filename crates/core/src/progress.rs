@@ -18,11 +18,33 @@ pub type Sink = Arc<dyn Fn(Progress) + Send + Sync>;
 
 static SINK: Mutex<Option<Sink>> = Mutex::new(None);
 
-/// Install (or with `None` remove) the sink. One connect runs at a time, so one sink is enough.
+/// Install (or with `None` remove) the sink. The app runs one connect at a time across every pedal
+/// (`connect_guarded`), so one sink is enough. Prefer [`install`], which cannot be left behind.
 pub fn set_sink(sink: Option<Sink>) {
     if let Ok(mut g) = SINK.lock() {
         *g = sink;
     }
+}
+
+/// Removes the sink when dropped, so an early return cannot leave one behind.
+#[must_use = "the sink is removed as soon as the guard is dropped"]
+pub struct SinkGuard(());
+
+impl Drop for SinkGuard {
+    fn drop(&mut self) {
+        set_sink(None);
+    }
+}
+
+/// Install `sink` until the returned guard is dropped.
+pub fn install(sink: Sink) -> SinkGuard {
+    set_sink(Some(sink));
+    SinkGuard(())
+}
+
+/// Is a sink installed?
+pub fn is_installed() -> bool {
+    SINK.lock().is_ok_and(|g| g.is_some())
 }
 
 fn send(p: Progress) {
@@ -62,5 +84,27 @@ mod tests {
             *seen.lock().unwrap(),
             [Progress::Stage("Looking".into()), Progress::Bytes(10)]
         );
+    }
+
+    #[test]
+    fn the_guard_removes_the_sink_however_the_scope_ends() {
+        let _g = SERIAL.lock().unwrap();
+        let seen = Arc::new(M::new(0));
+        let attempt = |fail: bool| -> Result<(), ()> {
+            let s = seen.clone();
+            let _sink = install(Arc::new(move |_| *s.lock().unwrap() += 1));
+            assert!(is_installed());
+            stage("Looking");
+            if fail {
+                return Err(()); // an early return, like a `?` in a connect
+            }
+            Ok(())
+        };
+        assert!(attempt(true).is_err());
+        assert!(!is_installed());
+        assert!(attempt(false).is_ok());
+        assert!(!is_installed());
+        stage("after"); // nothing listening any more
+        assert_eq!(*seen.lock().unwrap(), 2);
     }
 }

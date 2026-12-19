@@ -93,7 +93,7 @@ fn rx_text(line: &str) -> String {
 fn handle_line(sh: &Shared, line: &str) -> Vec<String> {
     let mut tree = sh.tree.lock().unwrap();
     let Some((verb, rest)) = line.split_once(' ') else {
-        sh.log(&format!("!! MALFORMED line: {}", clip(line, 300)));
+        sh.log(&format!("!! MALFORMED line: {}", clip_safe(line, 300)));
         return vec![];
     };
     match verb {
@@ -116,24 +116,26 @@ fn handle_line(sh: &Shared, line: &str) -> Vec<String> {
             });
             match (kind, value) {
                 (Some(k), Some(v)) => {
-                    sh.log(&format!(
-                        ">> WRITE [{k}] {path} = {}",
+                    let shown = if touches_system(path) {
+                        REDACTED.to_string()
+                    } else {
                         clip(&v.to_string(), 2000)
-                    ));
+                    };
+                    sh.log(&format!(">> WRITE [{k}] {path} = {shown}"));
                     tree.set_value(path, v.clone());
                     vec![format!("{path}:{}", json!({ "value": v }))]
                 }
                 (None, _) => {
                     sh.log(&format!(
                         "!! WRITE to UNKNOWN node {path}: {}",
-                        clip(body.unwrap_or(""), 500)
+                        clip_safe(line, 500)
                     ));
                     vec![]
                 }
                 (_, None) => {
                     sh.log(&format!(
                         "!! WRITE with no value {path}: {}",
-                        clip(body.unwrap_or(""), 500)
+                        clip_safe(line, 500)
                     ));
                     vec![]
                 }
@@ -152,7 +154,7 @@ fn handle_line(sh: &Shared, line: &str) -> Vec<String> {
                 None => {
                     sh.log(&format!(
                         "!! UNHANDLED dwrite (not a model or IR list): {}",
-                        clip(line, 3000)
+                        clip_safe(line, 3000)
                     ));
                     vec![]
                 }
@@ -173,13 +175,13 @@ fn handle_line(sh: &Shared, line: &str) -> Vec<String> {
             }
         }
         "token" => {
-            sh.log(&format!(">> TOKEN {}", clip(rest, 200)));
+            sh.log(&format!(">> TOKEN ({} chars)", rest.chars().count()));
             vec![format!("{line} y")]
         }
         other => {
             sh.log(&format!(
                 "!! UNHANDLED verb '{other}': {}",
-                clip(line, 3000)
+                clip_safe(line, 3000)
             ));
             vec![]
         }
@@ -214,7 +216,7 @@ fn serve(sh: Arc<Shared>, mut stream: TcpStream) {
                     .all(|l| l.starts_with("read ") || l.starts_with("browse "));
             if !quiet {
                 for l in &lines {
-                    sh.log(&format!("RX {}", rx_text(l)));
+                    sh.log(&format!("RX {}", redact(l)));
                 }
             }
             let resp: Vec<String> = lines.iter().flat_map(|l| handle_line(&sh, l)).collect();
@@ -222,7 +224,7 @@ fn serve(sh: Arc<Shared>, mut stream: TcpStream) {
                 sh.log(&format!(
                     "TX {} line(s), first: {}",
                     resp.len(),
-                    clip(&resp[0], 160)
+                    clip_safe(&resp[0], 160)
                 ));
             }
             if stream.write_all(&encode(&[resp.join("\r\n")])).is_err() {
@@ -235,14 +237,35 @@ fn serve(sh: Arc<Shared>, mut stream: TcpStream) {
     }
 }
 
-/// A line that touches the system area (Wi-Fi name and password, licence key, device id) is never logged.
+/// Does this text touch the system area (Wi-Fi name and password, licence key, device id)? Wider than
+/// [`stomp_core::secrets::mentions_secret`] on purpose: a capture only needs the shape of these requests.
+fn touches_system(text: &str) -> bool {
+    let t = text.to_ascii_lowercase();
+    stomp_core::secrets::mentions_secret(text)
+        || t.contains("root\\sys")
+        || t.contains("root\\\\sys")
+}
+
+const REDACTED: &str = "<redacted: system area>";
+
+/// What the log shows for a request line, in both modes: nothing from the system area, the session token
+/// as its length only, firmware data as its shape.
 fn redact(line: &str) -> String {
-    if line.to_ascii_lowercase().contains("root\\sys")
-        || line.to_ascii_lowercase().contains("root\\\\sys")
-    {
-        "<redacted: system area>".into()
+    if touches_system(line) {
+        REDACTED.into()
+    } else if let Some(token) = line.strip_prefix("token ") {
+        format!("token <{} chars>", token.chars().count())
     } else {
         rx_text(line)
+    }
+}
+
+/// `clip`, unless the text touches the system area.
+fn clip_safe(s: &str, n: usize) -> String {
+    if touches_system(s) {
+        REDACTED.into()
+    } else {
+        clip(s, n)
     }
 }
 
@@ -588,7 +611,7 @@ mod tests {
             "!! UNHANDLED verb 'dread'",
             ">> DWRITE root\\nam_amp",
             "!! UNHANDLED dwrite (not a model or IR list)",
-            ">> TOKEN abc",
+            ">> TOKEN (3 chars)",
         ] {
             assert!(log.contains(needle), "{needle} missing from {log}");
         }
@@ -627,6 +650,42 @@ mod tests {
         assert!(log.contains("TX 1 line(s)"));
         assert!(log.contains("== session closed"));
         assert!(!log.contains("RX read"));
+        drop(path);
+    }
+
+    #[test]
+    fn the_plain_simulator_never_logs_wifi_details_or_the_token() {
+        let (sh, path) = shared("secrets");
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        let sh2 = sh.clone();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            serve(sh2, stream);
+        });
+        {
+            let mut t = TcpTransport::connect(&addr).unwrap();
+            let r = t
+                .request(&[
+                    s("write root\\sys\\wifi\\ssid:{\"value\":\"HomeNet-xyz\"}"),
+                    s("write root\\sys\\wifi\\password:{\"value\":\"hunter2-secret\"}"),
+                    s("token sess-1234567"),
+                ])
+                .unwrap();
+            assert!(r.contains("hunter2-secret")); // answered as the pedal would…
+        }
+        server.join().unwrap();
+        let log = std::fs::read_to_string(&path).unwrap();
+        for leaked in ["HomeNet-xyz", "hunter2-secret", "sess-1234567"] {
+            assert!(!log.contains(leaked), "{leaked} in {log}"); // …but never logged
+        }
+        assert!(log.contains("RX <redacted: system area>"), "{log}");
+        assert!(
+            log.contains(">> WRITE [item] root\\sys\\wifi\\password = <redacted"),
+            "{log}"
+        );
+        assert!(log.contains("RX token <12 chars>"), "{log}");
+        assert!(log.contains(">> TOKEN (12 chars)"), "{log}");
         drop(path);
     }
 

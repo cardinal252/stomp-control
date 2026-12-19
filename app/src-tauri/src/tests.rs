@@ -552,10 +552,6 @@ fn secrets_never_reach_the_snapshot() {
         .find(|n| n.path == "root\\sys\\_ver")
         .unwrap();
     assert_eq!(ver.meta["value"], json!("2.2.4"));
-    assert_eq!(
-        mask_tail("héllo wörld"),
-        "•••• wörld".replace("wörld", "örld")
-    );
 }
 
 #[test]
@@ -698,6 +694,24 @@ fn refresh_needs_a_session_and_marks_a_dead_link() {
     assert!(tuner_sample_in(Some(&mut s)).is_err());
     assert!(s.broken);
     assert_eq!(tuner_sample_in(None).unwrap_err(), "not connected");
+    let mut s = dead_session(stomp_core::Error::Timeout);
+    assert!(crate::meters::meters_in(Some(&mut s)).is_err());
+    assert!(s.broken);
+}
+
+#[test]
+fn a_refused_read_leaves_the_link_usable() {
+    // a reply the pedal refused is not a dead link: cleanup and the MIDI bridge keep writing
+    let refused = || dead_session(stomp_core::Error::Protocol("refused".into()));
+    let mut s = refused();
+    assert!(refresh_in(Some(&mut s)).is_err());
+    assert!(!s.broken);
+    let mut s = refused();
+    assert!(tuner_sample_in(Some(&mut s)).is_err());
+    assert!(!s.broken);
+    let mut s = refused();
+    assert!(crate::meters::meters_in(Some(&mut s)).is_err());
+    assert!(!s.broken);
 }
 
 #[test]
@@ -734,10 +748,6 @@ fn editing_lock_and_session_helpers() {
         editable(Some(&mut s)).err().unwrap(),
         "editing is not enabled"
     );
-    assert_eq!(mask_tail(""), "");
-    assert_eq!(mask_tail("ab"), "•••• ab");
-    assert!(is_secret("ROOT\\SYS\\Wifi\\ssid"));
-    assert!(!is_secret("root\\sys\\_name"));
     close_session(None);
     close_session(Some(session()));
     assert_eq!(err("x"), "x");

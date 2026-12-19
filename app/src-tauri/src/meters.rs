@@ -14,8 +14,8 @@ pub(crate) struct Meters {
     pub(crate) changes: Vec<ValueChange>,
 }
 
-/// One read of the meter folder. Nothing is written, so the write gate does not apply; a read that fails
-/// marks the session broken like any other read.
+/// One read of the meter folder. Nothing is written, so the write gate does not apply; a read that times out
+/// marks the session broken like any other ([`note_link`]).
 pub(crate) fn meters_in(session: Option<&mut Session>) -> Result<Meters, String> {
     let s = session.ok_or("not connected")?;
     // `root\\app` first, then the meters: a read takes every pending change, so the app's values must be read
@@ -23,10 +23,7 @@ pub(crate) fn meters_in(session: Option<&mut Session>) -> Result<Meters, String>
     let paths = ["root\\app".to_string(), METERS.to_string()];
     let changed = match s.client.refresh_paths_changes(&mut s.tree, &paths) {
         Ok(c) => c,
-        Err(e) => {
-            s.broken = true;
-            return Err(err(e));
-        }
+        Err(e) => return Err(note_link(s, e)),
     };
     let changes = changes(
         changed
