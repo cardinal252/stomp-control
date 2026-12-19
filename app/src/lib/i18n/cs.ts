@@ -69,6 +69,7 @@ const base: Record<BaseKey, string> = {
   "connect.stage": "{stage}…",
   "connect.quiet": "Několik sekund nic nepřišlo; stále čekám.",
   "connect.stillLooking": "Stále hledám: zkontrolujte, že je pedál zapnutý a není připojen k jiné aplikaci. Může to trvat až 30 sekund.",
+  "connect.linking": "Pedál nalezen. Navázání Bluetooth spojení může trvat až 30 sekund, vyčkejte prosím.",
   "connect.overUsb": "Připojuji přes USB…",
   "connect.overBle": "Připojuji přes Bluetooth…",
   "connect.overWifi": "Připojuji přes Wi-Fi…",

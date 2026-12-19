@@ -65,11 +65,11 @@ pub fn diagnostics_clear() {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    /// The log is process-wide, so tests that switch it must not overlap.
-    static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    /// The log is process-wide, so tests that switch it must not overlap (shared with other modules' tests).
+    pub(crate) static LOG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn the_header_names_the_app_and_nothing_about_the_pedal() {

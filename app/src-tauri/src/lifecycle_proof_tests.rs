@@ -166,6 +166,11 @@ fn recorded() -> (Session, Arc<Mutex<Vec<String>>>, Arc<AtomicBool>) {
 /// idle while the backend still holds the pedal.
 #[test]
 fn disconnect_during_connect_leaves_no_live_session() {
+    let _log = crate::diagnostics::tests::LOG_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    stomp_core::diag::clear();
+    stomp_core::diag::set_enabled(true);
     let state = Arc::new(AppState::default());
     let (entered_tx, entered_rx) = mpsc::channel();
     let (release_tx, release_rx) = mpsc::channel::<()>();
@@ -187,6 +192,11 @@ fn disconnect_during_connect_leaves_no_live_session() {
         state.0.lock().unwrap().is_none(),
         "a session was published after the user disconnected"
     );
+    // and the log says why the connection went away
+    let log = stomp_core::diag::report("test");
+    stomp_core::diag::set_enabled(false);
+    stomp_core::diag::clear();
+    assert!(log.contains("connected, but dropped"), "{log}");
 }
 
 /// Guard: reconnecting straight after a disconnect works, and connect closes the session it replaces.

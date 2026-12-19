@@ -26,6 +26,7 @@ import { PEDAL_CAPABILITIES, pedalEdit, pedalModel } from "./device/pedal";
 import type { ChainEdit } from "./device/edit";
 import type { Capabilities, DeviceModel } from "./device/types";
 import { KNOB_CONTROLLERS } from "./live";
+import { USED_HOLDERS } from "./presetUse";
 import { TunerLive, type View } from "./tunerlive.svelte";
 export { hardwareWritable } from "./policy";
 const POLL_MS = 1500;
@@ -318,6 +319,8 @@ export class AppStore {
   /** The step a connect is on and how much of the pedal's reply has arrived, from the desktop app's events. */
   connectStage = $state("");
   connectBytes = $state(0);
+  /** The pedal was found and the system is making the link (slow over Bluetooth on macOS); cleared by the next stage. */
+  connectLinking = $state(false);
   /** `Date.now()` of the last sign of life from the pedal's side, so the screen can say when it goes quiet. */
   connectHeard = $state(0);
 
@@ -362,6 +365,7 @@ export class AppStore {
     this.error = "";
     this.connectStage = "";
     this.connectBytes = 0;
+    this.connectLinking = false;
     this.connectHeard = Date.now();
     const off = await api
       .onConnectProgress((p) => {
@@ -369,7 +373,9 @@ export class AppStore {
         if (p.stage !== undefined) {
           this.connectStage = p.stage;
           this.connectBytes = 0;
+          this.connectLinking = false;
         }
+        if (p.linking) this.connectLinking = true;
         if (p.bytes !== undefined) this.connectBytes = p.bytes;
       })
       .catch(() => () => {});
@@ -404,6 +410,7 @@ export class AppStore {
         this.connectingSource = null;
         this.connectStage = "";
         this.connectBytes = 0;
+        this.connectLinking = false;
       }
     }
   }
@@ -646,8 +653,10 @@ export class AppStore {
    * with the slots, so it is dropped (the Models and IRs counts disappear) until the next connect reads it afresh.
    */
   #forgetPresetUse() {
-    const presets = this.tree?.get("root\\presets");
-    if (presets && "used" in presets.meta) { delete presets.meta.used; this.rev++; }
+    for (const path of USED_HOLDERS) {
+      const n = this.tree?.get(path);
+      if (n && "used" in n.meta) { delete n.meta.used; this.rev++; }
+    }
   }
 
   async selectPreset(name: string) {

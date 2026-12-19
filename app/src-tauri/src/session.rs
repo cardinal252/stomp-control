@@ -335,6 +335,9 @@ pub(crate) fn connect_blocking<R: Runtime>(
         stomp_core::progress::Progress::Stage(s) => {
             let _ = events.emit("connect-progress", serde_json::json!({ "stage": s }));
         }
+        stomp_core::progress::Progress::Linking => {
+            let _ = events.emit("connect-progress", serde_json::json!({ "linking": true }));
+        }
         stomp_core::progress::Progress::Bytes(n) => {
             if let Ok(mut t) = last_bytes.lock() {
                 if t.elapsed() >= Duration::from_millis(150) {
@@ -412,6 +415,11 @@ pub(crate) fn connect_with(
         .compare_exchange(mine, mine + 1, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
+        // Say so: a log once showed two Bluetooth connects closing 1 ms after they finished, with no reason given.
+        stomp_core::diag::log(
+            "conn",
+            "connected, but dropped: a disconnect or another connect came while it was opening",
+        );
         return Err("the connection was cancelled".to_string());
     }
     *slot = Some(session);

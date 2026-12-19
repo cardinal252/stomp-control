@@ -175,6 +175,12 @@ describe("pedal rows", () => {
     await store.movePreset(filled[0], names.findIndex((n) => !n));
     await waitFor(() => expect(screen.queryAllByTestId("mm-used-by")).toEqual([]));
     expect("used" in store.tree!.get("root\\presets")!.meta).toBe(false);
+    // a Core keeps it on root\\app\\preset: dropped from there as well
+    const pick = store.tree!.get("root\\app\\preset")!;
+    expect(pick).toBeTruthy();
+    pick.meta.used = { "root\\app\\amp\\model": [] };
+    await store.movePreset(filled[1] ?? 1, filled[0]);
+    expect("used" in pick.meta).toBe(false);
     // saving the active preset drops it too
     store.tree!.get("root\\presets")!.meta.used = { "root\\app\\amp\\model": [] };
     await store.savePreset();

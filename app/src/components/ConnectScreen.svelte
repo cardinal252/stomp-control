@@ -121,7 +121,8 @@
     <p class="dim small status" role="status" data-testid="connect-status">
       {#if busy && store.connectStage}
         <span data-testid="connect-stage">{t("connect.stage", { stage: store.connectStage })}{#if received} <span class="rx">{received}</span>{/if}</span>
-        {#if quiet && store.connectBytes > 0}<span data-testid="connect-quiet">{t("connect.quiet")}</span>
+        {#if store.connectLinking && store.connectBytes === 0}<span data-testid="connect-linking">{t("connect.linking")}</span>
+        {:else if quiet && store.connectBytes > 0}<span data-testid="connect-quiet">{t("connect.quiet")}</span>
         {:else if slow && store.connectBytes === 0}{t("connect.stillLooking")}{/if}
       {:else if busy}{connectingText(store.connectingSource)} {slow ? t("connect.stillLooking") : t("connect.fewSeconds")}{/if}
     </p>

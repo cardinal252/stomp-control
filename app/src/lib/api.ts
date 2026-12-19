@@ -75,7 +75,8 @@ export async function unitReportData(source: Source, address?: string): Promise<
 }
 
 /** What a connect in progress is doing: a new step (`stage`) or bytes of the current reply received so far (`bytes`). */
-export type ConnectProgress = { stage?: string; bytes?: number };
+/** `linking`: the pedal was found and the system is making the link (slow over Bluetooth); ends with the next stage. */
+export type ConnectProgress = { stage?: string; bytes?: number; linking?: boolean };
 
 /** Listen for `connect-progress` events (desktop app only); returns the function that stops listening. */
 export async function onConnectProgress(cb: (p: ConnectProgress) => void): Promise<() => void> {

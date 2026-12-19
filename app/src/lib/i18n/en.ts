@@ -69,6 +69,7 @@ const base = {
   "connect.stage": "{stage}…",
   "connect.quiet": "Nothing has arrived for a few seconds; still waiting.",
   "connect.stillLooking": "Still looking: check the pedal is on and not connected to another app. This can take up to 30 seconds.",
+  "connect.linking": "Found the pedal. Setting up the Bluetooth link can take up to 30 seconds, so please wait.",
   "connect.overUsb": "Connecting over USB…",
   "connect.overBle": "Connecting over Bluetooth…",
   "connect.overWifi": "Connecting over Wi-Fi…",
