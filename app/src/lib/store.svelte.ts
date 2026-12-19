@@ -321,6 +321,9 @@ export class AppStore {
   connectBytes = $state(0);
   /** The pedal was found and the system is making the link (slow over Bluetooth on macOS); cleared by the next stage. */
   connectLinking = $state(false);
+  /** The pedal was found during this connect (set with `connectLinking`, kept until the connect ends): from then on
+   *  the screen never says "still looking". */
+  connectFound = $state(false);
   /** `Date.now()` of the last sign of life from the pedal's side, so the screen can say when it goes quiet. */
   connectHeard = $state(0);
 
@@ -366,6 +369,7 @@ export class AppStore {
     this.connectStage = "";
     this.connectBytes = 0;
     this.connectLinking = false;
+    this.connectFound = false;
     this.connectHeard = Date.now();
     const off = await api
       .onConnectProgress((p) => {
@@ -375,7 +379,7 @@ export class AppStore {
           this.connectBytes = 0;
           this.connectLinking = false;
         }
-        if (p.linking) this.connectLinking = true;
+        if (p.linking) { this.connectLinking = true; this.connectFound = true; }
         if (p.bytes !== undefined) this.connectBytes = p.bytes;
       })
       .catch(() => () => {});
@@ -411,6 +415,7 @@ export class AppStore {
         this.connectStage = "";
         this.connectBytes = 0;
         this.connectLinking = false;
+        this.connectFound = false;
       }
     }
   }
