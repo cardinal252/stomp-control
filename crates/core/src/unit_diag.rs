@@ -130,7 +130,16 @@ pub fn describe(unit: &Tree, reference: &Tree) -> Vec<String> {
         .filter(|n| reference.get(&n.path).is_none())
         .collect();
     // a line the unit sent but that could not be read is listed as skipped above, not again as missing
-    let absent = |path: &str| unit.get(path).is_none() && !unit.skipped().iter().any(|s| s == path);
+    // (nor what would sit under it)
+    let absent = |path: &str| {
+        unit.get(path).is_none()
+            && !unit.skipped().iter().any(|s| {
+                path == s
+                    || path
+                        .strip_prefix(s.as_str())
+                        .is_some_and(|rest| rest.starts_with('\\'))
+            })
+    };
     // a missing branch is listed once, at its top
     let missing: Vec<&Node> = reference
         .iter()
@@ -178,7 +187,8 @@ root\\settings\\misc\\headp:{\"type\":\"enum\",\"desc\":\"Headphones\",\"options
 root\\settings\\misc\\headp\\x:{\"type\":\"float\",\"desc\":\"X\",\"min\":0,\"max\":1,\"value\":0}\r\n\
 root\\sys:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"System\",\"value\":\"\"}\r\n\
 root\\sys\\_name:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Name\",\"value\":\"StompStation PRO\"}\r\n\
-root\\assign1:{\"type\":\"item\",\"item_type\":\"assign\",\"desc\":\"Assign 1\",\"value\":\"0_2\"}\r\n";
+root\\assign1:{\"type\":\"item\",\"item_type\":\"assign\",\"desc\":\"Assign 1\",\"value\":\"0_2\"}\r\n\
+root\\assign1\\src:{\"type\":\"float\",\"desc\":\"Src\",\"min\":0,\"max\":1,\"value\":0}\r\n";
 
     const CORE: &str = "root:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"\",\"value\":\"\"}\r\n\
 root\\app:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Application\",\"value\":\"\"}\r\n\

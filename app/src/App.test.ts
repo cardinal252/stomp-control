@@ -67,21 +67,34 @@ describe("connect screen", () => {
     store.connectStage = "";
     await waitFor(() => expect(screen.getByTestId("connect-status").textContent?.trim()).toBe(""));
   });
-  it("says the pedal was found while the Bluetooth link is being made, not that it is still looking", async () => {
-    render(App);
-    store.status = "connecting";
-    store.connectingSource = "ble";
-    store.connectStage = "Found StompStation CORE, connecting";
-    store.connectBytes = 0;
-    store.connectLinking = true;
-    store.connectHeard = Date.now();
-    await waitFor(() => expect(screen.getByTestId("connect-linking").textContent).toContain("Found the pedal"));
-    expect(screen.getByTestId("connect-status").textContent).not.toContain("Still looking");
-    store.connectLinking = false; // the next stage clears it
-    await waitFor(() => expect(screen.queryByTestId("connect-linking")).toBeNull());
-    store.status = "idle";
-    store.connectingSource = null;
-    store.connectStage = "";
+  it("says the pedal was found while the Bluetooth link is being made, and never 'still looking' after that", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(App);
+      store.status = "connecting";
+      store.connectingSource = "ble";
+      store.connectStage = "Looking for the pedal over Bluetooth";
+      store.connectBytes = 0;
+      store.connectHeard = Date.now();
+      await vi.advanceTimersByTimeAsync(7000); // past the 6 s "still looking" point
+      await waitFor(() => expect(screen.getByTestId("connect-status").textContent).toContain("Still looking"));
+      store.connectStage = "Found StompStation CORE, connecting";
+      store.connectLinking = true;
+      store.connectFound = true;
+      await waitFor(() => expect(screen.getByTestId("connect-linking").textContent).toContain("Found the pedal"));
+      expect(screen.getByTestId("connect-status").textContent).not.toContain("Still looking");
+      // the link is made: the next stage clears the linking text, and "still looking" does not come back
+      store.connectStage = "Connected, setting up the link";
+      store.connectLinking = false;
+      await waitFor(() => expect(screen.queryByTestId("connect-linking")).toBeNull());
+      expect(screen.getByTestId("connect-status").textContent).not.toContain("Still looking");
+    } finally {
+      store.status = "idle";
+      store.connectingSource = null;
+      store.connectStage = "";
+      store.connectFound = false;
+      vi.useRealTimers();
+    }
   });
   describe("scan on open (desktop app)", () => {
     const calls: [string, any][] = [];
