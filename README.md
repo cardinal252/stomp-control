@@ -42,6 +42,12 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.16
+
+- **Which presets use each capture or IR**, and a warning for presets whose capture or IR is no longer on the pedal ([Captures and IRs](docs/guide/models-irs.md#captures-and-irs-tone3000)). Needs a PRO on firmware 2.5.3.
+- **Firmware 2.5.3:** the amp and drive show one model picker again; Parametric NAM's own parameters are not shown yet.
+- Diagnostics and unit reports explain more about units the app does not know yet.
+
 ## New in 0.9.15
 
 - **Several pedals at once** ([Several pedals](docs/guide/presets-library.md#several-pedals)): up to 8 over USB, Wi-Fi or Bluetooth, with a pedals menu to switch, add and remove them. Each keeps its own presets and setlists; the Library and effect templates are shared.

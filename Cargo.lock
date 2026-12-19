@@ -3675,7 +3675,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "stomp-core"
-version = "0.9.15"
+version = "0.9.16"
 dependencies = [
  "btleplug",
  "flate2",
@@ -3692,7 +3692,7 @@ dependencies = [
 
 [[package]]
 name = "stompctl"
-version = "0.9.15"
+version = "0.9.16"
 dependencies = [
  "serde_json",
  "stomp-core",
@@ -3700,14 +3700,14 @@ dependencies = [
 
 [[package]]
 name = "stompmidi"
-version = "0.9.15"
+version = "0.9.16"
 dependencies = [
  "midir",
 ]
 
 [[package]]
 name = "stompsim"
-version = "0.9.15"
+version = "0.9.16"
 dependencies = [
  "serde_json",
  "stomp-core",
@@ -3716,7 +3716,7 @@ dependencies = [
 
 [[package]]
 name = "stompstation-control"
-version = "0.9.15"
+version = "0.9.16"
 dependencies = [
  "base64 0.23.1",
  "block2",
