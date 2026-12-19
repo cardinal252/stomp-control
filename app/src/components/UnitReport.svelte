@@ -25,7 +25,7 @@
       const d = await unitReportData(via, via === "wifi" ? address : undefined);
       const tree = new Tree(d.nodes);
       const info = { name: d.name, version: d.version };
-      return { text: buildUnitReport({ ...base, tree, source: d.source, info, problems: d.problems, skipped: d.skipped }), file: reportFileName(tree, info) };
+      return { text: buildUnitReport({ ...base, tree, source: d.source, info, problems: d.problems, skipped: d.skipped, skipReasons: d.skip_reasons }), file: reportFileName(tree, info) };
     }
     const tree = store.tree;
     if (!tree) throw new Error(t("prefs.report.none"));

@@ -44,6 +44,16 @@ describe("unit report", () => {
     expect(text).toContain("settings\\misc\\out_mode"); // listed as missing from this fake unit
   });
 
+  it("says why each skipped line could not be read, and leaves out secret paths", () => {
+    const skipped = ["root\\assign1", "root\\sys\\key"];
+    const skipReasons = ['expected `,` or `}` in "value", column 40 of 90', "EOF while parsing a string, column 9 of 9"];
+    const text = buildUnitReport({ tree: tree(), source: "usb", skipped, skipReasons });
+    expect(text).toContain('- root\\assign1: expected `,` or `}` in "value", column 40 of 90');
+    expect(text).not.toContain("- root\\sys\\key");
+    // reasons that do not line up fall back to the paths alone
+    expect(buildUnitReport({ tree: tree(), source: "usb", skipped, skipReasons: [] })).toContain("(paths only): root\\assign1");
+  });
+
   it("keeps 'nothing set' visible and treats an odd licence value as a key", () => {
     expect(safeValue({ path: "root\\sys\\pwd", value: "" })).toBe("");
     expect(safeValue({ path: "root\\sys\\pwd", value: "x" })).toBe(REDACTED);

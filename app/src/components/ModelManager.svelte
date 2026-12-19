@@ -6,7 +6,8 @@
   import { hardwareBlock } from "../lib/policy";
   import { isModelPicker } from "../lib/model";
   import { pathLabel } from "../lib/snapshot";
-  import { t } from "../lib/i18n.svelte";
+  import { t, tn } from "../lib/i18n.svelte";
+  import { presetsUsing, presetUseList, presetsWithMissing } from "../lib/presetUse";
 
   const LISTS = $derived<[ListTab, string][]>([["favorites", t("library.mm.favorites")], ["created", t("library.mm.created")], ["downloaded", t("library.mm.downloaded")]]);
   const PEDAL_LISTS = $derived([["root\\nam_amp", t("library.mm.ampModels")], ["root\\nam_drive", t("library.mm.driveModels")], ["root\\ir_list", t("library.mm.irs")]] as const);
@@ -173,6 +174,7 @@
           {@const cands = models.bulkCandidates(bkind)}
           {@const tg = targetFor(listPath)}
           {@const q = models.filter.trim().toLowerCase()}
+          {@const missing = (void store.rev, presetsWithMissing(store.tree, listPath))}
           <div class="bar">
             <input type="search" class="libfilter grow" placeholder={t("library.mm.filterPlaceholder")} aria-label={t("library.mm.filterLabel")} data-testid="mm-filter" bind:value={models.filter} />
             <button type="button" class="pill-btn" data-testid="mm-import" disabled={models.importing} onclick={() => models.importFiles()}>{models.importing ? t("library.mm.importing") : t("library.mm.import")}</button>
@@ -292,6 +294,13 @@
             <section class="pane" data-testid="mm-pane-pedal" aria-label={t("library.mm.tabPedal")}>
               <div class="sechead"><h3>{p.label} <span class="muted small" data-testid="mm-slots">{t("library.mm.slotsUsed", { used: p.used.length, total: p.slots.length })}</span></h3></div>
               {#if p.slots.length}<div class="cap" role="progressbar" aria-label={p.label} aria-valuemin="0" aria-valuemax={p.slots.length} aria-valuenow={p.used.length} data-testid="mm-cap"><div class:full={p.used.length >= p.slots.length} style:width="{Math.round((100 * p.used.length) / p.slots.length)}%"></div></div>{/if}
+              {#if missing?.length}
+                <details class="note missing" data-testid="mm-missing">
+                  <summary>{tn(kind === "ir" ? "library.mm.missingIrs" : "library.mm.missingModels", missing.length)}</summary>
+                  <p class="muted small">{t("library.mm.missingHint")}</p>
+                  <ul>{#each missing as m (`${m.index}:${m.model}`)}<li data-testid="mm-missing-item">{t("library.mm.missingItem", { preset: `${m.label} ${m.name}`, model: m.model })}</li>{/each}</ul>
+                </details>
+              {/if}
               {#if (pickers[listPath] ?? []).length > 1}
                 <label class="f usein"><span>{t("library.mm.useIn")}</span>
                   <select data-testid="mm-use-target" value={tg?.path} onchange={(e) => (useTarget[listPath] = e.currentTarget.value)}>{#each pickers[listPath] as x (x.path)}<option value={x.path}>{x.label}</option>{/each}</select>
@@ -302,7 +311,7 @@
                   {#if n ? n.toLowerCase().includes(q) : !q}
                     {@const key = `${listPath}:${k}`}
                     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                    <li class:emptyrow={!n} class:dropok={(!n && !!models.dragId && over === key) || (!!models.pedalDrag && models.pedalDrag.list === listPath && over === key)} class:dragging={models.pedalDrag?.list === listPath && models.pedalDrag.slot === k} data-testid={n ? "mm-pedal-row" : "mm-pedal-empty"}
+                    <li class:emptyrow={!n} class:renaming={models.rename?.list === listPath && models.rename.slot === k} class:dropok={(!n && !!models.dragId && over === key) || (!!models.pedalDrag && models.pedalDrag.list === listPath && over === key)} class:dragging={models.pedalDrag?.list === listPath && models.pedalDrag.slot === k} data-testid={n ? "mm-pedal-row" : "mm-pedal-empty"}
                       draggable={!!n && !editBlock && !models.pedalBusy && !models.rename}
                       ondragstart={(e) => { if (!n) return; models.pedalDrag = { list: listPath, slot: k }; if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", n); } }}
                       ondragend={() => { models.pedalDrag = null; over = ""; }}
@@ -312,15 +321,17 @@
                       {#if n}<span class="grip" aria-hidden="true" title={editBlock ?? t("library.mm.dragToMove")}>⠿</span>{/if}
                       <span class="no" title={t("library.mm.slot")}>{k + 1}</span>
                       {#if n}
+                        {@const uses = (void store.rev, presetsUsing(store.tree, listPath, n))}
                         {#if models.rename && models.rename.list === listPath && models.rename.slot === k}
                           {@const r = models.rename}
                           <input class="nm renamein" type="text" maxlength="32" aria-label={t("library.mm.renameTo")} placeholder={t("library.mm.renameTo")} data-testid="mm-rename-input" bind:value={r.name} onkeydown={(e) => { if (e.key === "Enter") models.renameNow(); else if (e.key === "Escape") { e.stopPropagation(); models.rename = null; } }} />
                           <button type="button" class="pill-btn primary" disabled={models.pedalBusy || !r.name.trim()} data-testid="mm-rename-go" onclick={() => models.renameNow()}>{t("library.mm.rename")}</button>
                           <button type="button" class="pill-btn" data-testid="mm-rename-cancel" onclick={() => { models.rename = null; }}>{t("library.mm.cancel")}</button>
+                          {#if uses?.length}<span class="usedby rn" data-testid="mm-used-by" title={presetUseList(uses, 20)}>{tn("library.mm.usedBy", uses.length)}</span>{/if}
                         {:else}
-                        <span class="nm">{n}</span>
+                        <span class="nm">{n}{#if uses?.length}<span class="usedby" data-testid="mm-used-by" title={presetUseList(uses, 20)}>{tn("library.mm.usedBy", uses.length)}</span>{/if}</span>
                         {#if models.confirmPedalDelete === key}
-                          <span class="muted small ask">{t("library.mm.pedalDeleteAsk", { name: n })}</span>
+                          <span class="muted small ask" data-testid="mm-pedal-delete-ask">{uses?.length ? tn("library.mm.pedalDeleteUsed", uses.length, { name: n, list: presetUseList(uses) }) : t("library.mm.pedalDeleteAsk", { name: n })}</span>
                           <button type="button" class="pill-btn danger" disabled={models.pedalBusy} data-testid="mm-pedal-delete-yes" onclick={() => models.deleteOnPedal(listPath, k)}>{t("library.delete")}</button>
                           <button type="button" class="pill-btn" data-testid="mm-pedal-delete-no" onclick={() => { models.confirmPedalDelete = null; }}>{t("library.keep")}</button>
                         {:else}
@@ -452,6 +463,14 @@
   .libfilter { width: 100%; margin-bottom: 4px; }
   .bar .libfilter { margin: 0; flex: 1 1 auto; width: auto; min-width: 0; height: 36px; }
   .onpedal { font-size: 12px; color: var(--color-success); }
+  /* under the model's name, so it never takes the name's width */
+  .slots.table li.renaming { flex-wrap: wrap; }
+  .missing { margin: 4px 0 8px; font-size: 13px; }
+  .missing summary { cursor: pointer; color: var(--color-warning); font-weight: 600; }
+  .missing ul { margin: 6px 0 0; padding-left: 18px; }
+  .missing p { margin: 6px 0 0; }
+  .usedby.rn { flex-basis: 100%; padding-left: 58px; margin-top: -6px; }
+  .usedby { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
   .tagrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
   .tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--color-track); }
   .tagin { height: 28px; flex: 1 1 160px; min-width: 120px; border-radius: var(--radius-control); border: 0; background: var(--fill); color: var(--color-text); font: inherit; font-size: 12px; padding: 0 8px; }

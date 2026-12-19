@@ -66,7 +66,7 @@ export async function connect(source: Source, address?: string): Promise<Snapsho
 }
 
 /** What the unit says about itself, read once for the start screen's unit report without connecting the app to it. */
-export interface UnitReportData { source: Source; name: string; version: string; nodes: RawNode[]; skipped: string[]; problems: string[] }
+export interface UnitReportData { source: Source; name: string; version: string; nodes: RawNode[]; skipped: string[]; skip_reasons?: string[]; problems: string[] }
 
 /** Desktop app only. Refused while a unit is connected (a unit takes one connection). */
 export async function unitReportData(source: Source, address?: string): Promise<UnitReportData> {

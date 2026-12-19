@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fx from "../../public/tree.json";
-import { Tree, blockParams, chainSlots, currentPreset, footswitchCount, formatFloat, isCoreUnit, isBlockOn, isEditable, isModelPicker, isProtectedPath, modelOptions, presetLabel, presetList, sliderPos, validateModel, validateWrite, valueFromPos } from "./model";
+import { Tree, blockParams, hiddenByModelType, chainSlots, currentPreset, footswitchCount, formatFloat, isCoreUnit, isBlockOn, isEditable, isModelPicker, isProtectedPath, modelOptions, presetLabel, presetList, sliderPos, validateModel, validateWrite, valueFromPos } from "./model";
 
 const tree = () => new Tree(fx.nodes as any);
 
@@ -249,6 +249,26 @@ describe("model edge cases", () => {
     expect(() => validateModel(t, "root\\none", "x")).toThrow("node not found");
     expect(() => validateModel(t, "root\\app\\f", "x")).toThrow("not a model picker");
     expect(() => validateModel(t, "root\\app\\p", "x")).toThrow("unknown model");
+  });
+  it("offers only the model picker the block's type uses (firmware 2.5.3 amp, drive and Dual Amp)", () => {
+    const amp = (type: string) => bare([
+      ["root\\app\\amp", { desc: "Amp", type: "item", item_type: "block" }],
+      ["root\\app\\amp\\model", { desc: "Model (1)", type: "plist", ref: "root\\nam_amp" }],
+      ["root\\app\\amp\\pmodel", { desc: "Model", type: "plist", ref: "root\\pnam_list", style: "visible:false;" }],
+      ["root\\app\\amp\\type", { desc: "Type", type: "enum", options: ["NAM", "Parametric NAM"], value: type }],
+      ["root\\app\\amp\\p1", { desc: "Parameter 1", type: "pfloat", min: 0, max: 1 }],
+      ["root\\app\\amp\\nam2", { desc: "Dual Amp", type: "item", item_type: "hfolder" }],
+      ["root\\app\\amp\\nam2\\model", { desc: "Model (2)", type: "plist", ref: "root\\nam_amp" }],
+      ["root\\app\\amp\\nam2\\pmodel", { desc: "Model", type: "plist", ref: "root\\pnam_list" }],
+      ["root\\app\\amp\\nam2\\type", { desc: "Type", type: "enum", options: ["NAM", "Parametric NAM"], value: "Parametric NAM" }],
+    ]);
+    const nam = blockParams(amp("NAM"), "root\\app\\amp");
+    expect(nam.params.map((n) => n.name)).toEqual(["model", "type"]); // the pfloat has no control yet
+    expect(nam.groups[0].params.map((n) => n.name)).toEqual(["pmodel", "type"]); // the Dual Amp has its own type
+    expect(blockParams(amp("Parametric NAM"), "root\\app\\amp").params.map((n) => n.name)).toEqual(["pmodel", "type"]);
+    // a unit without the type switch (firmware before 2.5.3, Core) keeps its picker
+    const old = bare([["root\\app\\amp\\model", { type: "plist", ref: "root\\nam_amp" }]]);
+    expect(hiddenByModelType(old, old.get("root\\app\\amp\\model")!)).toBe(false);
   });
   it("builds block parameter trees, skipping on_off and unknown child types", () => {
     const t = bare([
