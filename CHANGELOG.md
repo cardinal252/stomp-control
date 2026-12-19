@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.17 - 2026-12-19
+
 ### Added
 - **StompStation Core: "Used by N presets" and the missing-capture warning** in Captures and IRs, as on a PRO with firmware 2.5.3. The Core reports the same list in another place, which the app now reads too. Read from a Core 1.0.8 unit report; not yet seen in the app on a Core.
 
