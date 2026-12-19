@@ -78,11 +78,19 @@ describe("pedals", () => {
     mod.store.busy = false;
   });
 
-  it("closes a pedal (never the first) and goes back to the first", async () => {
+  it("removes a pedal on screen, keeps the last one, and asks about unsaved edits first", async () => {
     const b = pedals.add()!;
     await b.connect("sim");
     const off = vi.spyOn(api, "disconnect");
-    expect(await pedals.remove("a")).toBe(false);
+    b.dirty = true;
+    pedals.activate("a");
+    const going = pedals.remove("b");
+    expect(mod.store).toBe(b); // shown so the question is about the pedal you can see
+    await vi.waitFor(() => expect(b.prompt).not.toBeNull());
+    b.answerPrompt("cancel");
+    expect(await going).toBe(false);
+    expect(pedals.list).toHaveLength(2);
+    b.dirty = false;
     expect(await pedals.remove("b")).toBe(true);
     expect(off).toHaveBeenCalled();
     expect(pedals.list).toEqual([first]);

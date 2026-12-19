@@ -1433,12 +1433,13 @@ class Pedals {
   active = $state(DEFAULT_UNIT);
   get(unit: string): AppStore | undefined { return this.list.find((p) => p.unit === unit); }
   get canAdd() { return this.list.length < MAX_PEDALS; }
-  /** A slot for another pedal, put on screen (its connect screen shows until it is connected). */
+  /** A slot for another pedal, put on screen (its connect screen shows until it is connected). Takes the lowest free
+   *  slot, so a removed pedal 1 comes back first. */
   add(): AppStore | null {
     const unit = UNIT_IDS.find((u) => !this.get(u));
     if (!unit) return null;
     const p = new AppStore(unit);
-    this.list = [...this.list, p];
+    this.list = [...this.list, p].sort((x, y) => x.unit.localeCompare(y.unit));
     this.activate(unit);
     return p;
   }
@@ -1452,17 +1453,15 @@ class Pedals {
     this.active = unit;
     p.reloadPrefs();
   }
-  /** Close a pedal's slot (never the first one): asks about unsaved edits, then disconnects it. */
+  /** Remove a pedal: disconnects it and drops its slot. Any pedal can go while another stays open; the last one is
+   *  disconnected from its own screen instead. Unsaved edits are shown on that pedal's screen and asked about first. */
   async remove(unit: string): Promise<boolean> {
     const p = this.get(unit);
-    if (!p || unit === DEFAULT_UNIT) return false;
-    if (unit === this.active) {
-      if (!(await p.confirmDiscard("disconnect"))) return false;
-      this.activate(DEFAULT_UNIT);
-    } else if (p.dirty) {
-      this.activate(unit);
-      return false; // let the user see and decide
-    }
+    if (!p || this.list.length < 2) return false;
+    if (p.dirty && unit !== this.active) this.activate(unit);
+    if (store.busy) { store.notice = t("chrome.pedals.busy"); return false; }
+    if (!(await p.confirmDiscard("disconnect"))) return false;
+    if (unit === this.active) this.activate(this.list.find((x) => x !== p)!.unit);
     await p.disconnect();
     this.list = this.list.filter((x) => x !== p);
     return true;

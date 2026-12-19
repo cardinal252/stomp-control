@@ -189,9 +189,12 @@ export const csChrome: Record<keyof typeof enChrome, string> = {
   "chrome.pedals.numbered": "{name} (pedál {n})",
   "chrome.pedals.choose": "Pedál na obrazovce",
   "chrome.pedals.add": "Přidat další pedál",
-  "chrome.pedals.close": "Zavřít tento pedál",
-  "chrome.pedals.offline": "{name} (nepřipojeno)",
   "chrome.pedals.busy": "Před přepnutím pedálu počkejte na dokončení probíhající operace.",
+  "chrome.pedals.menu": "Pedály: na obrazovce je {pedal}",
+  "chrome.pedals.connected": "Připojeno",
+  "chrome.pedals.notConnected": "Nepřipojeno",
+  "chrome.pedals.remove": "Odebrat {pedal}",
+  "chrome.pedals.max": "Nejvýše {n} pedálů",
   "chrome.pedals.dirtySkipped": "{pedal} má neuložené změny, proto se jeho preset nezměnil. Uložte je nebo zahoďte na jeho obrazovce.",
 };
 
