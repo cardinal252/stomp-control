@@ -42,6 +42,12 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.15
+
+- **Several pedals at once** ([Several pedals](docs/guide/presets-library.md#several-pedals)): up to 8 over USB, Wi-Fi or Bluetooth, with a pedals menu to switch, add and remove them. Each keeps its own presets and setlists; the Library and effect templates are shared.
+- **MIDI bridge rules per pedal**, and **rig setlists** where one song chooses a preset on every pedal.
+- Tried with simulated pedals on macOS only; not yet with two real pedals.
+
 ## New in 0.9.14
 
 - **Setlist actions in the MIDI bridge** ([MIDI control](docs/guide/settings-midi.md#midi-control)): a footswitch, note or program change can go to the next, previous, first or last song, to song or setlist N, or to the song matching a program change. Tested with the simulator and a loopback MIDI port; not yet with a real controller or on a pedal.

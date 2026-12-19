@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.9.15 - 2026-12-19
+
+### Added
+- **Several pedals at once** ([guide](docs/guide/presets-library.md#several-pedals)): up to 8, each over its own USB, Wi-Fi or Bluetooth connection (one at a time over Bluetooth). The square **+** at the top right adds a pedal; with two or more it becomes a pedals menu to switch between them, remove any of them, or add another. Each pedal keeps its own presets, edits, undo history and setlists; the Library, effect templates and MIDI bridge rules are shared, so a snapshot or template kept from one pedal can be applied on another. The same pedal cannot be opened twice, and two pedals with the same name show their number.
+- **MIDI bridge rules per pedal** ([guide](docs/guide/settings-midi.md#midi-control)): with several pedals open, each rule names the pedal it moves or whose setlists it steps; one CC can drive several pedals. Rules files carry the pedal.
+- **Rig setlists:** a setlist song can choose a preset on each other connected pedal; playing the song switches them all at once. A pedal that is not connected, lacks the preset or has unsaved edits is left as it is, and the screen says why. Setlist files carry the choices.
+
+### Changed
+- **Setlists are kept per unit**, so two pedals of the same model no longer share one list. Each unit starts from the setlists you had for its model the first time it connects after updating.
+- Stepping through a setlist goes by song rather than by preset name, so a setlist that uses one preset twice lands on the right song.
+
+Tried with simulated pedals on macOS only: not yet with two real pedals at once, a Bluetooth pedal alongside others, or on Windows, Linux, iPad or Android.
+
 ## 0.9.14 - 2026-12-18
 
 ### Added
