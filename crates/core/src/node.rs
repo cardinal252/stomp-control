@@ -153,12 +153,73 @@ impl Node {
     }
 }
 
+/// Why a line's JSON did not parse, for the diagnostics log: the parser's fixed message, the key it was in and the
+/// position. Never the line's text, which can hold leftover memory or a value. A key is named only when it looks
+/// like a key (lower-case letters, digits and `_`); the position is in the text after any repair by `lenient_json`.
+pub fn json_fault(e: &serde_json::Error, json: &str) -> String {
+    use serde_json::error::Category;
+    let what = match e.classify() {
+        Category::Syntax | Category::Eof => {
+            let m = e.to_string();
+            m.split(" at line ")
+                .next()
+                .unwrap_or("syntax error")
+                .to_string()
+        }
+        Category::Data => "unexpected data".into(),
+        Category::Io => "read error".into(),
+    };
+    let key = key_at(json, e.column())
+        .map(|k| format!(" in \"{k}\""))
+        .unwrap_or_default();
+    format!(
+        "{what}{key}, column {} of {}",
+        e.column(),
+        json.chars().count()
+    )
+}
+
+/// The top-level key whose value holds character `col` (1-based) of `json`, when it is a plain identifier.
+fn key_at(json: &str, col: usize) -> Option<String> {
+    let (mut in_str, mut esc, mut depth) = (false, false, 0i32);
+    let (mut cur, mut last_str, mut key) = (String::new(), String::new(), None::<String>);
+    for c in json.chars().take(col.saturating_sub(1)) {
+        if in_str {
+            match (esc, c) {
+                (true, _) => esc = false,
+                (false, '\\') => esc = true,
+                (false, '"') => {
+                    in_str = false;
+                    last_str = std::mem::take(&mut cur);
+                }
+                _ if cur.len() <= 32 => cur.push(c),
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => in_str = true,
+            '{' | '[' => depth += 1,
+            '}' | ']' => depth -= 1,
+            ':' if depth == 1 => key = Some(std::mem::take(&mut last_str)),
+            _ => {}
+        }
+    }
+    key.filter(|k| {
+        !k.is_empty()
+            && k.len() <= 24
+            && k.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    })
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Tree {
     nodes: Vec<Node>,
     index: HashMap<String, usize>,
     children: HashMap<String, Vec<usize>>,
     skipped: Vec<String>,
+    skip_reasons: Vec<String>,
 }
 
 impl Tree {
@@ -173,7 +234,11 @@ impl Tree {
                 Ok(n) => t.upsert(n),
                 // The pedal reports leftover memory for some unused nodes (seen in the unused global controllers'
                 // `src` and `lnk`), which can break the line's JSON. One such line must not lose the whole tree.
-                Err(Error::Json(_)) => t.skipped.push(split_path_json(line).0.to_string()),
+                Err(Error::Json(e)) => {
+                    let (path, json) = split_path_json(line);
+                    t.skipped.push(path.to_string());
+                    t.skip_reasons.push(json_fault(&e, json.unwrap_or("")));
+                }
                 Err(e) => return Err(e),
             }
         }
@@ -183,6 +248,11 @@ impl Tree {
     /// Paths of lines the device sent that were not valid JSON and were left out of the tree (never their content).
     pub fn skipped(&self) -> &[String] {
         &self.skipped
+    }
+
+    /// Why each line in [`Tree::skipped`] did not parse, in the same order (see [`json_fault`]).
+    pub fn skip_reasons(&self) -> &[String] {
+        &self.skip_reasons
     }
 
     /// Add a node, or replace the one at the same path in place (last one wins).
@@ -356,6 +426,11 @@ mod tests {
         let mut t = Tree::from_browse(frame).unwrap();
         assert_eq!(t.len(), 2);
         assert_eq!(t.skipped(), ["root\\b\\src"]);
+        // why it was skipped is said without its text
+        assert_eq!(
+            t.skip_reasons(),
+            ["expected `,` or `}` in \"value\", column 13 of 29"]
+        );
         // a read response with a bad line still applies the good ones
         let ch = t
             .apply_values_changes("root\\b\\src:{\"value\":\"x\"y\"}\r\nroot\\a:{\"value\":5}")

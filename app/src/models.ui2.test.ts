@@ -136,6 +136,56 @@ describe("pedal rows", () => {
     expect(models.rename).toBeNull();
   });
 
+  it("firmware 2.5.3: a model's row says how many presets use it, and so does the delete prompt", async () => {
+    store.setEditing(true);
+    const presets = store.tree!.get("root\\presets")!;
+    const amps = store.tree!.get("root\\nam_amp")!.value as string[];
+    const first = amps.find(Boolean)!;
+    const names = presets.value as string[];
+    const stored = names.flatMap((n, i) => (n ? [i] : [])).slice(0, 2);
+    const perPreset = names.map((_, i) => (stored.includes(i) ? first : ""));
+    presets.meta.used = { "root\\app\\amp\\model": perPreset };
+    await open("amp");
+    const row = rows()[0];
+    expect(within(row).getByTestId("mm-used-by").textContent).toBe("Used by 2 presets");
+    expect(within(row).getByTestId("mm-used-by").getAttribute("title")).toContain(names[stored[0]]);
+    expect(within(rows()[1]).queryByTestId("mm-used-by")).toBeNull();
+    await fireEvent.click(within(row).getByTestId("mm-pedal-delete"));
+    const ask = (await screen.findByTestId("mm-pedal-delete-ask")).textContent ?? "";
+    expect(ask).toContain(`“${first}” is used by 2 presets (`);
+    expect(ask).toContain(names[stored[1]]);
+    await fireEvent.click(screen.getByTestId("mm-pedal-delete-no"));
+    // still shown while renaming, on its own line under the name box
+    await fireEvent.click(within(rows()[0]).getByTestId("mm-pedal-rename"));
+    await screen.findByTestId("mm-rename-input");
+    expect(rows()[0].classList.contains("renaming")).toBe(true);
+    expect(within(rows()[0]).getByTestId("mm-used-by").textContent).toBe("Used by 2 presets");
+    await fireEvent.click(screen.getByTestId("mm-rename-cancel"));
+  });
+
+  it("without the 2.5.3 report a row says nothing about presets", async () => {
+    await open("amp");
+    expect(screen.queryAllByTestId("mm-used-by")).toEqual([]);
+    expect(screen.queryByTestId("mm-missing")).toBeNull();
+  });
+
+  it("flags stored presets that use a capture or IR the pedal no longer has", async () => {
+    const presets = store.tree!.get("root\\presets")!;
+    const names = presets.value as string[];
+    const [a, b] = names.flatMap((n, i) => (n ? [i] : []));
+    const amps = names.map((_, i) => (i === a || i === b ? "Gone Amp" : ""));
+    const irs = names.map(() => "");
+    presets.meta.used = { "root\\app\\amp\\model": amps, "root\\app\\ir\\ir": irs };
+    await open("amp");
+    const box = screen.getByTestId("mm-missing");
+    expect(box.querySelector("summary")!.textContent).toBe("2 presets use a capture that is not on the pedal");
+    const items = within(box).getAllByTestId("mm-missing-item").map((li) => li.textContent);
+    expect(items).toEqual([`01A ${names[a]}: “Gone Amp”`, `01B ${names[b]}: “Gone Amp”`]);
+    // the IR list has nothing missing, so no flag there
+    models.setKind("ir");
+    await waitFor(() => expect(screen.queryByTestId("mm-missing")).toBeNull());
+  });
+
   it("a pedal delete can be declined", async () => {
     store.setEditing(true);
     await open("amp");

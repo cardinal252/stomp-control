@@ -13,6 +13,8 @@ pub(crate) struct UnitReportData {
     pub(crate) nodes: Vec<NodeDto>,
     /// Paths of lines the unit sent that could not be read (never their content).
     pub(crate) skipped: Vec<String>,
+    /// Why each of `skipped` could not be read, in the same order: the parser's message, key and column, never the text.
+    pub(crate) skip_reasons: Vec<String>,
     /// What failed, in words, instead of the whole report failing.
     pub(crate) problems: Vec<String>,
 }
@@ -28,6 +30,7 @@ pub(crate) fn gather(source: &str, address: Option<&str>) -> Result<UnitReportDa
         version: String::new(),
         nodes: Vec::new(),
         skipped: Vec::new(),
+        skip_reasons: Vec::new(),
         problems: Vec::new(),
     };
     match client.info() {
@@ -43,6 +46,7 @@ pub(crate) fn gather(source: &str, address: Option<&str>) -> Result<UnitReportDa
         Ok(tree) => {
             out.nodes = snapshot_nodes(&tree);
             out.skipped = tree.skipped().to_vec();
+            out.skip_reasons = tree.skip_reasons().to_vec();
             if out.nodes.is_empty() {
                 out.problems.push("the unit sent no nodes".into());
             }

@@ -10,8 +10,8 @@ use crate::node::{Kind, Node, Tree};
 
 /// Most "only here" lines written for one connect; a unit unlike the PRO can differ in hundreds of nodes.
 pub const ONLY_HERE_MAX: usize = 150;
-/// Most "missing" lines written for one connect (top-most missing paths only).
-pub const MISSING_MAX: usize = 40;
+/// Most "missing" lines written for one connect (top-most missing paths only). A Core 1.0.8 lacks 55 branches.
+pub const MISSING_MAX: usize = 100;
 
 /// The type of a node in a few words, from its metadata only.
 pub fn shape(n: &Node) -> String {
@@ -27,13 +27,64 @@ pub fn shape(n: &Node) -> String {
         Kind::Ctrl { reference, src } => format!("ctrl {src} on {reference}"),
         Kind::Router => "router".into(),
         Kind::Array => "array".into(),
-        Kind::Other(t) => format!("type {t}"),
+        Kind::Other(t) => format!("type {t}{}", other_fields(&n.meta)),
     };
     let what = what.trim_end().to_string();
     if n.desc.is_empty() {
         what
     } else {
         format!("{what} \"{}\"", n.desc)
+    }
+}
+
+/// Metadata keys that describe structure, whose values may be shown for a node of an unknown type.
+const STRUCTURAL: &[&str] = &[
+    "min",
+    "max",
+    "unit",
+    "ref",
+    "src",
+    "item_type",
+    "action_type",
+    "count",
+    "shape",
+    "decimals",
+    "inv",
+    "link",
+    // firmware 2.5.3: how the editor shows a node (`visible`, and for a `pfloat` its name, range and kind)
+    "style",
+];
+
+/// The fields of a node of a type the app does not know, so a log shows how to read it: every key but its value,
+/// default and description, with the value of structural keys only.
+fn other_fields(meta: &serde_json::Value) -> String {
+    let Some(obj) = meta.as_object() else {
+        return String::new();
+    };
+    let mut keys: Vec<&String> = obj
+        .keys()
+        .filter(|k| !matches!(k.as_str(), "value" | "def" | "desc" | "type"))
+        .collect();
+    keys.sort();
+    let parts: Vec<String> = keys
+        .into_iter()
+        .map(|k| match &obj[k] {
+            v @ (serde_json::Value::Number(_) | serde_json::Value::Bool(_))
+                if STRUCTURAL.contains(&k.as_str()) =>
+            {
+                format!("{k}={v}")
+            }
+            serde_json::Value::String(v) if STRUCTURAL.contains(&k.as_str()) && v.len() <= 200 => {
+                format!("{k}={v}")
+            }
+            serde_json::Value::Array(a) => format!("{k}[{}]", a.len()),
+            _ => k.clone(),
+        })
+        .collect();
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", parts.join(", "))
     }
 }
 
@@ -68,8 +119,11 @@ pub fn describe(unit: &Tree, reference: &Tree) -> Vec<String> {
         unit.len()
     )];
     out.push(network_line(unit).into());
-    for p in unit.skipped() {
-        out.push(format!("skipped (not valid JSON): {p}"));
+    for (i, p) in unit.skipped().iter().enumerate() {
+        match unit.skip_reasons().get(i) {
+            Some(why) => out.push(format!("skipped (not valid JSON): {p}: {why}")),
+            None => out.push(format!("skipped (not valid JSON): {p}")),
+        }
     }
     let only_here: Vec<&Node> = unit
         .iter()
@@ -153,7 +207,8 @@ root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n";
             "unit: name StompStation CORE, firmware 1.0.8, arch ?, 12 nodes"
         );
         assert!(lines[1].starts_with("network: this unit has no Wi-Fi settings"));
-        assert!(all.contains("skipped (not valid JSON): root\\ctl\\src"));
+        assert!(all.contains("skipped (not valid JSON): root\\ctl\\src: "));
+        assert!(!all.contains("broken"), "skipped text leaked: {all}");
         assert!(all.contains(
             "only here: root\\settings\\misc\\out_mode: enum [STEREO, MONO] \"Output mode\""
         ));
@@ -187,6 +242,26 @@ root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n";
     }
 
     #[test]
+    fn firmware_2_5_3_is_described_against_the_older_pro_capture() {
+        let new =
+            Tree::from_browse(include_str!("../../../tests/fixtures/pro_253_tree.txt")).unwrap();
+        let pro = Tree::from_browse(include_str!("../../../tests/fixtures/pro_tree.txt")).unwrap();
+        assert_eq!(new.len(), 694);
+        assert!(new.skipped().is_empty());
+        let lines = describe(&new, &pro);
+        let all = lines.join("\n");
+        assert!(all.contains(
+            "compared with the PRO: 59 node(s) only on this unit, 0 PRO node(s) missing (0 branch(es))"
+        ));
+        let p1 = lines
+            .iter()
+            .find(|l| l.starts_with("only here: root\\app\\amp\\p1:"))
+            .unwrap();
+        assert!(p1.contains("type pfloat ("));
+        assert!(p1.contains("vname:Parameter 1;"));
+    }
+
+    #[test]
     fn long_differences_are_cut_with_a_count() {
         let mut big = String::from(
             "root:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"\",\"value\":\"\"}\r\n",
@@ -214,7 +289,8 @@ root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n";
 root\\b:{\"type\":\"plist\",\"ref\":\"root\\\\presets\",\"desc\":\"Preset\",\"value\":\"x\"}\r\n\
 root\\c:{\"type\":\"ctrl\",\"src\":\"midicc\",\"ref\":\"root\\\\app\\\\on_off\",\"desc\":\"Midi CC\",\"value\":1}\r\n\
 root\\d:{\"type\":\"array\",\"desc\":\"\",\"value\":[]}\r\n\
-root\\e:{\"type\":\"weird\",\"desc\":\"\",\"value\":0}\r\n",
+root\\e:{\"type\":\"weird\",\"desc\":\"\",\"value\":0}\r\n\
+root\\f:{\"type\":\"pfloat\",\"desc\":\"Parameter 1\",\"min\":0,\"max\":10,\"ref\":\"root\\\\pnam_list\",\"names\":[\"a\",\"b\"],\"label\":\"Gain\",\"def\":5,\"value\":7}\r\n",
         );
         let s: Vec<String> = t.iter().map(shape).collect();
         assert_eq!(
@@ -225,6 +301,7 @@ root\\e:{\"type\":\"weird\",\"desc\":\"\",\"value\":0}\r\n",
                 "ctrl midicc on root\\app\\on_off \"Midi CC\"",
                 "array",
                 "type weird",
+                "type pfloat (label, max=10, min=0, names[2], ref=root\\pnam_list) \"Parameter 1\"",
             ]
         );
     }

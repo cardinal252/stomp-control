@@ -67,6 +67,8 @@ export interface ReportInput {
   info?: { name: string; version: string };
   problems?: string[];
   skipped?: string[];
+  /** Why each of `skipped` could not be read, same order (the parser's message, key and column; never the line). */
+  skipReasons?: string[];
   now?: Date;
 }
 
@@ -105,7 +107,13 @@ export function buildUnitReport(inp: ReportInput): string {
     for (const p of problems) lines.push(`- ${p}`);
   }
   const skipped = inp.skipped ?? [];
-  if (skipped.length) {
+  const why = inp.skipReasons ?? [];
+  if (skipped.length && why.length === skipped.length) {
+    lines.push("lines the unit sent that could not be read (path: why, never the line itself):");
+    const shown = skipped.map((p, i) => [p, why[i]] as const).filter(([p]) => !isSecretPath(p));
+    for (const [p, w] of shown.slice(0, 200)) lines.push(`- ${p}: ${w}`);
+    if (shown.length > 200) lines.push("- ...");
+  } else if (skipped.length) {
     lines.push(`lines the unit sent that could not be read (paths only): ${skipped.filter((p) => !isSecretPath(p)).slice(0, 200).join(", ")}${skipped.length > 200 ? " ..." : ""}`);
   }
   const note = (inp.note ?? "").trim();

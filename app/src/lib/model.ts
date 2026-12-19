@@ -222,6 +222,22 @@ export function validateModel(tree: Tree, path: string, name: unknown): string {
   return name;
 }
 
+/** The value of the `type` enum that switches a block to its parametric model (firmware 2.5.3: amp, drive, Dual Amp). */
+export const PARAMETRIC_NAM = "Parametric NAM";
+
+/**
+ * Firmware 2.5.3 gives the amp, the drive and the Dual Amp (`nam2`) two model pickers, switched by a sibling `type`
+ * enum (`NAM` or `Parametric NAM`): `model` for a NAM model and `pmodel` for a Parametric NAM one. Only the picker in
+ * use is offered; the other would list a different set of models (on a pedal with no parametric models, none).
+ */
+export function hiddenByModelType(tree: Tree, node: Node): boolean {
+  if (node.name !== "model" && node.name !== "pmodel") return false;
+  const parent = node.path.slice(0, node.path.lastIndexOf("\\"));
+  const type = tree.get(`${parent}\\type`);
+  if (type?.type !== "enum" || !Array.isArray(type.meta.options) || !type.meta.options.includes(PARAMETRIC_NAM)) return false;
+  return (type.value === PARAMETRIC_NAM) === (node.name === "model");
+}
+
 export type ParamGroup = { title: string; node?: Node; params: Node[]; groups: ParamGroup[] };
 
 /** Build a renderable hierarchy for a block: folders become groups, others are parameters. */
@@ -231,6 +247,7 @@ export function blockParams(tree: Tree, path: string): ParamGroup {
     const g: ParamGroup = { title: node?.desc ?? "", node, params: [], groups: [] };
     for (const c of tree.children(p)) {
       if (c.name === "on_off" && p === path) continue; // shown in the header
+      if (hiddenByModelType(tree, c)) continue;
       if (c.type === "item" && /folder|module/.test(c.itemType) && tree.children(c.path).length) g.groups.push(build(c.path));
       else if (["float", "enum", "item", "action", "plist"].includes(c.type)) g.params.push(c);
     }
