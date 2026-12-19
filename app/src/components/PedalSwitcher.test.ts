@@ -6,6 +6,7 @@ import fx from "../../public/tree.json";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async (cmd: string) => (cmd === "bridge_ports" ? ["Port A"] : undefined)) }));
 import * as mod from "../lib/store.svelte";
 import { pedals } from "../lib/store.svelte";
+import { resetPedals } from "../lib/pedals.testkit";
 import PedalSwitcher from "./PedalSwitcher.svelte";
 import MidiBridge from "./MidiBridge.svelte";
 
@@ -18,32 +19,46 @@ beforeEach(async () => {
 afterEach(async () => {
   cleanup();
   delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
-  for (const p of [...pedals.list]) if (p !== first) await pedals.remove(p.unit);
-  pedals.activate("a");
+  await resetPedals(first);
   await first.disconnect(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear();
 });
 
 describe("pedal switcher", () => {
-  it("adds a pedal, lists every pedal and switches between them", async () => {
+  const rows = () => screen.getAllByTestId("pedal-row").map((r) => r.querySelector(".label")!.textContent);
+  it("is just the add button with one pedal, then a menu that lists, switches and adds", async () => {
     render(PedalSwitcher);
-    expect(screen.queryByTestId("pedal-select")).toBeNull(); // one pedal: nothing to choose
-    expect(screen.queryByTestId("pedal-close")).toBeNull(); // the first pedal cannot be closed
+    expect(screen.queryByTestId("pedal-menu")).toBeNull();
     await fireEvent.click(screen.getByTestId("pedal-add"));
     expect(pedals.active).toBe("b");
-    cleanup();
-    render(PedalSwitcher);
-    const select = screen.getByTestId("pedal-select") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([first.name, "Pedal 2 (not connected)"]);
-    await fireEvent.change(select, { target: { value: "a" } });
+    await fireEvent.click(screen.getByTestId("pedal-menu"));
+    expect(rows()).toEqual([first.name, "Pedal 2"]);
+    expect(screen.getAllByTestId("pedal-row")[1].textContent).toContain("Not connected");
+    expect(screen.getAllByTestId("pedal-pick")[1].getAttribute("aria-checked")).toBe("true");
+    await fireEvent.click(screen.getAllByTestId("pedal-pick")[0]);
     expect(mod.store).toBe(first);
+    expect(screen.queryByTestId("pedal-pop")).toBeNull(); // picking closes the menu
+    await fireEvent.click(screen.getByTestId("pedal-menu"));
+    await fireEvent.click(screen.getByTestId("pedal-add"));
+    expect(pedals.list.map((p) => p.unit)).toEqual(["a", "b", "c"]);
   });
 
-  it("closes the pedal on screen", async () => {
-    pedals.add();
+  it("removes any pedal from the menu, the first one included, while another stays", async () => {
+    const b = pedals.add()!;
+    await b.connect("sim");
+    pedals.activate("a");
     render(PedalSwitcher);
-    await fireEvent.click(screen.getByTestId("pedal-close"));
-    await vi.waitFor(() => expect(pedals.list).toHaveLength(1));
-    expect(mod.store).toBe(first);
+    await fireEvent.click(screen.getByTestId("pedal-menu"));
+    expect(screen.getAllByTestId("pedal-remove")[0].getAttribute("aria-label")).toBe(`Remove ${pedals.label(first)}`);
+    await fireEvent.click(screen.getAllByTestId("pedal-remove")[0]);
+    await vi.waitFor(() => expect(pedals.list).toEqual([b]));
+    expect(mod.store).toBe(b);
+    expect(first.tree).toBeNull(); // it was disconnected
+    expect(screen.queryByTestId("pedal-menu")).toBeNull(); // one pedal left: back to the add button
+    expect(await pedals.remove("b")).toBe(false); // the last pedal stays
+    // adding takes the lowest free slot again
+    const again = pedals.add()!;
+    expect(again.unit).toBe("a");
+    expect(pedals.list.map((p) => p.unit)).toEqual(["a", "b"]);
   });
 });
 

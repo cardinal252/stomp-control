@@ -189,8 +189,11 @@ export const frChrome: Record<keyof typeof enChrome, string> = {
   "chrome.pedals.numbered": "{name} (pédale {n})",
   "chrome.pedals.choose": "Pédale à l’écran",
   "chrome.pedals.add": "Ajouter une autre pédale",
-  "chrome.pedals.close": "Fermer cette pédale",
-  "chrome.pedals.offline": "{name} (non connectée)",
   "chrome.pedals.busy": "Attends la fin de l’opération en cours avant de changer de pédale.",
+  "chrome.pedals.menu": "Pédales : {pedal} à l’écran",
+  "chrome.pedals.connected": "Connectée",
+  "chrome.pedals.notConnected": "Non connectée",
+  "chrome.pedals.remove": "Retirer {pedal}",
+  "chrome.pedals.max": "Jusqu’à {n} pédales",
   "chrome.pedals.dirtySkipped": "{pedal} a des modifications non enregistrées : son preset n’a pas été changé. Enregistre-les ou abandonne-les sur son écran.",
 };

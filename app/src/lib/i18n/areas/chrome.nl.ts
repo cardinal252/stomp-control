@@ -189,8 +189,11 @@ export const nlChrome: Record<keyof typeof enChrome, string> = {
   "chrome.pedals.numbered": "{name} (pedaal {n})",
   "chrome.pedals.choose": "Pedaal op het scherm",
   "chrome.pedals.add": "Nog een pedaal toevoegen",
-  "chrome.pedals.close": "Deze pedaal sluiten",
-  "chrome.pedals.offline": "{name} (niet verbonden)",
   "chrome.pedals.busy": "Wacht tot de huidige handeling klaar is voordat je van pedaal wisselt.",
+  "chrome.pedals.menu": "Pedalen: {pedal} op het scherm",
+  "chrome.pedals.connected": "Verbonden",
+  "chrome.pedals.notConnected": "Niet verbonden",
+  "chrome.pedals.remove": "{pedal} verwijderen",
+  "chrome.pedals.max": "Maximaal {n} pedalen",
   "chrome.pedals.dirtySkipped": "{pedal} heeft niet-opgeslagen wijzigingen, dus de preset is niet gewisseld. Sla ze op of gooi ze weg op het scherm van dat pedaal.",
 };
