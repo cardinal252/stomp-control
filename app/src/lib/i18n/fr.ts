@@ -67,6 +67,7 @@ const base: Record<BaseKey, string> = {
   "connect.stage": "{stage}…",
   "connect.quiet": "Rien n'est arrivé depuis quelques secondes ; j'attends toujours.",
   "connect.stillLooking": "Recherche en cours : vérifie que la pédale est allumée et pas connectée à une autre app. Cela peut prendre jusqu'à 30 secondes.",
+  "connect.linking": "Pédale trouvée. L'établissement de la liaison Bluetooth peut prendre jusqu'à 30 secondes, patiente.",
   "connect.overUsb": "Connexion en USB…",
   "connect.overBle": "Connexion en Bluetooth…",
   "connect.overWifi": "Connexion en Wi-Fi…",

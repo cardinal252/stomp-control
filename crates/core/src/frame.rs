@@ -123,12 +123,53 @@ pub fn split_path_json(line: &str) -> (&str, Option<&str>) {
 }
 
 /// Parse the device's JSON. The firmware sometimes emits an empty value
-/// (`"value":,` or `"value":}`) for unset nodes; treat that as `null`.
+/// (`"value":,` or `"value":}`) for unset nodes; treat that as `null`. A Core 1.0.8 sends a backslash JSON does not
+/// allow inside a string (`root\assign1`..`4`, "invalid escape" in a 2026-12-19 log); keep it as a plain backslash.
 pub fn lenient_json(json: &str) -> serde_json::Result<serde_json::Value> {
-    serde_json::from_str(json).or_else(|e| match fill_empty_values(json) {
-        Some(fixed) => serde_json::from_str(&fixed),
-        None => Err(e),
+    serde_json::from_str(json).or_else(|e| {
+        let escaped = keep_bad_escapes(json);
+        let filled = fill_empty_values(escaped.as_deref().unwrap_or(json));
+        match filled.or(escaped) {
+            Some(fixed) => serde_json::from_str(&fixed),
+            None => Err(e),
+        }
     })
+}
+
+/// Inside strings, turn a backslash that does not start a valid JSON escape into `\\` (a literal backslash).
+/// Returns `None` if nothing needed fixing.
+fn keep_bad_escapes(json: &str) -> Option<String> {
+    let chars: Vec<char> = json.chars().collect();
+    let mut out = String::with_capacity(json.len() + 4);
+    let (mut in_str, mut changed, mut i) = (false, false, 0);
+    while i < chars.len() {
+        let c = chars[i];
+        if in_str && c == '\\' {
+            let next = chars.get(i + 1).copied();
+            let valid = match next {
+                Some('"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't') => true,
+                Some('u') => chars
+                    .get(i + 2..i + 6)
+                    .is_some_and(|h| h.iter().all(char::is_ascii_hexdigit)),
+                _ => false,
+            };
+            if valid {
+                out.push(c);
+                out.push(next.unwrap_or_default());
+                i += 2;
+                continue;
+            }
+            out.push_str("\\\\");
+            changed = true;
+        } else {
+            if c == '"' {
+                in_str = !in_str;
+            }
+            out.push(c);
+        }
+        i += 1;
+    }
+    changed.then_some(out)
 }
 
 /// Insert `null` after any `:` that is directly followed by `,` or `}` outside a string.
@@ -163,6 +204,24 @@ fn fill_empty_values(json: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_backslash_json_does_not_allow_is_kept_as_a_plain_backslash() {
+        use super::lenient_json;
+        let v = lenient_json(r#"{"desc":"Assign 1","value":"0\x2","def":"a\\b\n"}"#).unwrap();
+        assert_eq!(v["value"], "0\\x2");
+        assert_eq!(v["def"], "a\\b\n"); // valid escapes are untouched
+                                        // with an empty value as well
+        let v = lenient_json(r#"{"value":"\q","def":}"#).unwrap();
+        assert_eq!(v["value"], "\\q");
+        assert!(v["def"].is_null());
+        // a truncated \u escape is kept as text too; other broken JSON still fails
+        assert_eq!(
+            lenient_json(r#"{"value":"\u12"}"#).unwrap()["value"],
+            "\\u12"
+        );
+        assert!(lenient_json(r#"{"value":"x"y"}"#).is_err());
+    }
+
     #[test]
     fn read_answers_run_together_are_cut_at_each_path() {
         let glued =

@@ -265,6 +265,7 @@ async fn open() -> Result<(Peripheral, String)> {
                         ),
                     );
                     crate::progress::stage(format!("Found {name}, connecting"));
+                    crate::progress::linking();
                     let _ = adapter.stop_scan().await;
                     return connect_peripheral(p, name).await;
                 }

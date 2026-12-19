@@ -46,6 +46,13 @@ describe("presets using a model (firmware 2.5.3 `used`)", () => {
     expect(presetsUsing(tree({ "root\\app\\amp\\model": "x" }), "root\\nam_amp", "Brit")).toBeNull();
   });
 
+  it("reads it from root\\app\\preset too, where a Core 1.0.8 puts it", () => {
+    const t = tree(undefined, "StompStation CORE");
+    t.nodes.set("root\\app\\preset", { path: "root\\app\\preset", name: "preset", desc: "Preset", type: "plist", itemType: "", value: "Clean", meta: { type: "plist", ref: "root\\presets", used: USED } });
+    expect(presetsUsing(t, "root\\nam_amp", "Cali")?.map((u) => u.index)).toEqual([1, 5]);
+    expect(presetsWithMissing(t, "root\\ir_list")).toEqual([]);
+  });
+
   it("writes a short list for a tooltip or prompt", () => {
     const uses = presetsUsing(tree(USED), "root\\ir_list", "4x12")!;
     expect(presetUseList(uses)).toBe("01A Clean, 01B Lead, 02A Ambient");

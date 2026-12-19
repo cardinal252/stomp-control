@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+- **StompStation Core: "Used by N presets" and the missing-capture warning** in Captures and IRs, as on a PRO with firmware 2.5.3. The Core reports the same list in another place, which the app now reads too. Read from a Core 1.0.8 unit report; not yet seen in the app on a Core.
+
+### Fixed
+- **StompStation Core:** the four Assign settings it sends with a stray backslash are read instead of skipped.
+- **Connecting over Bluetooth:** once the pedal is found, the start screen says so while the link is made (macOS took up to 21 s in a Core user's log) instead of "still looking", so it is clearer to keep waiting.
+- Diagnostics say when a finished connect was dropped because a disconnect or another connect came while it was opening, no longer list lines that could not be read as missing too, and say what happened at the last Wi-Fi address in plain words.
+
 ## 0.9.16 - 2026-12-19
 
 ### Added

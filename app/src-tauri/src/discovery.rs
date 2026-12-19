@@ -50,8 +50,18 @@ pub(crate) fn find_wifi(
         let addr = last?.parse::<std::net::SocketAddr>().ok()?;
         match probe(addr, DIRECT_CONNECT, DIRECT_REPLY) {
             Probe::Pedal(f) => Some(f),
-            other => {
-                stomp_core::diag::log("wifi", format!("last address: {other:?}"));
+            Probe::Closed => {
+                stomp_core::diag::log(
+                    "wifi",
+                    "the last address that worked did not answer (refused or no reply: the pedal is off, off Wi-Fi or at a new address)",
+                );
+                None
+            }
+            Probe::Other => {
+                stomp_core::diag::log(
+                    "wifi",
+                    "the last address that worked answered, but not as a pedal (another device has that address now)",
+                );
                 None
             }
         }

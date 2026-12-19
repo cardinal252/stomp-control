@@ -129,16 +129,15 @@ pub fn describe(unit: &Tree, reference: &Tree) -> Vec<String> {
         .iter()
         .filter(|n| reference.get(&n.path).is_none())
         .collect();
+    // a line the unit sent but that could not be read is listed as skipped above, not again as missing
+    let absent = |path: &str| unit.get(path).is_none() && !unit.skipped().iter().any(|s| s == path);
     // a missing branch is listed once, at its top
     let missing: Vec<&Node> = reference
         .iter()
-        .filter(|n| unit.get(&n.path).is_none())
+        .filter(|n| absent(&n.path))
         .filter(|n| n.parent_path().is_none_or(|p| unit.get(p).is_some()))
         .collect();
-    let missing_all = reference
-        .iter()
-        .filter(|n| unit.get(&n.path).is_none())
-        .count();
+    let missing_all = reference.iter().filter(|n| absent(&n.path)).count();
     out.push(format!(
         "compared with the PRO: {} node(s) only on this unit, {} PRO node(s) missing ({} branch(es))",
         only_here.len(),
@@ -178,7 +177,8 @@ root\\settings\\misc:{\"type\":\"item\",\"item_type\":\"hfolder\",\"desc\":\"Mis
 root\\settings\\misc\\headp:{\"type\":\"enum\",\"desc\":\"Headphones\",\"options\":[\"A\",\"B\"],\"value\":\"A\"}\r\n\
 root\\settings\\misc\\headp\\x:{\"type\":\"float\",\"desc\":\"X\",\"min\":0,\"max\":1,\"value\":0}\r\n\
 root\\sys:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"System\",\"value\":\"\"}\r\n\
-root\\sys\\_name:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Name\",\"value\":\"StompStation PRO\"}\r\n";
+root\\sys\\_name:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Name\",\"value\":\"StompStation PRO\"}\r\n\
+root\\assign1:{\"type\":\"item\",\"item_type\":\"assign\",\"desc\":\"Assign 1\",\"value\":\"0_2\"}\r\n";
 
     const CORE: &str = "root:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"\",\"value\":\"\"}\r\n\
 root\\app:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Application\",\"value\":\"\"}\r\n\
@@ -192,7 +192,8 @@ root\\sys:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"System\",\"valu
 root\\sys\\_name:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Name\",\"value\":\"StompStation CORE\"}\r\n\
 root\\sys\\_ver:{\"type\":\"item\",\"item_type\":\"system\",\"desc\":\"Version\",\"value\":\"1.0.8\"}\r\n\
 root\\sys\\alias:{\"type\":\"item\",\"item_type\":\"string\",\"desc\":\"Alias\",\"value\":\"Nat's pedal\"}\r\n\
-root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n";
+root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n\
+root\\assign1:{\"type\":\"item\",\"value\":\"\u{1}broken too\r\n";
 
     fn tree(s: &str) -> Tree {
         Tree::from_browse(s).unwrap()
@@ -218,6 +219,9 @@ root\\ctl\\src:{\"type\":\"item\",\"value\":\"\u{1}broken\r\n";
         assert!(all.contains("missing: root\\settings\\misc\\headp"));
         assert!(!all.contains("missing: root\\settings\\misc\\headp\\x"));
         assert!(all.contains("2 PRO node(s) missing (1 branch(es))"));
+        // a line the unit sent but could not be read is skipped, not also missing
+        assert!(all.contains("skipped (not valid JSON): root\\assign1: "));
+        assert!(!all.contains("missing: root\\assign1"), "{all}");
         // values and defaults never appear
         for private in ["My secret song", "Nat's pedal", "3.5", "MONO\"", "def"] {
             assert!(!all.contains(private), "{private} leaked: {all}");
