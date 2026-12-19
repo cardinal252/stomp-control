@@ -636,7 +636,18 @@ export class AppStore {
   /** Apply device-reported changes to the tree. */
   #applyChanges(changes: { path: string; value: unknown }[]) {
     for (const c of changes) this.#missed.delete(c.path); // newer than anything a poll held back
+    if (changes.some((c) => c.path === "root\\presets")) this.#forgetPresetUse();
     if (this.tree?.apply(changes)) this.rev++;
+  }
+
+  /**
+   * Firmware 2.5.3's `used` (which model each preset slot uses) comes only with a full `browse root`; a read updates
+   * the preset names but not `used`. Once presets are saved, moved, swapped, stored or deleted it no longer lines up
+   * with the slots, so it is dropped (the Models and IRs counts disappear) until the next connect reads it afresh.
+   */
+  #forgetPresetUse() {
+    const presets = this.tree?.get("root\\presets");
+    if (presets && "used" in presets.meta) { delete presets.meta.used; this.rev++; }
   }
 
   async selectPreset(name: string) {
@@ -905,6 +916,7 @@ export class AppStore {
     await this.#exclusive(async () => {
       try {
         await this.#api.savePreset();
+        this.#forgetPresetUse();
         this.dirty = false;
         this.#undo.saved();
         ok = true;

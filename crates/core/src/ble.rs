@@ -46,6 +46,15 @@ fn ble_err<E: std::fmt::Display>(e: E) -> Error {
     Error::Protocol(format!("bluetooth: {e}"))
 }
 
+/// The link to the pedal is gone (closed, dropped, or a write that could not be sent): an I/O error, like a lost USB
+/// or Wi-Fi link, so the app marks the session broken and stops writing to it.
+fn link_lost<E: std::fmt::Display>(e: E) -> Error {
+    Error::Io(std::io::Error::new(
+        std::io::ErrorKind::ConnectionAborted,
+        format!("bluetooth: {e}"),
+    ))
+}
+
 struct Job {
     frame: Vec<u8>,
     reply: mpsc::Sender<Result<String>>,
@@ -108,12 +117,12 @@ impl Transport for BleTransport {
         let (tx, rx) = mpsc::channel();
         self.jobs
             .as_ref()
-            .ok_or_else(|| Error::Protocol("bluetooth closed".into()))?
+            .ok_or_else(|| link_lost("closed"))?
             .send(Job {
                 frame: encode(lines),
                 reply: tx,
             })
-            .map_err(|_| Error::Protocol("bluetooth connection lost".into()))?;
+            .map_err(|_| link_lost("connection lost"))?;
         rx.recv_timeout(TOTAL_TIMEOUT + Duration::from_secs(5))
             .map_err(|_| Error::Timeout)?
     }
@@ -192,7 +201,7 @@ async fn exchange(
         peripheral
             .write(rx_char, piece, WriteType::WithoutResponse)
             .await
-            .map_err(ble_err)?;
+            .map_err(link_lost)?;
     }
     let started = tokio::time::Instant::now();
     loop {
@@ -205,7 +214,7 @@ async fn exchange(
                 diag::log("ble", "no notification before the idle timeout");
                 return Err(Error::Timeout);
             }
-            Ok(None) => return Err(Error::Protocol("bluetooth connection lost".into())),
+            Ok(None) => return Err(link_lost("connection lost")),
             Ok(Some(n)) if n.uuid == NUS_TX => {
                 diag::log_with("ble", || format!("notification {} bytes", n.value.len()));
                 if let Some(frame) = reader.push(&n.value)?.into_iter().next() {
@@ -409,6 +418,17 @@ async fn connect_peripheral(p: Peripheral, name: String) -> Result<(Peripheral, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lost_link_is_an_io_error_so_the_session_is_marked_broken() {
+        let e = link_lost("connection lost");
+        assert!(
+            matches!(e, Error::Io(ref io) if io.kind() == std::io::ErrorKind::ConnectionAborted)
+        );
+        assert!(e.to_string().contains("bluetooth: connection lost"));
+        // other Bluetooth failures (no adapter, scan) stay protocol errors
+        assert!(matches!(ble_err("no adapter"), Error::Protocol(_)));
+    }
 
     #[test]
     fn recognises_the_pedal_by_name() {
