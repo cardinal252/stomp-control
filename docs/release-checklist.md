@@ -85,7 +85,7 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Connect via Bluetooth, change a parameter, select a preset, open the tuner
 
 ## Other units (only if one is at hand; none is owned by the developer)
-- [ ] StompStation Core: start screen lists it over Bluetooth within 6 s; connect over USB and Bluetooth; presets numbered without banks; diagnostics log has `unit` lines
+- [ ] StompStation Core: start screen lists it over Bluetooth within 6 s; connect over USB and Bluetooth (after "Found", the screen says the link can take up to 30 s, not "still looking"); presets numbered without banks; diagnostics log has `unit` lines and no `assign` line skipped; Captures and IRs > On the pedal shows "Used by N presets"
 - [ ] AMP Station: the chain shows its nine effects with a "fixed order" tag; selecting the amp opens its model picker; nothing can be moved or removed; Settings > About explains why there is no firmware check; it connects over Wi-Fi (port 8080) as well as Bluetooth, and after a Wi-Fi connect the next start screen scan is not kept short (after a Bluetooth connect it is kept short only if the diagnostics log says it has no Wi-Fi settings; USB unplugged); Live shows four dials (amp Gain, EQ Low, Mid, Treble), and note whether turning the unit's knobs moves them
 - [ ] Two pedals at once (USB + Wi-Fi, or two over Wi-Fi): add the second from the pedals menu, connect it, switch back and forth (each keeps its own preset); connecting the same pedal again as a third is refused; a MIDI bridge rule for each pedal moves only its own pedal; a setlist song with a preset for the other pedal changes both; removing either pedal from the menu disconnects it and leaves the other working
 

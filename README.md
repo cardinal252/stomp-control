@@ -42,6 +42,12 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 0.9.17
+
+- **StompStation Core:** "Used by N presets" and the missing-capture warning in [Captures and IRs](docs/guide/models-irs.md#captures-and-irs-tone3000), and its four Assign settings are read.
+- **Bluetooth:** once the pedal is found, the start screen says so while the link is made, which can take up to 30 seconds on macOS.
+- Clearer diagnostics when a connect is dropped or a unit sends lines the app cannot read.
+
 ## New in 0.9.16
 
 - **Which presets use each capture or IR**, and a warning for presets whose capture or IR is no longer on the pedal ([Captures and IRs](docs/guide/models-irs.md#captures-and-irs-tone3000)). Needs a PRO on firmware 2.5.3.
