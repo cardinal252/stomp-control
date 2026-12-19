@@ -163,6 +163,36 @@ describe("pedal rows", () => {
     await fireEvent.click(screen.getByTestId("mm-rename-cancel"));
   });
 
+  it("drops the preset counts once presets change, since `used` no longer lines up with the slots", async () => {
+    store.setEditing(true);
+    const presets = store.tree!.get("root\\presets")!;
+    const names = presets.value as string[];
+    const first = (store.tree!.get("root\\nam_amp")!.value as string[]).find(Boolean)!;
+    presets.meta.used = { "root\\app\\amp\\model": names.map((n) => (n ? first : "")) };
+    await open("amp");
+    expect(screen.getAllByTestId("mm-used-by").length).toBe(1);
+    const filled = names.flatMap((n, i) => (n ? [i] : []));
+    await store.movePreset(filled[0], names.findIndex((n) => !n));
+    await waitFor(() => expect(screen.queryAllByTestId("mm-used-by")).toEqual([]));
+    expect("used" in store.tree!.get("root\\presets")!.meta).toBe(false);
+    // saving the active preset drops it too
+    store.tree!.get("root\\presets")!.meta.used = { "root\\app\\amp\\model": [] };
+    await store.savePreset();
+    expect("used" in store.tree!.get("root\\presets")!.meta).toBe(false);
+  });
+
+  it("Use in offers only the model picker the block's type uses (firmware 2.5.3)", async () => {
+    const tree = store.tree!;
+    const add = (path: string, meta: Record<string, unknown>) =>
+      tree.nodes.set(path, { path, name: path.slice(path.lastIndexOf("\\") + 1), desc: String(meta.desc ?? ""), type: String(meta.type), itemType: "", value: meta.value, meta });
+    await open("amp");
+    const offered = () => { const el = screen.queryByTestId("mm-use-target") as HTMLSelectElement | null; return el ? [...el.options].map((o) => o.value) : []; };
+    expect(offered()).toContain("root\\app\\amp\\model"); // the demo has the amp and the Dual Amp picker
+    add("root\\app\\amp\\type", { desc: "Type", type: "enum", options: ["NAM", "Parametric NAM"], value: "Parametric NAM" });
+    store.rev++;
+    await waitFor(() => expect(offered()).not.toContain("root\\app\\amp\\model"));
+  });
+
   it("without the 2.5.3 report a row says nothing about presets", async () => {
     await open("amp");
     expect(screen.queryAllByTestId("mm-used-by")).toEqual([]);

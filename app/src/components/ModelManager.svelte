@@ -4,7 +4,7 @@
   import { creatorName, fmtBytes, formatLabel, gearLabel, licenseLabel, openLibraryFolder, openUrl, usable, type LibraryItem, type T3kTone } from "../lib/tone3000";
   import type { ListTab } from "../lib/tone3000";
   import { hardwareBlock } from "../lib/policy";
-  import { isModelPicker } from "../lib/model";
+  import { hiddenByModelType, isModelPicker } from "../lib/model";
   import { pathLabel } from "../lib/snapshot";
   import { t, tn } from "../lib/i18n.svelte";
   import { presetsUsing, presetUseList, presetsWithMissing } from "../lib/presetUse";
@@ -38,7 +38,7 @@
     for (const [path] of PEDAL_LISTS) out[path] = [];
     if (!store.tree) return out;
     for (const n of store.tree.nodes.values()) {
-      if (isModelPicker(n) && out[n.meta.ref]) out[n.meta.ref].push({ path: n.path, label: pathLabel(store.tree, n.path), value: String(n.value ?? "") });
+      if (isModelPicker(n) && out[n.meta.ref] && !hiddenByModelType(store.tree, n)) out[n.meta.ref].push({ path: n.path, label: pathLabel(store.tree, n.path), value: String(n.value ?? "") });
     }
     return out;
   });

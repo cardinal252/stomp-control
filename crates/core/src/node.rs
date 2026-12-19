@@ -175,15 +175,19 @@ pub fn json_fault(e: &serde_json::Error, json: &str) -> String {
     format!(
         "{what}{key}, column {} of {}",
         e.column(),
-        json.chars().count()
+        json.len() // serde_json counts columns in bytes, so the length is in bytes too
     )
 }
 
-/// The top-level key whose value holds character `col` (1-based) of `json`, when it is a plain identifier.
+/// The top-level key whose value holds byte `col` (1-based, as serde_json counts) of `json`, when it is a plain
+/// identifier.
 fn key_at(json: &str, col: usize) -> Option<String> {
     let (mut in_str, mut esc, mut depth) = (false, false, 0i32);
     let (mut cur, mut last_str, mut key) = (String::new(), String::new(), None::<String>);
-    for c in json.chars().take(col.saturating_sub(1)) {
+    for (_, c) in json
+        .char_indices()
+        .take_while(|&(i, _)| i < col.saturating_sub(1))
+    {
         if in_str {
             match (esc, c) {
                 (true, _) => esc = false,
@@ -426,6 +430,17 @@ mod tests {
         let mut t = Tree::from_browse(frame).unwrap();
         assert_eq!(t.len(), 2);
         assert_eq!(t.skipped(), ["root\\b\\src"]);
+        // the parser's column is in bytes: a multibyte character before the break does not move the key past it
+        let t2 = Tree::from_browse(
+            "root\\d:{\"desc\":\"\u{fffd}\u{fffd}\u{fffd}\u{fffd}\u{fffd}\",\"value\":\"x\"y\",\"bad\":1}",
+        )
+        .unwrap();
+        assert_eq!(t2.skip_reasons().len(), 1);
+        assert!(
+            t2.skip_reasons()[0].contains("in \"value\""),
+            "{:?}",
+            t2.skip_reasons()
+        );
         // why it was skipped is said without its text
         assert_eq!(
             t.skip_reasons(),
