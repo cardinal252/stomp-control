@@ -20,7 +20,7 @@ Parameters can be shown as dials, as above, as sliders, or on faceplates. Choose
 
 ![Desktop: preset list, signal chain and parameter sliders](../screenshots/main.png)
 
-**Faceplates** draw the amp and the effect blocks as the real thing: the Amp as a head and cab, the Compressor and other effects as pedals, the EQ as a graphic EQ with a slider per band, and so on. The knobs and sliders on them are the block's real parameters. Anything a faceplate doesn't draw (capture menus and the extra parameters) stays below it as dials.
+**Faceplates** draw the amp and the effect blocks as the real thing: the Amp as a head and cab, the Compressor and other effects as pedals, the EQ as a graphic EQ with a slider per band, and so on. The knobs and sliders on them are the block's real parameters. Anything a faceplate doesn't draw (capture menus and the extra parameters) stays below it as dials. Faceplates print no numbers: double-click or right-click a knob or fader (or press Enter on it) to type its value while editing is on; with editing off the value shows for a moment, and hovering shows it.
 
 | Amp | Compressor |
 |---|---|
