@@ -93,12 +93,12 @@ describe("FaceKnob", () => {
     expect(document.querySelectorAll(".num")).toHaveLength(0);
   });
 
-  it("as a treadle it drags more slowly, shows its position and has no separate legend or value", async () => {
+  it("as a treadle it drags more slowly, prints its name only and has no separate legend or value", async () => {
     render(FaceKnob, { node: node(), legend: "POSITION", look: "treadle" });
     const t = screen.getByTestId("face-treadle");
     expect(document.querySelector(".legend")).toBeNull();
     expect(document.querySelector(".val")).toBeNull();
-    expect(t.querySelector(".pos")!.textContent).toMatch(/^POSITION /);
+    expect(t.querySelector(".pos")!.textContent).toBe("POSITION");
     await fireEvent.keyDown(t, { key: "Home" });
     await waitFor(() => expect(pos()).toBe(0));
     await fireEvent.pointerDown(t, { clientY: 300, pointerId: 1 });
@@ -166,7 +166,53 @@ describe("FaceFader", () => {
     await fireEvent.pointerDown(f, { clientY: 10, pointerId: 1 });
     await tickAll();
     expect(val()).toBe(before);
-    expect(document.querySelector(".val")!.textContent).not.toMatch(/dB/);
+    expect(document.querySelector(".val")).toBeNull();
+  });
+
+  it("shows no value until double-clicked or right-clicked; while editing that opens the box, without the dB", async () => {
+    render(FaceFader, { node: node(), legend: "100" });
+    const f = screen.getByTestId("face-fader");
+    expect(document.querySelector(".val")).toBeNull();
+    await fireEvent.contextMenu(f);
+    const input = (await screen.findByTestId("face-fader-value-input")) as HTMLInputElement;
+    expect(input.value).not.toMatch(/dB/);
+    await fireEvent.keyDown(input, { key: "Escape" });
+    await waitFor(() => expect(document.querySelector(".val")).toBeNull());
+  });
+});
+
+describe("faceplate values on demand", () => {
+  it("a knob prints no value; right-click while editing opens the typing box, Enter sets the value and closes it", async () => {
+    render(FaceKnob, { node: node(), legend: "GAIN", look: "pedal" });
+    const k = screen.getByTestId("face-knob");
+    expect(document.querySelector(".val")).toBeNull();
+    expect(k.getAttribute("title")).toBeTruthy();
+    await fireEvent.contextMenu(k);
+    const input = (await screen.findByTestId("face-knob-value-input")) as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: "3" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(val()).toBeCloseTo(3, 1));
+    expect(document.querySelector(".val")).toBeNull();
+  });
+
+  it("double-click opens it too; with editing off it only shows the value for a moment, without asking to edit", async () => {
+    const ask = vi.spyOn(store, "requireEditing");
+    const { unmount } = render(FaceKnob, { node: node(), legend: "GAIN", look: "pedal" });
+    await fireEvent.dblClick(screen.getByTestId("face-knob"));
+    expect(await screen.findByTestId("face-knob-value-input")).toBeTruthy();
+    unmount();
+    store.editing = false;
+    ask.mockClear();
+    vi.useFakeTimers();
+    try {
+      render(FaceKnob, { node: node(), legend: "GAIN", look: "pedal" });
+      await fireEvent.dblClick(screen.getByTestId("face-knob"));
+      expect(screen.getByTestId("face-knob-peek").textContent).toBeTruthy();
+      expect(screen.queryByTestId("face-knob-value-input")).toBeNull();
+      expect(ask).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2600);
+      expect(screen.queryByTestId("face-knob-peek")).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 });
 

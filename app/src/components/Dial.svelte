@@ -42,6 +42,6 @@
 <style>
   .dial { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 0 10px; }
   svg { touch-action: none; border-radius: 50%; }
-  .v { font-variant-numeric: tabular-nums; }
+  .v { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .l { font-size: 11px; color: var(--muted); }
 </style>

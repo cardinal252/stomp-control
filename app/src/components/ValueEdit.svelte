@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { t } from "../lib/i18n.svelte";
   import { store } from "../lib/store.svelte";
   import { formatFloat, isEditable, type Node } from "../lib/model";
@@ -7,7 +8,11 @@
    * The displayed value of a master/preset volume, level or tempo, editable in place: wheel over it (Cmd/Ctrl = finer),
    * right-click or Enter to type (Up/Down, Cmd+Up/Down for a tenth; Enter commits, Escape cancels), double-click to reset.
    */
-  let { node, label, testid, text }: { node: Node; label: string; testid: string; text: string } = $props();
+  let { node, label, testid, text, autostart = false, onclose }: {
+    node: Node; label: string; testid: string; text: string;
+    /** Open straight into the typing field (faceplates show no value until asked); `onclose` runs when it closes or cannot open. */
+    autostart?: boolean; onclose?: () => void;
+  } = $props();
   let editing = $state(false);
   let draft = $state("");
   let error = $state("");
@@ -43,17 +48,19 @@
     if (d === null || !allowed(`reset ${label.toLowerCase()}`)) return;
     send(d);
   };
+  const close = () => { editing = false; onclose?.(); };
+  onMount(() => { if (autostart) { begin(); if (!editing) onclose?.(); } });
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Enter") { e.preventDefault(); begin(); }
   };
   const onFieldKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); editing = false; return; }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (e.key === "Enter") {
       e.preventDefault();
       const r = parseEntry(node, draft);
       if ("error" in r) { error = r.error; return; }
-      editing = false;
       send(r.value);
+      close();
       return;
     }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -72,7 +79,7 @@
 {#if editing}
   <span class="wrap">
     <input class="field" type="text" inputmode="decimal" bind:value={draft} use:focusOnMount onkeydown={onFieldKey}
-      onblur={() => (editing = false)} oninput={() => (error = "")}
+      onblur={close} oninput={() => (error = "")}
       aria-label={t("editor.ctl.valueOf", { label })} aria-invalid={error ? "true" : undefined} data-testid={`${testid}-input`} />
     {#if error}<span class="err" role="alert" data-testid={`${testid}-error`}>{error}</span>{/if}
   </span>
@@ -85,7 +92,8 @@
 {/if}
 
 <style>
-  .ve { font-variant-numeric: tabular-nums; cursor: ns-resize; border-radius: 4px; padding: 2px 4px; margin: -2px -4px; }
+  /* A value and its unit stay on one line (WebKit sized this box a few px short and broke "50.0 %"). */
+  .ve { white-space: nowrap; font-variant-numeric: tabular-nums; cursor: ns-resize; border-radius: 4px; padding: 2px 4px; margin: -2px -4px; }
   .ve:focus-visible { outline: 2px solid var(--color-accent); }
   .wrap { position: relative; display: inline-block; }
   .field { width: 60px; font: inherit; font-variant-numeric: tabular-nums; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--color-accent); background: var(--color-surface); color: inherit; }

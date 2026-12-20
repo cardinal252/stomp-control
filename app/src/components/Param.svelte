@@ -36,7 +36,8 @@
 <style>
   .prow { min-height: var(--size-row); padding: 0 14px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--color-separator); }
   .prow:last-child { border-bottom: 0; }
-  .lbl { width: 96px; flex: none; }
+  /* At least 96 px so the controls line up, wider for a long name rather than wrapping it. */
+  .lbl { flex: 0 0 auto; min-width: 96px; max-width: 45%; }
   .ctl { flex: 1; min-width: 0; }
   .val { width: 72px; flex: none; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .val.flex { flex: 1; width: auto; }
