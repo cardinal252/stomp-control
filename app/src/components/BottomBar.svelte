@@ -94,7 +94,8 @@
   .val { width: 56px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tempo { display: flex; align-items: center; gap: 10px; }
   .val.t { width: auto; }
-  @media (max-width: 1199px) { footer { gap: 16px; padding: 0 16px; } .lvl { flex: 0 1 220px; } }
+  /* Mid widths (iPad portrait, narrow windows): the two sliders keep a usable track and the bar wraps to a second row instead of squeezing them to nothing. */
+  @media (max-width: 1199px) { footer { gap: 0 16px; padding: 4px 16px; flex-wrap: wrap; } .lvl { flex: 1 1 240px; min-width: 240px; } }
   @media (max-width: 899px) {
     footer { flex-direction: column; align-items: stretch; gap: 0; padding: 6px 16px; }
     .lvl { flex: none; }
