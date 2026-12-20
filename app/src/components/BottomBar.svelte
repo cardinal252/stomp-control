@@ -94,8 +94,14 @@
   .val { width: 56px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tempo { display: flex; align-items: center; gap: 10px; }
   .val.t { width: auto; }
-  /* Mid widths (iPad portrait, narrow windows): the two sliders keep a usable track and the bar wraps to a second row instead of squeezing them to nothing. */
-  @media (max-width: 1199px) { footer { gap: 0 16px; padding: 4px 16px; flex-wrap: wrap; } .lvl { flex: 1 1 240px; min-width: 240px; } }
+  /* Mid widths (iPad portrait, narrow windows): each slider's label sits above it so the pair fits beside the tempo and connection controls in one row at 1024 px; narrower than that the bar wraps rather than squeezing the sliders. */
+  @media (min-width: 900px) and (max-width: 1199px) {
+    footer { gap: 0 12px; padding: 2px 12px; flex-wrap: wrap; }
+    .lvl { flex: 1 1 150px; min-width: 150px; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+    .lvl .lbl { flex: 1 0 100%; font-size: 11px; line-height: 12px; }
+    .val { width: 48px; }
+    .grow { display: none; }
+  }
   @media (max-width: 899px) {
     footer { flex-direction: column; align-items: stretch; gap: 0; padding: 6px 16px; }
     .lvl { flex: none; }
