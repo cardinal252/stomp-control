@@ -71,7 +71,7 @@
 </header>
 
 <style>
-  header { grid-area: head; flex: none; height: var(--size-toolbar); display: flex; align-items: center; padding: 0 16px; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
+  header { grid-area: head; flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; padding: env(safe-area-inset-top) 16px 0; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
   .left { flex: 1; display: flex; align-items: center; gap: 8px; }
   .right { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
   .mid { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
@@ -99,7 +99,7 @@
   }
   .right :global(.pill-btn) { flex: none; white-space: nowrap; }
   @media (max-width: 899px) {
-    header { padding: 0 8px; }
+    header { padding: env(safe-area-inset-top) 8px 0; }
     .left { flex: none; }
     .mid { flex: 1; }
     .right :global(.pill-btn:not(.primary)) { display: none; }
