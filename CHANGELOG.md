@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-20
+
+First release for the App Store (iPhone and iPad, free). The app and the pedal protocol are unchanged in this release; the version number marks the App Store release, not a change of compatibility.
+
+### Added
+- **Faceplates for more effects** ([guide](docs/guide/editing.md)): restyled faces for the reverb (type on a segment display and rotary), chorus, graphic EQ, phaser, delay (time on a 14-segment display), Virtual Capo (pitch shifter), overdrive, flanger, both compressors and the noise gate. Values are not printed on a faceplate any more: double-click or right-click a knob or fader (or press Enter on it) to type a value while editing is on; with editing off the value shows for a moment, and hovering shows it. Drawn from the same parameters as the dials; only seen in the demo and the simulator, not checked against a pedal on every block.
+- **A privacy policy page** for the App Store listing (<https://cardinal252.github.io/stomp-control/privacy.html>): the app collects no data and has no analytics.
+
+### Fixed
+- **iPad: the toolbar no longer sits under the status bar.** The clock and Wi-Fi icons were drawn over the toolbar buttons because the device's top inset was only applied on phone widths.
+- **iPad portrait and narrow windows (900 to 1199 px): the bottom-bar sliders are usable again.** Global volume and Preset level were squeezed to about 30 px, so the thumb covered the value. Each label now sits above its slider and the bar stays on one row from 1024 px (it is 8 px taller); narrower than that it wraps instead of squeezing. Checked in the iPad Pro 13-inch simulator (iOS 26.5) in demo mode; not checked on a real iPad or in desktop windows of this width.
+
+### Unverified
+- iPhone and iPad: only Bluetooth has been tried on an iOS device by the developer; USB is not offered there. The faceplate fonts (script logos) have not been checked on iPad, Android, Windows or Linux.
+
 ## 0.9.17 - 2026-12-19
 
 ### Added

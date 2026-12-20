@@ -42,6 +42,14 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.0
+
+First App Store release (iPhone and iPad, free).
+
+- **Faceplates for more effects:** reverb, chorus, graphic EQ, phaser, delay, Virtual Capo, overdrive, flanger, both compressors and the noise gate ([guide](docs/guide/editing.md)). Faceplate values open with a double-click or right-click.
+- **iPad:** the toolbar clears the status bar and the bottom-bar volume and level sliders keep a usable track.
+- A [privacy policy](https://cardinal252.github.io/stomp-control/privacy.html): no data is collected.
+
 ## New in 0.9.17
 
 - **StompStation Core:** "Used by N presets" and the missing-capture warning in [Captures and IRs](docs/guide/models-irs.md#captures-and-irs-tone3000), and its four Assign settings are read.

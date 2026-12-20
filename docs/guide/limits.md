@@ -48,7 +48,7 @@ The app is built and tested against a StompStation PRO. A **StompStation Core** 
 |---|---|---|
 | macOS | USB, Bluetooth, Wi-Fi | Where the project is developed and tested. In-app updates are desktop only. |
 | Windows, Linux | USB, Bluetooth, Wi-Fi | Built in CI. Not tried on hardware. |
-| iPad | Bluetooth, Wi-Fi (not USB) | Built in CI. Not tried on hardware. MIDI bridge supported (CoreMIDI, not run on an iPad), with Apple's Bluetooth MIDI screen for Bluetooth controllers (not run either). Updates come through TestFlight. |
+| iPad | Bluetooth, Wi-Fi (not USB) | Built in CI. Bluetooth has been tried on an iOS device by the developer (December 2026); nothing else has been tried on an iPad. MIDI bridge supported (CoreMIDI, not run on an iPad), with Apple's Bluetooth MIDI screen for Bluetooth controllers (not run either). Updates come through TestFlight. |
 | Android | Wi-Fi only (Bluetooth and USB are not built) | Built in CI. Not tried on a device. No MIDI bridge. Updates come through the APK. See [android.md](../android.md). |
 | Browser | Demo only | `pnpm dev`. |
 
