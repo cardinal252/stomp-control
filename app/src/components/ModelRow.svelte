@@ -47,7 +47,7 @@
 
 <style>
   .row { width: 100%; min-height: 56px; padding: 0 14px; display: flex; align-items: center; gap: 12px; text-align: left; border-bottom: 1px solid var(--color-separator); }
-  .lbl { width: 96px; flex: none; color: var(--muted); }
+  .lbl { flex: 0 0 auto; min-width: 96px; max-width: 45%; color: var(--muted); }
   .cur { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .backdrop { position: fixed; inset: 0; z-index: 20; }
   .pop { position: fixed; z-index: 21; left: 50%; top: 14%; transform: translateX(-50%); width: min(380px, 94vw); padding: 12px; border-radius: 14px;

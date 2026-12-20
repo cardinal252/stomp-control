@@ -39,6 +39,61 @@ describe("Faceplate", () => {
     expect(document.querySelector(".gem.lit")).toBeNull();
   });
 
+  it("the reverb face shows its type on the display; a name, a drag, a click or the arrow keys on the knob change it", async () => {
+    const face = faceFor(store.tree!, `${A}reverb`, "Reverb")!;
+    render(Faceplate, { face, power: `${A}reverb`, on: true });
+    const mode = () => store.tree!.get(`${A}reverb\\mode`)!.value;
+    const hall = screen.getByRole("radio", { name: "hall" });
+    await fireEvent.click(hall);
+    await waitFor(() => expect(hall.getAttribute("aria-checked")).toBe("true"));
+    expect(mode()).toBe("HALL");
+    expect(screen.getByTestId("face-display").getAttribute("data-text")).toBe("HALL");
+    expect(screen.getAllByTestId("face-knob")).toHaveLength(8);
+    const knob = screen.getByTestId("face-rotary-knob");
+    // A plain click steps on one.
+    await fireEvent.pointerDown(knob, { clientY: 100, pointerId: 1, button: 0 });
+    await fireEvent.pointerUp(knob, { pointerId: 1 });
+    await waitFor(() => expect(mode()).toBe("PLATE"));
+    // Dragging up 48 px turns two steps; arrow keys one; it stops at the ends.
+    await fireEvent.pointerDown(knob, { clientY: 100, pointerId: 1, button: 0 });
+    await fireEvent.pointerMove(knob, { clientY: 52, pointerId: 1 });
+    await fireEvent.pointerUp(knob, { pointerId: 1 });
+    await waitFor(() => expect(mode()).toBe("GALAXY"));
+    await fireEvent.keyDown(knob, { key: "ArrowUp" });
+    await waitFor(() => expect(mode()).toBe("ETHEREAL ABYSS"));
+    expect(screen.getByTestId("face-display").getAttribute("data-text")).toBe("ABYSS");
+    await fireEvent.keyDown(knob, { key: "ArrowUp" });
+    await waitFor(() => expect(mode()).toBe("ETHEREAL ABYSS"));
+    store.editing = false;
+    await waitFor(() => expect((screen.getByRole("radio", { name: "plate" }) as HTMLButtonElement).disabled).toBe(true));
+    expect(knob.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("the delay face shows its time in the window and picks the subdivision from its rotary", async () => {
+    const face = faceFor(store.tree!, `${A}delay`, "Delay")!;
+    render(Faceplate, { face, power: `${A}delay`, on: true });
+    expect(screen.getByTestId("face-display").getAttribute("data-text")).toMatch(/^\d+\s?ms$/);
+    expect(screen.getByTestId("face-display").querySelectorAll("line.on").length).toBeGreaterThan(4);
+    expect(screen.getAllByTestId("face-knob")).toHaveLength(8);
+    await fireEvent.click(screen.getByRole("radio", { name: "1/8" }));
+    await waitFor(() => expect(store.tree!.get(`${A}delay\\dlytime\\sbdv`)!.value).toBe("1/8"));
+    expect(screen.getByRole("radio", { name: "1/8" }).getAttribute("aria-checked")).toBe("true");
+    store.setValue(`${A}delay\\dlytime\\rawdata`, 450);
+    await waitFor(() => expect(screen.getByTestId("face-display").getAttribute("data-text")).toBe("450ms"));
+  });
+
+  it("the pitch face prints intervals round Shift and its two-way toggle switches the mode", async () => {
+    const face = faceFor(store.tree!, `${A}pitch`, "Virtual Capo")!;
+    render(Faceplate, { face, power: `${A}pitch`, on: true });
+    const plate = screen.getByTestId("faceplate");
+    expect(plate.textContent).toContain("OCT");
+    expect(plate.textContent).toContain("Capo");
+    await fireEvent.click(document.querySelector(".bat")!);
+    await waitFor(() => expect(store.tree!.get(`${A}pitch\\mode`)!.value).toBe("Expression"));
+    await fireEvent.click(screen.getByRole("radio", { name: /Transpose/ }));
+    await waitFor(() => expect(store.tree!.get(`${A}pitch\\mode`)!.value).toBe("Transpose"));
+  });
+
   it("a pedal's footswitch toggles on/off while editing, and is disabled with editing off or no power node", async () => {
     const face = faceFor(store.tree!, `${A}comp`, "Compressor")!;
     const set = vi.spyOn(store, "setValue").mockResolvedValue(undefined as never);
@@ -68,8 +123,8 @@ describe("Faceplate", () => {
   });
 
   it("an odd number of pedal knobs leaves the last one alone on its row; a big knob and a missing treadle are handled", () => {
-    const src = ["comp", "drive", "mod", "delay", "reverb", "gate"].map((k) => faceFor(store.tree!, `${A}${k}`, k)).find((f) => f && f.knobs.length >= 3)!;
-    const three: Face = { ...src, knobs: src.knobs.slice(0, 3) };
+    const src = faceFor(store.tree!, `${A}drive`, "Overdrive")!;
+    const three: Face = { kind: "pedal", cat: "drive", title: "Overdrive", tag: "DRIVE", knobs: src.knobs.slice(0, 3) };
     const { unmount } = render(Faceplate, { face: three, power: `${A}drive`, on: false });
     expect(document.querySelectorAll(".cell")).toHaveLength(3);
     expect(document.querySelectorAll(".cell.lone")).toHaveLength(1);
@@ -88,7 +143,11 @@ describe("Faceplate", () => {
     const eq = faceFor(store.tree!, `${A}eq`, "EQ")!;
     const { unmount } = render(Faceplate, { face: eq, power: `${A}eq`, on: true });
     expect(screen.getAllByTestId("face-fader").length).toBeGreaterThan(1);
-    expect(document.querySelector(".lvl")).toBeTruthy();
+    expect(document.querySelector(".lvl")?.textContent).toContain("VOL");
+    // Labels shortened (1.60k -> 1.6K), the band count in the name, and the cap lamps lit while the block is on.
+    expect(screen.getByTestId("faceplate").textContent).toContain("1.6K");
+    expect(screen.getByTestId("faceplate").textContent).toMatch(/\d+ band eq/);
+    expect(document.querySelectorAll(".fader.dark.lit").length).toBe(screen.getAllByTestId("face-fader").length);
     unmount();
     render(Faceplate, { face: { ...eq, level: `${A}eq\\missing` }, power: `${A}eq`, on: false });
     expect(document.querySelector(".lvl")).toBeNull();

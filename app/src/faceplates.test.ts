@@ -34,22 +34,95 @@ describe("faceFor", () => {
     t.apply([{ path: `${A}amp\\model`, value: "Some capture" }]);
     expect(faceFor(t, `${A}amp`, "Amp")?.kind).toBe("amp");
   });
+  it("reverb gets the studio layout: a top row of Level, Decay, Pre-Delay, Mix, a bottom row of Tone, Hi Cut, Spread, Mod, the mode as its type", () => {
+    const t = tree();
+    for (const k of ["reverb", "reverb2"]) {
+      const f = faceFor(t, `${A}${k}`, "Reverb")!;
+      expect(f).toMatchObject({ kind: "verb", cat: "reverb", small: 4, mode: `${A}${k}\\mode` });
+      expect(f.knobs.map((x) => x.legend)).toEqual(["LEVEL", "DECAY", "PRE-DELAY", "MIX", "TONE", "HI CUT", "SPREAD", "MOD"]);
+      expect(facePaths(f).has(`${A}${k}\\mode`)).toBe(true);
+    }
+  });
+  it("chorus gets the compact layout (Vintage Chorus one row, a Mod Engine in Chorus mode adds the cuts); Flanger mode and Vintage Flanger get the flanger", () => {
+    const t = tree();
+    const vin = faceFor(t, `${A}chorus`, "Vintage Chorus")!;
+    expect(vin).toMatchObject({ kind: "chorus", small: 0 });
+    expect(vin.knobs.map((k) => k.legend)).toEqual(["LEVEL", "RATE", "DEPTH"]);
+    t.apply([{ path: `${A}mod\\mode`, value: "Chorus" }]);
+    const mod = faceFor(t, `${A}mod`, "Chorus")!;
+    expect(mod).toMatchObject({ kind: "chorus", small: 2 });
+    expect(mod.knobs.map((k) => k.legend)).toEqual(["LOW", "HIGH", "LEVEL", "RATE", "DEPTH"]);
+    expect(mod.knobs[0].ends).toEqual(["FLAT", "CUT"]);
+    t.apply([{ path: `${A}mod\\mode`, value: "Flanger" }]);
+    const fl = faceFor(t, `${A}mod`, "Flanger")!;
+    expect(fl.kind).toBe("flanger");
+    expect(fl.knobs.map((k) => k.legend)).toEqual(["RATE", "DEPTH", "MIX"]);
+    // Vintage Flanger (not in this older tree): Rate, Manual, Depth; Resonance stays a dial.
+    const vf = new Tree([...(fx.nodes as any[]),
+      ...["manual", "depth", "rate", "res"].map((k) => ({ path: `${A}flanger\\${k}`, meta: { desc: k, type: "float", min: 0, max: 100, value: 50 } }))]);
+    const v = faceFor(vf, `${A}flanger`, "Vintage Flanger")!;
+    expect(v.kind).toBe("flanger");
+    expect(v.knobs.map((k) => k.legend)).toEqual(["RATE", "MANUAL", "DEPTH"]);
+    expect(facePaths(v).has(`${A}flanger\\res`)).toBe(false);
+  });
+  it("a Mod Engine in Phaser mode is a one-knob phaser: Speed only, the rest stays as dials", () => {
+    const t = tree();
+    for (const k of ["mod", "mod_pre"]) {
+      t.apply([{ path: `${A}${k}\\mode`, value: "Phaser" }]);
+      const f = faceFor(t, `${A}${k}`, "Phaser")!;
+      expect(f.kind).toBe("phaser");
+      expect(f.knobs.map((x) => [x.legend, x.path.split("\\").slice(-2).join("/")])).toEqual([["SPEED", "rate/rawdata"]]);
+      expect(facePaths(f).has(`${A}${k}\\dpth`)).toBe(false);
+    }
+  });
   it("effects are pedals in their chain colour, with only their own controls on the box", () => {
     const t = tree();
-    const comp = faceFor(t, `${A}comp`, "Compressor")!;
-    expect(comp).toMatchObject({ kind: "pedal", cat: "comp", title: "Compressor" });
-    expect(comp.knobs).toHaveLength(4);
-    expect(faceFor(t, `${A}delay`, "Delay")!.knobs.map((k) => k.legend)).toEqual(["TIME", "FEEDBACK", "DRY-WET", "LEVEL"]);
-    expect(faceFor(t, `${A}drive`, "Overdrive")!.knobs).toHaveLength(3);
-    expect(facePaths(comp).has(comp.knobs[0].path)).toBe(true);
+    const gate = faceFor(t, `${A}dtchr`, "Detune Chorus")!;
+    expect(gate).toMatchObject({ kind: "pedal", cat: "mod", title: "Detune Chorus" });
+    expect(gate.knobs.length).toBeGreaterThan(1);
+    // The noise gate: Threshold and Decay (Release) with MIN / MAX, the Source as its mode switch.
+    const ng = faceFor(t, `${A}gate`, "Noise Gate")!;
+    expect(ng).toMatchObject({ kind: "gate", cat: "gate", mode: `${A}gate\\source` });
+    expect(ng.knobs.map((k) => [k.legend, k.path.split("\\").pop(), k.ends?.join("/")])).toEqual([["THRESHOLD", "threshold", "MIN/MAX"], ["DECAY", "release", "MIN/MAX"]]);
+    expect(facePaths(ng).has(`${A}gate\\attack`)).toBe(false);
+    // The Compressor: Studio mode is the six-knob studio face, Dyn mode the two-knob one; Dynamic Comp is two-knob too.
+    t.apply([{ path: `${A}comp\\md`, value: "Studio" }]);
+    const stu = faceFor(t, `${A}comp`, "Compressor")!;
+    expect(stu).toMatchObject({ kind: "studio", cat: "comp", small: 3 });
+    expect(stu.knobs.map((k) => k.legend)).toEqual(["KNEE", "OUT", "THRESH", "RATIO", "ATTACK", "RELEASE"]);
+    t.apply([{ path: `${A}comp\\md`, value: "Dyn" }]);
+    const dyn = faceFor(t, `${A}comp`, "Compressor")!;
+    expect(dyn.kind).toBe("dyna");
+    expect(dyn.knobs.map((k) => [k.legend, k.path.split("\\").pop()])).toEqual([["OUTPUT", "makeup"], ["SENSITIVITY", "sensitivity"]]);
+    const dc = faceFor(t, `${A}dyna_comp`, "Dynamic Comp")!;
+    expect(dc.kind).toBe("dyna");
+    expect(dc.knobs.map((k) => k.path.split("\\").pop())).toEqual(["output", "sensitivity"]);
+    expect(facePaths(dc).has(`${A}dyna_comp\\clean`)).toBe(false);
+    for (const k of ["delay", "delay2"]) {
+      const d = faceFor(t, `${A}${k}`, "Delay")!;
+      expect(d).toMatchObject({ kind: "delay", small: 4, display: `${A}${k}\\dlytime\\rawdata`, mode: `${A}${k}\\dlytime\\sbdv` });
+      expect(d.knobs.map((x) => x.legend)).toEqual(["LEVEL", "TIME", "REPEATS", "MIX", "FILTER", "TAPE", "SPEED", "DEPTH"]);
+      expect(d.knobs[4].path).toBe(`${A}${k}\\tcfolder\\hi_damp`);
+      expect(facePaths(d).has(`${A}${k}\\dlytime\\sbdv`)).toBe(true);
+    }
+    const od = faceFor(t, `${A}drive`, "Overdrive")!;
+    expect(od).toMatchObject({ kind: "drive", small: 3 });
+    expect(od.knobs.map((k) => k.legend)).toEqual(["BASS", "MIDS", "TREBLE", "LEVEL", "GAIN"]);
+    // Firmware with only gain, treble and level gets just those, in the same places.
+    const old = new Tree((fx.nodes as any[]).filter((n) => !/^root\\app\\drive\\(low|mid)$/.test(n.path)));
+    expect(faceFor(old, `${A}drive`, "Overdrive")!.knobs.map((k) => k.legend)).toEqual(["TREBLE", "LEVEL", "GAIN"]);
+    expect(facePaths(gate).has(gate.knobs[0].path)).toBe(true);
   });
-  it("the wah is a treadle plus its three knobs; Virtual Capo is one big knob; Dual Detune keeps the dials", () => {
+  it("the wah is a treadle plus its three knobs; Virtual Capo is the pitch shifter; Dual Detune keeps the dials", () => {
     const t = tree();
     const wah = faceFor(t, `${A}exp\\wfolder`, "Wah")!;
     expect(wah.kind).toBe("wah");
     expect(wah.cat).toBe("expr");
     expect(wah.treadle).toBe(`${A}exp\\wfolder\\pos`);
-    expect(faceFor(t, `${A}pitch`, "Virtual Capo")).toMatchObject({ kind: "pedal", big: true });
+    const capo = faceFor(t, `${A}pitch`, "Virtual Capo")!;
+    expect(capo).toMatchObject({ kind: "pitch", mode: `${A}pitch\\mode` }); // no Engine in this older tree: the Mode is the toggle
+    expect(capo.knobs.map((k) => k.legend)).toEqual(["BLEND", "SHIFT"]);
+    expect(capo.knobs[1].marks?.map((m) => m.value)).toEqual([-24, -12, -7, 0, 7, 12, 24]);
     t.apply([{ path: `${A}pitch\\v2folder\\on_off`, value: "ON" }]);
     expect(faceFor(t, `${A}pitch`, "Dual Detune")).toBeNull();
   });
