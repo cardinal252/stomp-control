@@ -33,6 +33,32 @@ describe("Faceplate", () => {
     expect(plate.querySelector(".gem.lit")).toBeTruthy();
   });
 
+  it.each([
+    ["Vintage Flanger", "Vintage", "flanger"],
+    ["Flanger", null, "flanger"],
+  ] as const)("the flanger face %j sets a script first word only when the name has two", (title, script, big) => {
+    const face: Face = { kind: "flanger", cat: "mod", title, tag: "MOD", knobs: [{ path: `${A}amp\\gain`, legend: "RATE" }] };
+    render(Faceplate, { face, power: `${A}amp`, on: true });
+    const plate = screen.getByTestId("faceplate");
+    expect(plate.getAttribute("data-face")).toBe("flanger");
+    expect(screen.getAllByTestId("face-knob")).toHaveLength(1);
+    expect(plate.querySelector(".fbig")!.textContent).toBe(big);
+    expect(plate.querySelector(".fscript")?.textContent ?? null).toBe(script);
+    expect(plate.querySelector(".ftag")!.textContent).toBe("mod");
+    expect(plate.querySelector(".lens.lit")).toBeTruthy();
+  });
+
+  it("the phaser face is one big knob, a lamp that follows power and the name in script", () => {
+    const face: Face = { kind: "phaser", cat: "mod", title: "Phaser", tag: "MOD", knobs: [{ path: `${A}amp\\gain`, legend: "SPEED" }] };
+    render(Faceplate, { face, power: `${A}amp`, on: false });
+    const plate = screen.getByTestId("faceplate");
+    expect(plate.getAttribute("data-face")).toBe("phaser");
+    expect(screen.getAllByTestId("face-knob")).toHaveLength(1);
+    expect(plate.querySelector(".pname")!.textContent).toBe("Phaser");
+    expect(plate.querySelector(".lens.lit")).toBeNull();
+    expect(screen.getByTestId("footswitch").getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("an amp with no family is drawn as the British one; power off or unknown leaves the lamp dark", () => {
     render(Faceplate, { face: amp(undefined), power: null, on: null });
     expect(screen.getByTestId("faceplate").getAttribute("data-face")).toBe("british");
