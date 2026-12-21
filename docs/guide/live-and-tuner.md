@@ -12,6 +12,8 @@ The four dials mirror the pedal's F1 to F4 encoders and refresh about five times
 
 ![Live mode: preset, footswitches, F1 to F4 dials and signal chain](../screenshots/live.png)
 
+**MIDI in Live.** In the desktop and iPad apps, once you have a MIDI bridge rule (Settings > MIDI), a strip under the top bar shows whether the bridge is running, the MIDI inputs it opened by name, and a **Start** / **Stop** button, so you do not have to go back to Settings. An input plugged in after Start is listed (and heard) after the next Start. Because editing is locked in Live mode, rules that move a parameter wait until you leave it (the strip says editing is locked); setlist and screen actions work. With *Live mode on/off* or *next* on a footswitch (see [Settings > MIDI](settings-midi.md)) you can go in and out of Live mode, and to the tuner, without touching the screen. Tested with the simulator; not yet with a real controller.
+
 **Setlists in Live.** Once you have made a setlist (Library > Setlists), Live shows a **Setlist** menu: choose which one is in Live, or *None* to step through the presets instead. The song panel shows "Song n of m", the song's note and what is next. The big arrows, the **Song** buttons, the arrow keys and Page Up/Down all step through the songs. From a preset that is not in the setlist, forward goes to the first song and back to the last. A MIDI controller can do the same through the MIDI bridge's [setlist actions](settings-midi.md#midi-control).
 
 ![Live mode with a setlist: song, note, next song and the setlist menu](../screenshots/live-setlist.png)

@@ -116,7 +116,7 @@ mod ios {
         AnyClass::get(c"CABTMIDICentralViewController")
     }
 
-    /// Present Apple's Bluetooth MIDI screen in a sheet with a Done button over `host` (the window's root view
+    /// Present Apple's Bluetooth MIDI screen in a sheet with a Done button (top left) over `host` (the window's root view
     /// controller). Runs on the main thread (`with_webview` calls it there). `on_close` runs when Done is tapped.
     pub fn present(host: *mut c_void, class: &AnyClass, on_close: impl Fn() + 'static) {
         let Some(mtm) = MainThreadMarker::new() else {
@@ -158,7 +158,9 @@ mod ios {
             UIBarButtonSystemItem::Done,
             Some(&action),
         );
-        picker.navigationItem().setRightBarButtonItem(Some(&done));
+        // On the left, where Apple's screen puts nothing of its own: a tester on an iPad saw no way out of the sheet
+        // with Done on the right (the simulator showed it there; a real device scanning over Bluetooth is not checked).
+        picker.navigationItem().setLeftBarButtonItem(Some(&done));
         top.presentViewController_animated_completion(&nav, true, None);
     }
 }

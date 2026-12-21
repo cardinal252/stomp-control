@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+- **Hands-free screens from MIDI** ([guide](docs/guide/settings-midi.md)): a MIDI bridge rule can go into Live mode and back (one switch, or separate ones), open or close the tuner, show the song's notes in Live mode, or go round the editor, Live mode and the tuner. Nothing is written to the pedal for them (closing the tuner turns its tuner off, as Done does). Tested with the simulator only.
+- **MIDI strip in Live mode** ([guide](docs/guide/live-and-tuner.md)): the MIDI inputs the bridge has open, by name, with Start and Stop, in the desktop and iPad apps once there is a bridge rule.
+
+### Fixed
+- **iPad: the Bluetooth MIDI screen's Done button is now at the top left.** A tester found no way out of the screen and had to quit the app. In the simulator, Done shows and closes the screen; not yet checked on a real iPad.
+
 ## 1.0.0 - 2026-12-20
 
 First release for the App Store (iPhone and iPad, free). The app and the pedal protocol are unchanged in this release; the version number marks the App Store release, not a change of compatibility.

@@ -6,7 +6,7 @@
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
   import { BRIDGE_KINDS, DEFAULT_UNIT, isBridgeKind, type BridgeKind } from "../lib/prefs";
-  import { ACTION_KINDS, NUMBERED, SETLIST_ACTIONS, actionTarget, isActionTarget, parseAction, type SetlistAction } from "../lib/midiactions";
+  import { ACTION_KINDS, NUMBERED, SETLIST_ACTIONS, VIEW_ACTIONS, actionTarget, isActionTarget, parseAction, parseViewAction, type SetlistAction } from "../lib/midiactions";
   const desktop = inTauri();
   let ports = $state<string[]>([]);
   let portError = $state("");
@@ -60,6 +60,12 @@
   type Rule = (typeof store.bridgeRules)[number];
   const kindsFor = (r: Rule): readonly BridgeKind[] => (isActionTarget(r.target) ? ACTION_KINDS : BRIDGE_KINDS.filter((k) => k !== "program"));
   function setTarget(i: number, r: Rule, value: string) {
+    if (parseViewAction(value)) {
+      // A screen action listens for a press, like a setlist action (a program change only by its own number).
+      const kind = r.kind ?? "cc";
+      set(i, { target: value, kind: (ACTION_KINDS as readonly string[]).includes(kind) && parseAction(r.target)?.action !== "programSong" ? r.kind : undefined });
+      return;
+    }
     const action = value.startsWith("action:") ? (value.slice(7) as SetlistAction) : null;
     const kind = r.kind ?? "cc";
     if (action) {
@@ -100,6 +106,7 @@
       {/each}
       {#each store.bridgeRules as r, i (i)}
         {@const act = parseAction(r.target)}
+        {@const view = parseViewAction(r.target)}
         {@const targets = targetsFor(r.unit)}
         <div class="row" data-testid="bridge-rule">
           {#if several || (r.unit && r.unit !== DEFAULT_UNIT)}
@@ -125,8 +132,11 @@
             <optgroup label={t("prefs.bridge.setlistActions")}>
               {#each SETLIST_ACTIONS as a (a)}<option value={`action:${a}`}>{t(`prefs.bridge.action.${a}`)}</option>{/each}
             </optgroup>
+            <optgroup label={t("prefs.bridge.viewActions")}>
+              {#each VIEW_ACTIONS as a (a)}<option value={`view:${a}`}>{t(`prefs.bridge.view.${a}`)}</option>{/each}
+            </optgroup>
             <optgroup label={t("prefs.bridge.parameters")}>
-              {#if r.target && !act && !targets.some((x) => x.path === r.target)}<option value={r.target}>{label(targets, r.target)}</option>{/if}
+              {#if r.target && !act && !view && !targets.some((x) => x.path === r.target)}<option value={r.target}>{label(targets, r.target)}</option>{/if}
               {#each targets as p (p.path)}<option value={p.path}>{p.label}</option>{/each}
             </optgroup>
           </select>
@@ -135,7 +145,7 @@
               <label class="num ed"><input type="number" min="1" max={NUMBERED[act.action]} aria-label={t("prefs.bridge.actionNumberAria")} data-testid="bridge-action-number" value={act.n}
                 onchange={(e) => set(i, { target: actionTarget(act.action, Number(e.currentTarget.value)) })} /></label>
             {/if}
-          {:else}
+          {:else if !view}
             <label class="num ed"><input type="number" min="0" max="100" aria-label={t("prefs.bridge.minAria")} value={r.min} onchange={(e) => set(i, { min: Number(e.currentTarget.value) })} />–<input type="number" min="0" max="100" aria-label={t("prefs.bridge.maxAria")} value={r.max} onchange={(e) => set(i, { max: Number(e.currentTarget.value) })} />%</label>
           {/if}
           <button type="button" aria-label={t("prefs.bridge.removeRule")} onclick={() => remove(i)}>✕</button>
@@ -151,6 +161,7 @@
     {#if inSystemTool}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothSystem")}</p>{/if}
     <p class="note" data-testid="bridge-note">{t("prefs.bridge.note")}</p>
     <p class="note" data-testid="bridge-action-note">{t("prefs.bridge.actionNote")}</p>
+    <p class="note" data-testid="bridge-view-note">{t("prefs.bridge.viewNote")}</p>
   {/if}
 </div>
 

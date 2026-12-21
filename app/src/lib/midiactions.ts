@@ -1,4 +1,4 @@
-// Setlist actions a MIDI bridge rule can run instead of moving a parameter. A rule stores its action in `target`
+// Setlist and screen actions a MIDI bridge rule can run instead of moving a parameter. A rule stores its action in `target`
 // as `setlist:<name>` (or `setlist:song=N`, `setlist:list=N`); the Rust side checks the same names
 // (`stomp_core::valid_action`) and only reports that one fired. Running it is the setlists' job (setlists.svelte.ts).
 
@@ -9,7 +9,20 @@ export const NUMBERED: Partial<Record<SetlistAction, number>> = { song: 200, lis
 /** What an action rule can listen for: a press. `programSong` always listens to every program change. */
 export const ACTION_KINDS = ["cc", "note", "program"] as const;
 
-export const isActionTarget = (target: string) => target.startsWith("setlist:");
+/** Screen actions: they only change what the app shows on the pedal on screen, so nothing is written to a pedal.
+ *  `liveToggle` goes into Live mode and back out; `next` cycles the editor, Live mode and the tuner; `notes` shows or
+ *  hides the song's notes in Live mode. Stored as `view:<name>`, checked by `stomp_core::valid_action` too. */
+export const VIEW_ACTIONS = ["live", "main", "liveToggle", "tuner", "notes", "next"] as const;
+export type ViewAction = (typeof VIEW_ACTIONS)[number];
+
+export const isActionTarget = (target: string) => target.startsWith("setlist:") || target.startsWith("view:");
+
+/** The screen action in a rule's target, or null for anything else. */
+export function parseViewAction(target: string): ViewAction | null {
+  return VIEW_ACTIONS.find((a) => target === `view:${a}`) ?? null;
+}
+/** Whether a target is an action this app knows (a setlist step or a screen). */
+export const isKnownAction = (target: string) => parseAction(target) !== null || parseViewAction(target) !== null;
 
 /** The action in a rule's target, or null when the target is a parameter (or an action this app does not know). */
 export function parseAction(target: string): { action: SetlistAction; n: number | null } | null {
