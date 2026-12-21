@@ -39,6 +39,8 @@ export class TunerLive {
   #tunerOpen = 0;
   /** The tuner is reachable from Live mode too; closing it returns there. */
   #tunerFrom: "main" | "live" = "main";
+  /** The tuner is open over Live mode (closing it goes back there). */
+  get tunerFromLive() { return this.#host.view() === "tuner" && this.#tunerFrom === "live"; }
   /** The padlock as the user had it when Live mode was entered (restored on leaving). */
   #editingBeforeLive = false;
   #liveTimer: ReturnType<typeof setInterval> | undefined;

@@ -20,6 +20,9 @@ export class MidiBridge {
   off = $state<string[]>(loadBridge().off);
   rules = $state<BridgeRule[]>(loadBridge().rules);
   on = $state(false);
+  /** The inputs opened at the last Start (the bridge opens its ports then, so one plugged in later waits for the next
+   *  Start). Empty while stopped. */
+  open = $state<string[]>([]);
   error = $state("");
   seen = $state<api.MidiSeen | null>(null);
   /** The rule being learned: the next CC seen on the port fills in its channel and CC. */
@@ -58,7 +61,9 @@ export class MidiBridge {
   async start() {
     if (!this.#host.connected() || this.on) return;
     this.error = "";
+    let skipped: string[] = [];
     try {
+      const ports = await api.bridgePorts().catch(() => [] as string[]);
       this.#off = await api.bridgeStart(this.off, this.#dto(), {
         // Each pedal's changes and setlist steps go to that pedal, on screen or not.
         change: (c, unit) => this.#host.applyChanges(c, unit),
@@ -73,8 +78,9 @@ export class MidiBridge {
         error: (m) => (this.error = m),
         // One at a time and in order: a quick double press is two steps, never two preset changes racing.
         action: (a) => { this.#actions = this.#actions.then(() => this.#host.runAction(a.action, a.value, a.unit ?? DEFAULT_UNIT)).catch(() => {}); },
-        skipped: (p) => (this.error = `Could not open: ${p.join(", ")}`),
+        skipped: (p) => { skipped = p; this.error = `Could not open: ${p.join(", ")}`; },
       });
+      this.open = ports.filter((p) => !this.off.includes(p) && !skipped.includes(p));
       this.on = true;
     } catch (e) {
       this.error = e instanceof Error ? e.message : String(e);
@@ -82,7 +88,7 @@ export class MidiBridge {
   }
   async stop() {
     this.#off?.(); this.#off = null;
-    this.on = false; this.learn = null;
+    this.on = false; this.learn = null; this.open = [];
     try { await api.bridgeStop(); } catch (e) { this.error = e instanceof Error ? e.message : String(e); }
   }
 }

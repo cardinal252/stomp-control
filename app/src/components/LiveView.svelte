@@ -6,6 +6,7 @@
   import { bankSwitches, liveKnobs } from "../lib/live";
   import { songName } from "../lib/library";
   import { getPref, setPref } from "../lib/prefs";
+  import { inTauri } from "../lib/api";
   import Dial from "./Dial.svelte";
   import PdfView from "./PdfView.svelte";
   import { t, tn } from "../lib/i18n.svelte";
@@ -30,8 +31,9 @@
     return { at, total: l.items.length, title: at >= 0 ? l.items[at].song.trim() : "", note: at >= 0 ? l.items[at].note : "", pdf: at >= 0 ? l.items[at].pdf : undefined, next: next ?? null };
   });
 
-  // Notes view: the song's note full screen (lyrics, a chart), with a text size that is remembered.
-  let notes = $state(false);
+  // Notes view: the song's note full screen (lyrics, a chart), with a text size that is remembered. Kept in the store
+  // so a MIDI rule (`view:notes`) can show and hide it too.
+  const notes = $derived(store.liveNotes);
   const SIZES = [16, 20, 24, 30, 38, 48, 60];
   let size = $state(Math.min(SIZES.length - 1, Math.max(0, Number(getPref("stomp.liveNotesSize")) || 2)));
   const bump = (d: number) => { size = Math.min(SIZES.length - 1, Math.max(0, size + d)); setPref("stomp.liveNotesSize", String(size)); };
@@ -40,12 +42,21 @@
 
   function key(e: KeyboardEvent) {
     if (store.prompt || e.defaultPrevented) return;
-    if (e.key === "Escape") return notes ? (notes = false) : store.exitLive();
+    if (e.key === "Escape") return notes ? (store.liveNotes = false) : store.exitLive();
     // Arrow keys and Page Up/Down (what page-turner and foot controllers send) step the setlist, or the presets without one.
     const dir = e.key === "ArrowRight" || e.key === "PageDown" ? 1 : e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 0;
     if (!dir || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
     void (setlist ? store.stepSetlist(dir) : store.stepPreset(dir));
+  }
+
+  // MIDI strip: which inputs the bridge has open, and Start/Stop, without going to Settings > MIDI. Desktop and iPad
+  // only (the bridge needs the app), and only once there is something to run: a rule, or the bridge already on.
+  const midi = $derived(inTauri() && (store.bridgeOn || store.bridgeRules.length > 0));
+  let midiBusy = $state(false);
+  async function toggleBridge() {
+    midiBusy = true;
+    try { await (store.bridgeOn ? store.stopBridge() : store.startBridge()); } finally { midiBusy = false; }
   }
 
   // Keep the screen awake while performing, where the platform allows it.
@@ -62,8 +73,16 @@
 <div class="live" data-testid="live-view">
   <header>
     <span class="status"><i></i>{t("editor.live.status", { name: store.name })}</span>
-    <span class="actions"><button type="button" class="pill-btn" aria-pressed={store.liveBlockToggle} data-testid="live-tap-blocks" onclick={() => store.setLiveBlockToggle(!store.liveBlockToggle)}>{t("editor.live.tapBlocks")}</button>{#if song}<button type="button" class="pill-btn" aria-pressed={notes} data-testid="live-notes-toggle" onclick={() => (notes = !notes)}>{notes ? t("editor.live.controls") : t("editor.live.notes")}</button>{/if}<button type="button" class="pill-btn iconbtn" data-testid="live-tuner" aria-label={t("editor.live.tuner")} title={t("editor.live.tuner")} onclick={() => store.openTuner()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /></svg></button><button type="button" class="pill-btn primary" data-testid="live-done" onclick={() => store.exitLive()}>{t("editor.live.done")}</button></span>
+    <span class="actions"><button type="button" class="pill-btn" aria-pressed={store.liveBlockToggle} data-testid="live-tap-blocks" onclick={() => store.setLiveBlockToggle(!store.liveBlockToggle)}>{t("editor.live.tapBlocks")}</button>{#if song}<button type="button" class="pill-btn" aria-pressed={notes} data-testid="live-notes-toggle" onclick={() => (store.liveNotes = !notes)}>{notes ? t("editor.live.controls") : t("editor.live.notes")}</button>{/if}<button type="button" class="pill-btn iconbtn" data-testid="live-tuner" aria-label={t("editor.live.tuner")} title={t("editor.live.tuner")} onclick={() => store.openTuner()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /></svg></button><button type="button" class="pill-btn primary" data-testid="live-done" onclick={() => store.exitLive()}>{t("editor.live.done")}</button></span>
   </header>
+  {#if midi}
+    <div class="midi" role="group" aria-label={t("editor.live.midi")} data-testid="live-midi">
+      <span class="dot" class:on={store.bridgeOn} aria-hidden="true"></span>
+      <span class="mlabel">{t("editor.live.midi")}</span>
+      <span class="ports" data-testid="live-midi-ports">{#if store.bridgeError}<span class="err">{store.bridgeError}</span>{:else if store.bridgeOn}{store.bridgeOpen.length ? store.bridgeOpen.join(" · ") : t("editor.live.midiOnNoNames")}{:else}{t("editor.live.midiOff")}{/if}</span>
+      <button type="button" class="pill-btn" aria-pressed={store.bridgeOn} disabled={midiBusy} data-testid="live-midi-toggle" onclick={toggleBridge}>{store.bridgeOn ? t("editor.live.midiStop") : t("editor.live.midiStart")}</button>
+    </div>
+  {/if}
 
   {#if notes && song}
     <main class="notesview" data-testid="live-notes">
@@ -166,6 +185,12 @@
   .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
   .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-success); }
   .actions { display: flex; gap: 8px; }
+  .midi { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 20px; border-bottom: 1px solid var(--hairline); font-size: 13px; }
+  .midi .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-track); }
+  .midi .dot.on { background: var(--color-success); }
+  .midi .mlabel { font-weight: 600; }
+  .midi .ports { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .midi .err { color: var(--color-danger); }
   .iconbtn { display: inline-grid; place-items: center; width: var(--size-touch); padding: 0; }
   main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 28px 40px 20px; gap: 28px; }
   .preset { text-align: center; }

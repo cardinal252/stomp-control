@@ -28,6 +28,7 @@ import type { Capabilities, DeviceModel } from "./device/types";
 import { KNOB_CONTROLLERS } from "./live";
 import { USED_HOLDERS } from "./presetUse";
 import { TunerLive, type View } from "./tunerlive.svelte";
+import { parseViewAction } from "./midiactions";
 export { hardwareWritable } from "./policy";
 const POLL_MS = 1500;
 /** How often to look for other transports while connected (each look listens on the network for a few seconds). */
@@ -169,7 +170,8 @@ export class AppStore {
     connected: () => pedals.list.some((p) => !!p.tree),
     applyChanges: (c, unit) => { const p = pedals.get(unit); if (p) p.#applyChanges(c); },
     setNotice: (t) => { store.notice = t; },
-    runAction: (a, v, unit) => pedals.get(unit)?.runSetlistAction(a, v) ?? Promise.resolve(),
+    // A screen action is for the pedal on screen, whichever pedal the rule names; a setlist step for the rule's pedal.
+    runAction: (a, v, unit) => (parseViewAction(a) ? store.runViewAction(a) : pedals.get(unit)?.runSetlistAction(a, v) ?? Promise.resolve()),
   });
   readonly #bridge = AppStore.#sharedBridge;
   get bridgeOff() { return this.#bridge.off; }
@@ -180,6 +182,8 @@ export class AppStore {
   set bridgeOn(v) { this.#bridge.on = v; }
   get bridgeError() { return this.#bridge.error; }
   set bridgeError(v) { this.#bridge.error = v; }
+  /** The MIDI inputs the running bridge has open, by name. */
+  get bridgeOpen() { return this.#bridge.open; }
   get bridgeSeen() { return this.#bridge.seen; }
   set bridgeSeen(v) { this.#bridge.seen = v; }
   /** The rule being learned: the next CC seen on the port fills in its channel and CC. */
@@ -486,6 +490,7 @@ export class AppStore {
     this.#tl.stopLive();
     if (this.bridgeOn && !pedals.list.some((p) => p !== this && p.tree)) await this.stopBridge();
     this.view = "main";
+    this.liveNotes = false;
     this.settingsSection = 0;
     this.editorHeight = null;
     this.#answer("cancel");
@@ -553,8 +558,41 @@ export class AppStore {
   tunerSample(s: TunerSample, now = performance.now()) { this.#tl.tunerSample(s, now); }
   setTunerStyle(v: TunerStyle) { this.#tl.setTunerStyle(v); }
   closeTuner() { this.#tl.closeTuner(); }
-  enterLive() { this.#tl.enterLive(); }
-  exitLive() { this.#tl.exitLive(); }
+  enterLive() { if (this.view !== "live") this.liveNotes = false; this.#tl.enterLive(); }
+  exitLive() { this.liveNotes = false; this.#tl.exitLive(); }
+  /** Live mode shows the song's notes full screen instead of the controls (only when there is a song to show). */
+  liveNotes = $state(false);
+
+  /**
+   * Run a screen action from a MIDI bridge rule (`view:live`, `view:next`…). Only what is shown changes; nothing is
+   * written to the pedal (closing the tuner turns the pedal's tuner off, as the tuner's own Done does). Ignored while
+   * a question is open, so a footswitch never steps past "save your changes?".
+   */
+  async runViewAction(target: string): Promise<void> {
+    const a = parseViewAction(target);
+    if (!a || this.prompt || !this.tree) return;
+    const inLive = this.view === "live" || (this.view === "tuner" && this.#tl.tunerFromLive);
+    const toMain = () => { if (this.view === "tuner") this.closeTuner(); if (this.view === "live") this.exitLive(); if (this.view === "settings") this.closeSettings(); };
+    const toLive = () => { if (this.view === "tuner") this.closeTuner(); if (this.view === "settings") this.closeSettings(); this.enterLive(); };
+    switch (a) {
+      case "main": return toMain();
+      case "live": return toLive();
+      case "liveToggle": return inLive ? toMain() : toLive();
+      case "tuner":
+        if (this.view === "tuner") return this.closeTuner();
+        if (this.view === "settings") this.closeSettings();
+        return this.openTuner();
+      case "notes":
+        toLive();
+        if (!this.activeSetlist) { this.notice = t("library.midi.noActive"); return; }
+        this.liveNotes = !this.liveNotes;
+        return;
+      case "next": // the editor, then Live mode, then the tuner, then the editor again
+        if (this.view === "tuner") { this.closeTuner(); if ((this.view as View) === "live") this.exitLive(); return; }
+        if (this.view === "live") return this.openTuner();
+        return toLive();
+    }
+  }
   openSettings() { this.view = "settings"; }
   closeSettings() { this.view = "main"; }
 

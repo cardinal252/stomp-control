@@ -95,11 +95,18 @@ pub const ACTIONS: &[&str] = &[
     "setlist:nextList",
     "setlist:prevList",
     "setlist:programSong",
+    "view:live",
+    "view:main",
+    "view:liveToggle",
+    "view:tuner",
+    "view:notes",
+    "view:next",
 ];
 
-/// Whether a rule's target names an action rather than a parameter path.
+/// Whether a rule's target names an action (a setlist step, or a change of screen such as `view:live`) rather than
+/// a parameter path. Screen actions only change what the app shows: nothing is written to the pedal for them.
 pub fn is_action_target(target: &str) -> bool {
-    target.starts_with("setlist:")
+    target.starts_with("setlist:") || target.starts_with("view:")
 }
 
 /// Whether `action` is one the app knows: a name in [`ACTIONS`], or a song (1-200) or setlist (1-50) by number.
@@ -585,12 +592,13 @@ mod tests {
 
     #[test]
     fn only_known_actions_and_real_numbers_are_accepted() {
-        for ok in
-            ACTIONS
-                .iter()
-                .copied()
-                .chain(["setlist:song=1", "setlist:song=200", "setlist:list=50"])
-        {
+        for ok in ACTIONS.iter().copied().chain([
+            "setlist:song=1",
+            "setlist:song=200",
+            "setlist:list=50",
+            "view:live",
+            "view:next",
+        ]) {
             assert!(valid_action(ok), "{ok}");
             assert!(is_action_target(ok));
         }
@@ -602,6 +610,9 @@ mod tests {
             "setlist:list=51",
             "setlist:song=x",
             "setlist:song=-1",
+            "view:",
+            "view:settings",
+            "view:live=1",
             "root\\app\\reverb\\mix",
         ] {
             assert!(!valid_action(bad), "{bad}");

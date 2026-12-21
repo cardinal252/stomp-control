@@ -69,7 +69,7 @@ impl TryFrom<RuleDto> for BridgeRule {
             Some("pressure") => Trigger::ChannelPressure,
             Some("program") => {
                 return Err(format!(
-                    "{}: a program change can only run a setlist action",
+                    "{}: a program change can only run an action (a setlist step or a screen)",
                     r.target
                 ))
             }
