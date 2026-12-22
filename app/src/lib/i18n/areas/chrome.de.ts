@@ -141,6 +141,8 @@ export const deChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.status": "Passwort",
   "chrome.lock.set": "Gesetzt",
   "chrome.lock.notSet": "Nicht gesetzt",
+  "chrome.lock.locked": "Gesperrt",
+  "chrome.lock.lockedNote": "Dieses Pedal ist mit einem Passwort gesperrt. Diese App kann es noch nicht entsperren, daher kann es hier nicht geändert oder entfernt werden.",
   "chrome.lock.new": "Neues Passwort",
   "chrome.lock.repeat": "Passwort wiederholen",
   "chrome.lock.save": "Passwort setzen",

@@ -141,6 +141,8 @@ export const nlChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.status": "Wachtwoord",
   "chrome.lock.set": "Ingesteld",
   "chrome.lock.notSet": "Niet ingesteld",
+  "chrome.lock.locked": "Vergrendeld",
+  "chrome.lock.lockedNote": "Deze pedaal is vergrendeld met een wachtwoord. Deze app kan het nog niet ontgrendelen, dus het kan hier niet worden gewijzigd of verwijderd.",
   "chrome.lock.new": "Nieuw wachtwoord",
   "chrome.lock.repeat": "Herhaal wachtwoord",
   "chrome.lock.save": "Wachtwoord instellen",

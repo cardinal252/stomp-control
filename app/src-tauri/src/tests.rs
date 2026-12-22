@@ -571,6 +571,9 @@ fn the_lock_password_is_simulator_only_and_needs_editing() {
     let mut s = session();
     s.source = "sim".into();
     assert!(!has_lock_password_in(Some(&mut s)).unwrap());
+    // the simulator has no token line, so lock state is unknown (locked/unlocked are tested in core)
+    assert_eq!(pedal_lock_state_in(Some(&mut s)).unwrap(), "unknown");
+    assert_eq!(pedal_lock_state_in(None).unwrap_err(), "not connected");
     assert!(set_lock_password_in(Some(&mut s), Some("throwaway")).unwrap());
     let e = set_lock_password_in(Some(&mut s), Some("bad\r\nthrow")).unwrap_err();
     assert!(!e.contains("throw"), "{e}");

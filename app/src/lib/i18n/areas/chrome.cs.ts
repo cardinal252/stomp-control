@@ -141,6 +141,8 @@ export const csChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.status": "Heslo",
   "chrome.lock.set": "Nastaveno",
   "chrome.lock.notSet": "Nenastaveno",
+  "chrome.lock.locked": "Uzamčeno",
+  "chrome.lock.lockedNote": "Tento pedál je uzamčen heslem. Tato aplikace jej zatím neumí odemknout, takže zde nelze heslo změnit ani odebrat.",
   "chrome.lock.new": "Nové heslo",
   "chrome.lock.repeat": "Zopakujte heslo",
   "chrome.lock.save": "Nastavit heslo",

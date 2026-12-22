@@ -543,6 +543,13 @@ export async function hasLockPassword(): Promise<boolean> {
   return inTauri() ? invoke<boolean>("has_lock_password") : demoLock;
 }
 
+export type LockState = "locked" | "unlocked" | "unknown";
+
+/** The pedal's lock state from the reply token line (read-only). The demo has no token line, so "unknown". */
+export async function pedalLockState(): Promise<LockState> {
+  return inTauri() ? invoke<LockState>("pedal_lock_state") : "unknown";
+}
+
 export async function disconnect(): Promise<void> {
   demo = null;
   demoWifi = "DISCONNECTED";
