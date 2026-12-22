@@ -23,3 +23,6 @@ dist/
 /site/screenshots/
 /site/_site/
 /site/.jekyll-cache/
+AuthKey_VXU5896WRG.p8
+*.cer
+AuthKey_*.p8
