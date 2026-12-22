@@ -2,14 +2,21 @@
 
 ## Unreleased
 
+## 1.0.3 - 2026-12-22
+
 ### Added
 - **Faceplates for Dual Detune, Classic Pitch and Pickup Sim** ([guide](docs/guide/editing.md)): Dual Detune has a row of knobs per voice, Classic Pitch a treadle for its Flex mode, and Pickup Sim a big output dial with the pickup's name on a display. Checked in the browser demo only, not on an iPad or a real pedal.
 
 ### Changed
 - **The Global EQ looks and works like a parametric EQ** ([guide](docs/guide/editing.md#master-and-global-eq)): each band has its own colour and response under the combined curve, a bell's width (Q) can be dragged on the graph, the filter type is picked by its shape, and the band's controls are knobs whatever control style is set. Checked in the browser demo only.
+- **Unlocking a locked pedal now works on a real pedal** (Settings > Device, Development features): unlocking is a login (a token handshake), not a settings write, so it is now allowed over USB and Wi-Fi, while setting, changing or removing the password stays simulator-only. Bluetooth does not report the challenge the handshake needs, so it is USB and Wi-Fi only. Not yet confirmed on hardware.
 
 ### Fixed
 - **Live state keeps up with changes made on the pedal.** The pedal reports each change once, to whichever read takes it first; a write only read back its own value and dropped any change riding with the reply, so a block toggled by hand (most visibly in Live, where the main poll is paused) could be swallowed and never shown. Writes now harvest the whole reply and apply those changes. Verified against the simulator and unit tests; the hardware timing that first showed it is not reproducible here.
+
+### Unverified
+- Unlocking a real pedal is enabled but not yet confirmed on hardware (USB and Wi-Fi; Bluetooth cannot do it, as it does not report the challenge). Setting, changing or removing a password stays refused on a real pedal.
+- The new faceplates and the Global EQ are checked in the browser demo only, not on an iPad or a real pedal.
 
 ## 1.0.2 - 2026-12-22
 

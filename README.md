@@ -42,6 +42,13 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.3
+
+- **Parametric Global EQ:** each band has its own colour and response under the combined curve, a bell's width drags on the graph, and the filter type is picked by its shape ([guide](docs/guide/editing.md#master-and-global-eq)). Browser demo only so far.
+- **Faceplates for Dual Detune, Classic Pitch and Pickup Sim** ([guide](docs/guide/editing.md)). Browser demo only so far.
+- **Unlocking a locked pedal now works on a real pedal** (USB and Wi-Fi; Development features): unlocking is a login, not a settings write, so it is enabled while changing the password stays simulator-only ([guide](docs/guide/limits.md)). Not yet confirmed on hardware.
+- **Live state keeps up with hand changes on the pedal:** a change made on the pedal while a write is in flight is no longer swallowed.
+
 ## New in 1.0.2
 
 - **Unlock a locked pedal** from Settings > Device: enter the password to use a pedal that has one ([guide](docs/guide/limits.md)). Simulator only so far; not yet enabled on a real pedal.
