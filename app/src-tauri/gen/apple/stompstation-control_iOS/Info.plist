@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.9.1</string>
+	<string>0.9.17</string>
 	<key>CFBundleVersion</key>
-	<string>0.9.1</string>
+	<string>0.9.17</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
@@ -41,9 +41,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>StompStation Control uses Bluetooth to connect to your StompStation pedal and to Bluetooth MIDI controllers.</string>
+	<string>Stomp Control uses Bluetooth to connect to your StompStation pedal and to Bluetooth MIDI controllers.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>StompStation Control connects to your StompStation pedal over your local network.</string>
+	<string>Stomp Control connects to your StompStation pedal over your local network.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_http._tcp</string>
