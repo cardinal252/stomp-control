@@ -117,7 +117,7 @@ export async function startTuner(onSample: (s: import("./tuner").TunerSample) =>
   };
 }
 
-interface QueuedWrite { path: string; value: unknown; unit: string; resolve: (c: ValueChange) => void; reject: (e: unknown) => void }
+interface QueuedWrite { path: string; value: unknown; unit: string; resolve: (c: ValueChange[]) => void; reject: (e: unknown) => void }
 let writeQueue: QueuedWrite[] = [];
 
 /** Send what queued up this tick: one parameter as `write_value`, several as ONE `write_values` message to the pedal. */
@@ -130,24 +130,27 @@ function flushWrites() {
 function flushUnit(q: QueuedWrite[]) {
   if (!q.length) return;
   if (q.length === 1) {
-    invoke<ValueChange>("write_value", { path: q[0].path, value: q[0].value }).then(q[0].resolve, q[0].reject);
+    invoke<ValueChange[]>("write_value", { path: q[0].path, value: q[0].value }).then(q[0].resolve, q[0].reject);
     return;
   }
-  invoke<{ change: ValueChange | null; error: string | null }[]>("write_values", { items: q.map(({ path, value }) => ({ path, value })) }).then(
-    (rs) => q.forEach((w, i) => (rs[i]?.change ? w.resolve(rs[i].change!) : w.reject(rs[i]?.error ?? "no answer from the pedal"))),
+  invoke<{ change: ValueChange | null; error: string | null; extra?: ValueChange[] }[]>("write_values", { items: q.map(({ path, value }) => ({ path, value })) }).then(
+    // Each write resolves to its own change first, then any changes the pedal volunteered in the reply (block
+    // toggles and the like made on the pedal), which the backend attaches to the first written item.
+    (rs) => q.forEach((w, i) => (rs[i]?.change ? w.resolve([rs[i].change!, ...(rs[i].extra ?? [])]) : w.reject(rs[i]?.error ?? "no answer from the pedal"))),
     (e) => q.forEach((w) => w.reject(e)),
   );
 }
 
 /**
- * Write one parameter. Resolves to the value the device reports back; rejects with a message. In the desktop app,
- * writes made in the same tick (a template, undo, A/B compare) are sent together, which the pedal answers in one
- * round trip (about 21 ms for a whole frame, the same as for one write). A path already waiting is never
- * queued twice in one message: the earlier one goes first.
+ * Write one parameter. Resolves to the changes the device reports back, the written one first, then any it
+ * volunteered in the same reply (a change made on the pedal since the last read); rejects with a message. In the
+ * desktop app, writes made in the same tick (a template, undo, A/B compare) are sent together, which the pedal
+ * answers in one round trip (about 21 ms for a whole frame, the same as for one write). A path already waiting is
+ * never queued twice in one message: the earlier one goes first.
  */
-export async function writeValue(path: string, value: unknown): Promise<ValueChange> {
+export async function writeValue(path: string, value: unknown): Promise<ValueChange[]> {
   if (inTauri()) {
-    return new Promise<ValueChange>((resolve, reject) => {
+    return new Promise<ValueChange[]>((resolve, reject) => {
       const unit = currentUnit();
       if (writeQueue.some((w) => w.path === path && w.unit === unit)) flushWrites();
       writeQueue.push({ path, value, unit, resolve, reject });
@@ -157,12 +160,12 @@ export async function writeValue(path: string, value: unknown): Promise<ValueCha
   if (!demo) throw new Error("not connected");
   const v = validateWrite(demo, path, value);
   demo.apply([{ path, value: v }]);
-  return { path, value: demo.get(path)!.value };
+  return [{ path, value: demo.get(path)!.value }];
 }
 
 /** Live's Tap blocks: a chain block's on/off switch, the one chain write the backend takes while editing is locked. */
-export async function writeLiveBlock(path: string, value: unknown): Promise<ValueChange> {
-  return inTauri() ? invoke<ValueChange>("write_live_block", { path, value }) : writeValue(path, value);
+export async function writeLiveBlock(path: string, value: unknown): Promise<ValueChange[]> {
+  return inTauri() ? invoke<ValueChange[]>("write_live_block", { path, value }) : writeValue(path, value);
 }
 
 const need = () => demo ?? (() => { throw new Error("not connected"); })();

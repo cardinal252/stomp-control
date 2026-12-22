@@ -130,7 +130,7 @@ describe("whole-pedal backup", () => {
     const VOL = "root\\app\\output\\vol";
     const before = store.tree!.get(VOL)!.value;
     const writes: unknown[] = [];
-    const wv = vi.spyOn(api, "writeValue").mockImplementation(async (p, v) => { if (p === VOL) writes.push(v); return { path: p, value: v }; });
+    const wv = vi.spyOn(api, "writeValue").mockImplementation(async (p, v) => { if (p === VOL) writes.push(v); return [{ path: p, value: v }]; });
     const real = api.selectPreset;
     let during: unknown;
     vi.spyOn(api, "selectPreset").mockImplementation(async (name) => { during = store.tree!.get(VOL)!.value; return real(name); });
@@ -145,7 +145,7 @@ describe("whole-pedal backup", () => {
     expect(await store.backupAll()).toBeNull();
     expect(writes[writes.length - 1]).toBe(before);
     // and a restore that fails is reported, since the pedal may still be muted
-    wv.mockImplementation(async (p, v) => { if (writes.length >= 3) throw new Error("no link"); writes.push(v); return { path: p, value: v }; });
+    wv.mockImplementation(async (p, v) => { if (writes.length >= 3) throw new Error("no link"); writes.push(v); return [{ path: p, value: v }]; });
     await store.backupAll();
     expect(store.writeError).toMatch(/may still be muted: no link/);
   }, 30000);

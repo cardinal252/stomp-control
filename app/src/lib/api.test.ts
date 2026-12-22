@@ -88,7 +88,7 @@ describe("browser demo", () => {
 
     it("writes validated values and echoes the stored one", async () => {
       const r = await api.writeValue("root\\app\\gate\\threshold", -20);
-      expect(r).toEqual({ path: "root\\app\\gate\\threshold", value: -20 });
+      expect(r).toEqual([{ path: "root\\app\\gate\\threshold", value: -20 }]);
       await expect(api.writeValue("root\\app\\gate\\threshold", 1e9)).rejects.toThrow();
     });
 

@@ -296,7 +296,7 @@
                 .map(|t| t.to_string())
                 .zip(original.iter().cloned())
                 .collect();
-            for r in s.client.write_many_checked(&mut s.tree, &items).unwrap() {
+            for r in s.client.write_many_checked(&mut s.tree, &items).unwrap().0 {
                 r.expect("restore");
             }
         }

@@ -49,13 +49,13 @@ describe("calls for several pedals", () => {
 
   it("sends writes made in the same tick as one message per pedal", async () => {
     invoke.mockImplementation(async (cmd: string, args: { path?: string; value?: unknown; items?: { path: string; value: unknown }[] }) =>
-      cmd === "write_value" ? { path: args.path, value: args.value } : args.items!.map((i) => ({ change: i, error: null })));
+      cmd === "write_value" ? [{ path: args.path, value: args.value }] : args.items!.map((i) => ({ change: i, error: null })));
     const w = await Promise.all([
       api.inUnit("b", () => api.writeValue("p1", 1)),
       api.writeValue("p2", 2),
       api.inUnit("b", () => api.writeValue("p3", 3)),
     ]);
-    expect(w.map((c) => c.path)).toEqual(["p1", "p2", "p3"]);
+    expect(w.map((c) => c[0].path)).toEqual(["p1", "p2", "p3"]);
     expect(invoke.mock.calls).toEqual([
       ["write_values", { items: [{ path: "p1", value: 1 }, { path: "p3", value: 3 }], unit: "b" }],
       ["write_value", { path: "p2", value: 2 }],

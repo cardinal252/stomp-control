@@ -155,7 +155,7 @@ export class SnapshotLibrary {
       try {
         if (volNode && typeof volume === "number") {
           try {
-            this.#host.applyChanges([await api.writeValue(MASTER_VOLUME, Number(volNode.meta.min ?? 0))]);
+            this.#host.applyChanges(await api.writeValue(MASTER_VOLUME, Number(volNode.meta.min ?? 0)));
             muted = true;
           } catch { /* backing up without silence is still a backup */ }
         }
@@ -170,7 +170,7 @@ export class SnapshotLibrary {
       } finally {
         try { if (currentPreset(tree) !== original) this.#host.applyChanges(await api.selectPreset(original)); } catch (e) { failed ||= t("library.backupNoReturn", { name: original, reason: e instanceof Error ? e.message : String(e) }); }
         if (muted) {
-          try { this.#host.applyChanges([await api.writeValue(MASTER_VOLUME, volume)]); } catch (e) { unmuteFailed = e instanceof Error ? e.message : String(e); }
+          try { this.#host.applyChanges(await api.writeValue(MASTER_VOLUME, volume)); } catch (e) { unmuteFailed = e instanceof Error ? e.message : String(e); }
         }
         this.#host.markClean();
         this.backup = null;

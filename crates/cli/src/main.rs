@@ -491,7 +491,7 @@ fn run() -> stomp_core::Result<()> {
             for i in 0..n {
                 let t0 = std::time::Instant::now();
                 match c.write_many_checked(&mut t, &nudged(i)) {
-                    Ok(r) => {
+                    Ok((r, _extra)) => {
                         batch_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
                         for (r, p) in r.iter().zip(paths) {
                             if let Err(e) = r {

@@ -607,24 +607,37 @@ pub async fn move_preset<R: Runtime>(
 /// lock is on (the tuner is a performance tool, like switching presets).
 pub(crate) const TUNER_LEVEL: &str = "root\\settings\\tuner\\tuner\\lvl";
 
+/// The written change alone, for the many tests that only care about it. Production goes through
+/// [`write_in_changes`], which also carries the changes the pedal volunteered in the reply.
+#[cfg(test)]
 pub(crate) fn write_in(
     session: Option<&mut Session>,
     path: &str,
     value: &Value,
 ) -> Result<ValueChange, String> {
+    Ok(write_in_changes(session, path, value)?.remove(0))
+}
+
+/// Like [`write_in`], but returns the written change first and then any OTHER `root\app` changes the
+/// pedal attached to the reply (see [`stomp_core::Client::write_checked_changes`]).
+pub(crate) fn write_in_changes(
+    session: Option<&mut Session>,
+    path: &str,
+    value: &Value,
+) -> Result<Vec<ValueChange>, String> {
     let s = session.ok_or("not connected")?;
     hardware_write_allowed(&s.source, WriteKind::Value, path)?;
     if path != TUNER_ON && path != TUNER_REF {
         require_editing(s)?;
     }
-    let reported = s
+    let changes = s
         .client
-        .write_checked(&mut s.tree, path, value)
+        .write_checked_changes(&mut s.tree, path, value)
         .map_err(|e| note_link(s, e))?;
-    Ok(ValueChange {
-        path: path.to_string(),
-        value: reported,
-    })
+    Ok(changes
+        .into_iter()
+        .map(|(path, value)| ValueChange { path, value })
+        .collect())
 }
 
 /// Is `path` the on/off switch of a chain block? The expression block holds two effects, each with its own switch.
@@ -639,26 +652,39 @@ fn is_block_switch(tree: &Tree, path: &str) -> bool {
     stomp_core::chain::is_block(tree, block)
 }
 
-/// Live mode's Tap blocks: switch one chain block on or off while the editing lock is on. Any other path is refused;
-/// the hardware write policy and validation apply as in [`write_in`].
+/// The written change alone, for tests that only care about it; production uses the `_changes` form.
+#[cfg(test)]
 pub(crate) fn write_live_block_in(
     session: Option<&mut Session>,
     path: &str,
     value: &Value,
 ) -> Result<ValueChange, String> {
+    Ok(write_live_block_in_changes(session, path, value)?.remove(0))
+}
+
+/// Live mode's Tap blocks: switch one chain block on or off while the editing lock is on. Any other path is refused;
+/// the hardware write policy and validation apply as in [`write_in_changes`]. Returns the written change first, then
+/// any OTHER `root\app` changes the pedal attached to the reply (see [`stomp_core::Client::write_checked_changes`]).
+/// This matters most in Live: the main poll is paused there, so a block toggled by hand would otherwise be swallowed
+/// by the next tap's write and never reach the app.
+pub(crate) fn write_live_block_in_changes(
+    session: Option<&mut Session>,
+    path: &str,
+    value: &Value,
+) -> Result<Vec<ValueChange>, String> {
     let s = session.ok_or("not connected")?;
     if !is_block_switch(&s.tree, path) {
         return Err("only a block's on/off switch can be changed in Live".into());
     }
     hardware_write_allowed(&s.source, WriteKind::Value, path)?;
-    let reported = s
+    let changes = s
         .client
-        .write_checked(&mut s.tree, path, value)
+        .write_checked_changes(&mut s.tree, path, value)
         .map_err(|e| note_link(s, e))?;
-    Ok(ValueChange {
-        path: path.to_string(),
-        value: reported,
-    })
+    Ok(changes
+        .into_iter()
+        .map(|(path, value)| ValueChange { path, value })
+        .collect())
 }
 
 /// Write several parameters, one result per item and in order. Each goes through the same gate, editing lock and
@@ -669,16 +695,37 @@ pub(crate) fn write_many_in(
     session: Option<&mut Session>,
     items: &[(String, Value)],
 ) -> Vec<Result<ValueChange, String>> {
+    write_many_in_changes(session, items).0
+}
+
+/// Like [`write_many_in`], but also returns any OTHER `root\app` changes the pedal attached to the
+/// batch's replies (see [`stomp_core::Client::write_checked_changes`]): block toggles and other
+/// edits made on the pedal itself, which the pedal reports once and a write would otherwise swallow.
+pub(crate) fn write_many_in_changes(
+    session: Option<&mut Session>,
+    items: &[(String, Value)],
+) -> (Vec<Result<ValueChange, String>>, Vec<ValueChange>) {
     let Some(s) = session else {
-        return items.iter().map(|_| Err("not connected".into())).collect();
+        return (
+            items.iter().map(|_| Err("not connected".into())).collect(),
+            Vec::new(),
+        );
     };
     let batch =
         items.len() > 1 && hardware_write_allowed(&s.source, WriteKind::ValueBatch, "").is_ok();
+    let mut extra: Vec<ValueChange> = Vec::new();
     if !batch {
-        return items
+        let results = items
             .iter()
-            .map(|(p, v)| write_in(Some(&mut *s), p, v))
+            .map(|(p, v)| {
+                write_in_changes(Some(&mut *s), p, v).map(|mut cs| {
+                    let primary = cs.remove(0);
+                    extra.append(&mut cs);
+                    primary
+                })
+            })
             .collect();
+        return (results, extra);
     }
     let mut results: Vec<Option<Result<ValueChange, String>>> =
         items.iter().map(|_| None).collect();
@@ -698,7 +745,7 @@ pub(crate) fn write_many_in(
     }
     let list: Vec<(String, Value)> = send.iter().map(|&i| items[i].clone()).collect();
     match s.client.write_many_checked(&mut s.tree, &list) {
-        Ok(done) => {
+        Ok((done, attached)) => {
             for (&i, r) in send.iter().zip(done) {
                 results[i] = Some(match r {
                     Ok(value) => Ok(ValueChange {
@@ -708,6 +755,11 @@ pub(crate) fn write_many_in(
                     Err(e) => Err(err(e)),
                 });
             }
+            extra.extend(
+                attached
+                    .into_iter()
+                    .map(|(path, value)| ValueChange { path, value }),
+            );
         }
         Err(e) => {
             let msg = note_link(s, e);
@@ -716,10 +768,13 @@ pub(crate) fn write_many_in(
             }
         }
     }
-    results
-        .into_iter()
-        .map(|r| r.unwrap_or_else(|| Err("not sent".into())))
-        .collect()
+    (
+        results
+            .into_iter()
+            .map(|r| r.unwrap_or_else(|| Err("not sent".into())))
+            .collect(),
+        extra,
+    )
 }
 
 /// Give the pedal a Wi-Fi network. Allowed on the pedal (the one `root\sys` exception, see
@@ -879,11 +934,15 @@ pub struct WriteItem {
     pub value: Value,
 }
 
-/// What became of one item of `write_values`: the device's value, or why it was not written.
+/// What became of one item of `write_values`: the device's value, or why it was not written. `extra`
+/// carries any OTHER `root\app` changes the pedal volunteered in the batch's replies (block toggles and
+/// the like made on the pedal); it is attached to the first written item and empty on the rest.
 #[derive(Serialize, Debug, Clone)]
 pub struct WriteOutcome {
     pub change: Option<ValueChange>,
     pub error: Option<String>,
+    #[serde(default)]
+    pub extra: Vec<ValueChange>,
 }
 
 /// Write several parameters at once (templates, undo, A/B compare): one answer per item, in order, one failing does
@@ -896,16 +955,20 @@ pub async fn write_values<R: Runtime>(
 ) -> Result<Vec<WriteOutcome>, String> {
     with_session(app, unit, move |s| {
         let list: Vec<(String, Value)> = items.into_iter().map(|i| (i.path, i.value)).collect();
-        Ok(write_many_in(s, &list)
+        let (results, mut extra) = write_many_in_changes(s, &list);
+        Ok(results
             .into_iter()
             .map(|r| match r {
                 Ok(change) => WriteOutcome {
+                    // The pedal's volunteered changes ride with the first written item.
+                    extra: std::mem::take(&mut extra),
                     change: Some(change),
                     error: None,
                 },
                 Err(e) => WriteOutcome {
                     change: None,
                     error: Some(e),
+                    extra: Vec::new(),
                 },
             })
             .collect())
@@ -921,8 +984,8 @@ pub async fn write_value<R: Runtime>(
     value: Value,
     unit: Option<String>,
     app: AppHandle<R>,
-) -> Result<ValueChange, String> {
-    with_session(app, unit, move |s| write_in(s, &path, &value)).await
+) -> Result<Vec<ValueChange>, String> {
+    with_session(app, unit, move |s| write_in_changes(s, &path, &value)).await
 }
 
 /// Live mode's Tap blocks: the one chain write that works while editing is locked (see `write_live_block_in`).
@@ -932,6 +995,9 @@ pub async fn write_live_block<R: Runtime>(
     value: Value,
     unit: Option<String>,
     app: AppHandle<R>,
-) -> Result<ValueChange, String> {
-    with_session(app, unit, move |s| write_live_block_in(s, &path, &value)).await
+) -> Result<Vec<ValueChange>, String> {
+    with_session(app, unit, move |s| {
+        write_live_block_in_changes(s, &path, &value)
+    })
+    .await
 }

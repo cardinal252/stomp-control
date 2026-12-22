@@ -920,7 +920,7 @@ fn several_writes_go_in_one_frame_and_each_is_checked_and_recorded() {
         ("root\\app\\delay\\fdbk".to_string(), Value::from(50.0)), // twice in one batch
         ("root\\sys\\key".to_string(), Value::from("x")),     // protected
     ];
-    let r = c.write_many_checked(&mut t, &items).unwrap();
+    let (r, _extra) = c.write_many_checked(&mut t, &items).unwrap();
     assert_eq!(c.transport.frames_handled, before + 1, "one frame for all");
     assert_eq!(r[0].as_ref().unwrap().as_f64(), Some(33.0));
     assert_eq!(r[1].as_ref().unwrap(), "ON");
@@ -945,8 +945,8 @@ fn a_batch_of_nothing_valid_sends_nothing_and_a_long_one_is_split_into_frames() 
     let mut t = c.browse("root").unwrap();
     let browsed = c.transport.frames_handled;
     let bad = vec![("root\\sys\\key".to_string(), Value::from("x"))];
-    assert!(c.write_many_checked(&mut t, &bad).unwrap()[0].is_err());
-    assert!(c.write_many_checked(&mut t, &[]).unwrap().is_empty());
+    assert!(c.write_many_checked(&mut t, &bad).unwrap().0[0].is_err());
+    assert!(c.write_many_checked(&mut t, &[]).unwrap().0.is_empty());
     assert_eq!(c.transport.frames_handled, browsed);
     // more parameters than one frame holds: every one is still written
     let floats: Vec<String> = t
@@ -970,7 +970,7 @@ fn a_batch_of_nothing_valid_sends_nothing_and_a_long_one_is_split_into_frames() 
             (p.clone(), Value::from(min))
         })
         .collect();
-    let r = c.write_many_checked(&mut t, &items).unwrap();
+    let (r, _extra) = c.write_many_checked(&mut t, &items).unwrap();
     assert!(r.iter().all(|x| x.is_ok()), "{r:?}");
     assert_eq!(c.transport.frames_handled, browsed + 2);
 }
@@ -989,7 +989,7 @@ fn an_unanswered_or_refused_line_in_a_batch_fails_only_that_item() {
         ("root\\app\\delay\\fdbk".to_string(), Value::from(10.0)),
         ("root\\app\\reverb\\mix".to_string(), Value::from(0.5)),
     ];
-    let r = c.write_many_checked(&mut t, &items).unwrap();
+    let (r, _extra) = c.write_many_checked(&mut t, &items).unwrap();
     assert_eq!(r[0].as_ref().unwrap(), "ON");
     assert!(matches!(&r[1], Err(Error::Protocol(m)) if m.contains("device error")));
     assert!(matches!(&r[2], Err(Error::NotFound(_))));
@@ -997,6 +997,45 @@ fn an_unanswered_or_refused_line_in_a_batch_fails_only_that_item() {
     assert_ne!(
         t.get("root\\app\\delay\\fdbk").unwrap().value.as_f64(),
         Some(10.0)
+    );
+}
+
+#[test]
+fn a_write_surfaces_other_changes_the_pedal_attaches_to_the_reply() {
+    // The pedal reports each change once, to whichever frame reads it first. A write that looked
+    // only at its own echo would swallow a change the user made on the pedal since the last read
+    // (e.g. a block toggled by hand), and no later read would re-report it. `write_checked_changes`
+    // harvests the whole reply so those changes still reach the app.
+    let fx = include_str!("../../../../tests/fixtures/pro_tree.txt");
+    let mut t = Client::new(SimDevice::from_browse(fx).unwrap())
+        .browse("root")
+        .unwrap();
+    // The reply echoes the written switch AND volunteers a feedback value the app never asked for.
+    let reply =
+        "root\\app\\gate\\on_off:{\"value\":\"ON\"}\r\nroot\\app\\delay\\fdbk:{\"value\":42.0}";
+    let mut c = Client::new(Canned(reply.into()));
+    let changes = c
+        .write_checked_changes(&mut t, "root\\app\\gate\\on_off", &Value::from("ON"))
+        .unwrap();
+    // The written change comes first, then the extra one the pedal attached.
+    assert_eq!(changes[0].0, "root\\app\\gate\\on_off");
+    assert_eq!(changes[0].1, Value::from("ON"));
+    assert!(
+        changes
+            .iter()
+            .any(|(p, v)| p == "root\\app\\delay\\fdbk" && v.as_f64() == Some(42.0)),
+        "the attached change must be surfaced: {changes:?}"
+    );
+    // and it is recorded in the tree, so the app's view matches the pedal
+    assert_eq!(
+        t.get("root\\app\\delay\\fdbk").unwrap().value.as_f64(),
+        Some(42.0)
+    );
+    // the plain `write_checked` still returns just the written value
+    assert_eq!(
+        c.write_checked(&mut t, "root\\app\\gate\\on_off", &Value::from("ON"))
+            .unwrap(),
+        Value::from("ON")
     );
 }
 

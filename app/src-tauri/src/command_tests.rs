@@ -121,7 +121,7 @@ fn the_device_commands_reach_the_session() {
         h(),
     ))
     .unwrap();
-    assert_eq!(w.path, "root\\app\\gate\\on_off");
+    assert_eq!(w[0].path, "root\\app\\gate\\on_off");
     let many = run(write_values(
         vec![
             WriteItem {
@@ -169,7 +169,7 @@ fn the_device_commands_reach_the_session() {
         h(),
     ))
     .unwrap();
-    assert_eq!(w.value, json!("ON"));
+    assert_eq!(w[0].value, json!("ON"));
     run(disconnect(None, h())).unwrap();
     assert_eq!(run(refresh(None, h())).unwrap_err(), "not connected");
 }
