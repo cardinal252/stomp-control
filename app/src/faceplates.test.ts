@@ -113,7 +113,7 @@ describe("faceFor", () => {
     expect(faceFor(old, `${A}drive`, "Overdrive")!.knobs.map((k) => k.legend)).toEqual(["TREBLE", "LEVEL", "GAIN"]);
     expect(facePaths(gate).has(gate.knobs[0].path)).toBe(true);
   });
-  it("the wah is a treadle plus its three knobs; Virtual Capo is the pitch shifter; Dual Detune keeps the dials", () => {
+  it("the wah is a treadle plus its three knobs; Virtual Capo is the pitch shifter; Dual Detune has a row of knobs per voice", () => {
     const t = tree();
     const wah = faceFor(t, `${A}exp\\wfolder`, "Wah")!;
     expect(wah.kind).toBe("wah");
@@ -124,11 +124,33 @@ describe("faceFor", () => {
     expect(capo.knobs.map((k) => k.legend)).toEqual(["BLEND", "SHIFT"]);
     expect(capo.knobs[1].marks?.map((m) => m.value)).toEqual([-24, -12, -7, 0, 7, 12, 24]);
     t.apply([{ path: `${A}pitch\\v2folder\\on_off`, value: "ON" }]);
-    expect(faceFor(t, `${A}pitch`, "Dual Detune")).toBeNull();
+    const dual = faceFor(t, `${A}pitch`, "Dual Detune")!;
+    expect(dual).toMatchObject({ kind: "detune", cat: "pitch", small: 3 });
+    expect(dual.knobs.map((k) => k.path.replace(`${A}pitch\\`, ""))).toEqual(["detune", "pan", "lvl1", "v2folder\\detune", "v2folder\\pan", "v2folder\\lvl"]);
+  });
+  it("Classic Pitch has a treadle; Heel and Toe replace Transpose in Flex mode, and what is not drawn stays below", () => {
+    const t = tree();
+    const P = `${A}pitch_time`;
+    const tr = faceFor(t, P, "Classic Pitch")!;
+    expect(tr).toMatchObject({ kind: "bend", cat: "pitch", flex: false, mode: `${P}\\alg`, treadle: `${P}\\fctrl` });
+    expect(tr.knobs.map((k) => k.legend)).toEqual(["TRANSPOSE", "DETUNE", "DRY", "WET"]);
+    for (const k of ["mode", "fheel", "ftoe", "pan"]) expect(facePaths(tr).has(`${P}\\${k}`)).toBe(false);
+    t.apply([{ path: `${P}\\mode`, value: "Flex" }]);
+    const fl = faceFor(t, P, "Classic Pitch")!;
+    expect(fl.flex).toBe(true);
+    expect(fl.knobs.map((k) => k.legend)).toEqual(["HEEL", "TOE", "DETUNE", "DRY", "WET"]);
+    expect(facePaths(fl).has(`${P}\\tPitch`)).toBe(false);
+  });
+  it("Pickup Sim draws its input, output, mix and pan; the output's menu stays below as well", () => {
+    const f = faceFor(tree(), `${A}pickup`, "Pickup Sim")!;
+    expect(f).toMatchObject({ kind: "pickup", cat: "misc", mode: `${A}pickup\\in_pick`, output: `${A}pickup\\out_pick` });
+    expect(f.knobs.map((k) => k.legend)).toEqual(["DRY-WET", "PAN"]);
+    expect(facePaths(f).has(`${A}pickup\\in_pick`)).toBe(true);
+    expect(facePaths(f).has(`${A}pickup\\out_pick`)).toBe(false);
   });
   it("blocks with no drawing (cab, parametric EQ) return null; the EQ is its bands and level", () => {
     const t = tree();
-    for (const k of ["ir", "parametric_eq", "crossover", "pickup"]) expect(faceFor(t, `${A}${k}`, k)).toBeNull();
+    for (const k of ["ir", "parametric_eq", "crossover"]) expect(faceFor(t, `${A}${k}`, k)).toBeNull();
     const eq = faceFor(t, `${A}eq`, "EQ");
     expect(eq?.kind).toBe("geq");
     expect(eq?.knobs.length).toBeGreaterThan(1);

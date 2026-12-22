@@ -18,7 +18,7 @@ export interface FaceKnob {
   ends?: [string, string];
 }
 export interface Face {
-  kind: "amp" | "pedal" | "wah" | "geq" | "verb" | "chorus" | "phaser" | "delay" | "pitch" | "drive" | "flanger" | "studio" | "dyna" | "gate";
+  kind: "amp" | "pedal" | "wah" | "geq" | "verb" | "chorus" | "phaser" | "delay" | "pitch" | "drive" | "flanger" | "studio" | "dyna" | "gate" | "detune" | "bend" | "pickup";
   family?: AmpFamily;
   cat: Category;
   /** Printed on the enclosure. */
@@ -28,8 +28,12 @@ export interface Face {
   knobs: FaceKnob[];
   /** Graphic EQ: the output level knob's node. */
   level?: string;
-  /** Wah: the treadle's node. */
+  /** Wah and Classic Pitch: the treadle's node. */
   treadle?: string;
+  /** Classic Pitch: the treadle bends the pitch only in Flex mode; otherwise it is drawn dimmed. */
+  flex?: boolean;
+  /** Pickup Sim: the output pickup, on the big dial and in the display. */
+  output?: string;
   /** Reverb and delay: the enum drawn as a rotary (reverb Mode, delay Subdivision).
    *  Reverb, delay and chorus: `small` is how many of the knobs (from the start) make the top row. */
   mode?: string;
@@ -107,14 +111,35 @@ export function faceFor(tree: Tree, shown: string, title: string): Face | null {
     return bands.length ? { kind: "geq", cat, title, tag: TAG.eq!, knobs: bands, level: level?.type === "float" ? level.path : undefined } : null;
   }
   if (key === "pitch") {
-    // Dual Detune is two voices: it keeps the dials.
-    if (tree.get(`${shown}\\v2folder\\on_off`)?.value === "ON") return null;
+    if (tree.get(`${shown}\\v2folder\\on_off`)?.value === "ON") {
+      // Dual Detune: a twin-voice detuner, one row of Detune, Pan and Mix per voice.
+      const one = pick([["detune", "DETUNE"], ["pan", "PAN"], ["lvl1", "WET MIX"]]);
+      const two = pick([["v2folder\\detune", "DETUNE"], ["v2folder\\pan", "PAN"], ["v2folder\\lvl", "WET MIX"]]);
+      return one.length && two.length ? { kind: "detune", cat, title, tag: TAG.pitch!, knobs: [...one, ...two], small: one.length } : null;
+    }
     // Pitch-shifter layout: Blend (the wet mix) and Shift (the pitch, intervals printed round it), the Engine as a two-way toggle.
     const marks = [[-24, "-2 OCT"], [-12, "-OCT"], [-7, "-5th"], [0, "0"], [7, "5th"], [12, "OCT"], [24, "2 OCT"]].map(([value, text]) => ({ value: value as number, text: text as string }));
     const knobs = pick([["lvl1", "BLEND"], ["pitch", "SHIFT"]]).map((k) => (k.legend === "SHIFT" ? { ...k, marks } : k));
     // The toggle: the Engine (CAPO / SYNTH) where the firmware has it, else the Mode (Transpose / Expression).
     const two = [`${shown}\\engine`, `${shown}\\mode`].map((p) => tree.get(p)).find((n) => n?.type === "enum" && Array.isArray(n.meta.options) && n.meta.options.length === 2);
     return knobs.some((k) => k.legend === "SHIFT") ? { kind: "pitch", cat, title, tag: TAG.pitch!, knobs, mode: two?.path } : null;
+  }
+  if (key === "pitch_time") {
+    // Classic Pitch: a treadle pitch bender. Transpose mode has the Transpose knob; Flex has the treadle's Heel and Toe.
+    // Whichever pair is not drawn, and the Mode itself, stay below as normal controls.
+    const flex = tree.get(`${shown}\\mode`)?.value === "Flex";
+    const knobs = pick([...(flex ? [["fheel", "HEEL"], ["ftoe", "TOE"]] as K[] : [["tPitch", "TRANSPOSE"]] as K[]), ["dtn", "DETUNE"], ["dmix", "DRY"], ["wmix", "WET"]]);
+    const alg = tree.get(`${shown}\\alg`);
+    const pedal = tree.get(`${shown}\\fctrl`);
+    return knobs.length ? { kind: "bend", cat, title, tag: TAG.pitch!, knobs, flex,
+      mode: alg?.type === "enum" ? alg.path : undefined, treadle: pedal?.type === "float" ? pedal.path : undefined } : null;
+  }
+  if (key === "pickup") {
+    // Pickup Sim: the input pickup on a slide switch, the output pickup on a big dial and in the display.
+    const input = tree.get(`${shown}\\in_pick`);
+    const output = tree.get(`${shown}\\out_pick`);
+    if (output?.type !== "enum") return null;
+    return { kind: "pickup", cat, title, tag: "PICKUP", knobs: pick([["mix", "DRY-WET"], ["pan", "PAN"]]), mode: input?.type === "enum" ? input.path : undefined, output: output.path };
   }
   if (key === "gate") {
     // Compact noise-suppressor layout: Threshold and Decay (the release), MIN / MAX under each, the Source as a two-way rotary.
@@ -184,7 +209,8 @@ export function faceFor(tree: Tree, shown: string, title: string): Face | null {
   return knobs.length ? { kind: "pedal", cat, title, tag: TAG[cat] ?? title.toUpperCase().slice(0, 6), knobs } : null;
 }
 
-/** Every node path a faceplate draws, so the panel below does not list them twice. */
+/** Every node path a faceplate draws, so the panel below does not list them twice.
+ *  Not the Pickup Sim's `output`: its dial has 18 unlabelled positions, so the menu stays too, to pick one by name. */
 export const facePaths = (f: Face): Set<string> =>
   new Set([
     ...f.knobs.map((k) => k.path),

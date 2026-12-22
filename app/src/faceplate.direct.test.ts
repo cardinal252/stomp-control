@@ -120,6 +120,44 @@ describe("Faceplate", () => {
     await waitFor(() => expect(store.tree!.get(`${A}pitch\\mode`)!.value).toBe("Transpose"));
   });
 
+  it("the Dual Detune face groups its knobs by voice, and each sets its own node", async () => {
+    await store.setValue(`${A}pitch\\v2folder\\on_off`, "ON");
+    render(Faceplate, { face: faceFor(store.tree!, `${A}pitch`, "Dual Detune")!, power: `${A}pitch`, on: true });
+    const two = screen.getByRole("group", { name: "Voice 2" });
+    expect(two.querySelectorAll('[data-testid="face-knob"]')).toHaveLength(3);
+    const before = store.tree!.get(`${A}pitch\\detune`)!.value;
+    await fireEvent.keyDown(two.querySelector('[aria-label="Detune"]')!, { key: "End" });
+    await waitFor(() => expect(store.tree!.get(`${A}pitch\\v2folder\\detune`)!.value).toBe(100));
+    expect(store.tree!.get(`${A}pitch\\detune`)!.value).toBe(before);
+  });
+
+  it("the Classic Pitch face switches the algorithm and moves the treadle, which is dimmed outside Flex mode", async () => {
+    const P = `${A}pitch_time`;
+    const { rerender } = render(Faceplate, { face: faceFor(store.tree!, P, "Classic Pitch")!, power: P, on: true });
+    expect(document.querySelector(".bright.idle")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("radio", { name: "Mono" }));
+    await waitFor(() => expect(store.tree!.get(`${P}\\alg`)!.value).toBe("Classic Mono"));
+    await store.setValue(`${P}\\mode`, "Flex");
+    await rerender({ face: faceFor(store.tree!, P, "Classic Pitch")!, power: P, on: true });
+    expect(document.querySelector(".bright.idle")).toBeNull();
+    await fireEvent.keyDown(screen.getByTestId("face-treadle"), { key: "End" });
+    await waitFor(() => expect(store.tree!.get(`${P}\\fctrl`)!.value).toBe(100));
+  });
+
+  it("the Pickup Sim face shows the output pickup on two lines, and its dial and input switch set the nodes", async () => {
+    const P = `${A}pickup`;
+    await store.setValue(`${P}\\out_pick`, "Humbucker Wide");
+    render(Faceplate, { face: faceFor(store.tree!, P, "Pickup Sim")!, power: P, on: true });
+    const line = (id: string) => screen.getByTestId(id).getAttribute("data-text")!.replace(/_+$/, "");
+    expect([line("face-display"), line("face-display-2")]).toEqual(["HUMBUCKER", "WIDE"]);
+    expect(document.querySelectorAll(".tick")).toHaveLength(18);
+    await fireEvent.keyDown(screen.getByTestId("face-rotary-knob"), { key: "ArrowUp" });
+    await waitFor(() => expect(store.tree!.get(`${P}\\out_pick`)!.value).toBe("Humbucker Wide Jazz"));
+    await waitFor(() => expect(line("face-display-2")).toBe("WIDE_JAZZ"));
+    await fireEvent.click(screen.getByRole("radio", { name: "Humbucker" }));
+    await waitFor(() => expect(store.tree!.get(`${P}\\in_pick`)!.value).toBe("Humbucker"));
+  });
+
   it("a pedal's footswitch toggles on/off while editing, and is disabled with editing off or no power node", async () => {
     const face = faceFor(store.tree!, `${A}comp`, "Compressor")!;
     const set = vi.spyOn(store, "setValue").mockResolvedValue(undefined as never);

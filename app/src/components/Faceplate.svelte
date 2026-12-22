@@ -21,6 +21,13 @@
   const pickMode = (m: string) => { if (modeNode && store.requireEditing(`change ${modeNode.desc}`)) store.setValue(modeNode.path, m); };
   const modeOpts = $derived((Array.isArray(modeNode?.meta.options) ? modeNode.meta.options : []) as string[]);
   const marksOf = (path: string) => face.knobs.find((k) => k.path === path)?.marks;
+  const outNode = $derived.by(() => { void store.rev; return face.output ? store.tree?.get(face.output) ?? null : null; });
+  // The output pickup over two lines of the display: its family, then its name ("_" draws as a blank cell).
+  const outLines = $derived.by(() => {
+    void store.rev;
+    const [, family, name] = /^(Humbucker|Single Coil)\s*(.*)$/i.exec(String(outNode?.value ?? "")) ?? [null, String(outNode?.value ?? ""), ""];
+    return [family, name].map((s) => s.toUpperCase().replace(/\s+/g, "_").slice(0, 11).padEnd(11, "_"));
+  });
   const words = $derived(face.title.trim().split(/\s+/));
   // The reverb's type on a 7-cell display: the name, or its last word when it is longer (ETHEREAL ABYSS -> ABYSS).
   const typeShort = $derived(modeVal.length > 7 ? modeVal.split(/\s+/).pop()!.slice(0, 7) : modeVal);
@@ -31,6 +38,18 @@
   const jacks = $derived({ british: ["HIGH TREBLE", "LOW TREBLE"], cali: ["INPUT"], american: ["INPUT 1", "INPUT 2"] }[fam]);
   const toggle = () => { if (power && store.requireEditing("switch this block")) store.setValue(`${power}\\on_off`, on ? "OFF" : "ON"); };
 </script>
+
+{#snippet slide(name: string)}
+  <!-- A slide switch for a short enum (the face's mode): the names are radio buttons, the slider sits level with the chosen one. -->
+  {#if modeNode}
+    {@const live = store.editing && isEditable(modeNode)}
+    <div class="slide" role="radiogroup" aria-label={modeNode.desc} data-testid="face-toggle" style="--n:{modeOpts.length};--i:{Math.max(0, modeOpts.indexOf(modeVal))}">
+      <span class="slot" aria-hidden="true"><i></i></span>
+      <span class="snames">{#each modeOpts as m (m)}<button type="button" role="radio" aria-checked={modeVal === m} disabled={!live} onclick={() => pickMode(m)}>{m.replace(/^Classic /, "")}</button>{/each}</span>
+      <span class="slabel" aria-hidden="true">{name}</span>
+    </div>
+  {/if}
+{/snippet}
 
 {#if face.kind === "amp"}
   <div class="rig amp {fam}" data-testid={testid} data-face={fam} style="--cat: var(--cat-{face.cat})">
@@ -234,6 +253,70 @@
       <div class="gtitle"><span class="gn">{face.title}</span><span class="gm">{face.tag}</span></div>
       <button type="button" class="pad" aria-label={t("editor.ctl.footswitch", { title: face.title })} aria-pressed={on === true} disabled={!store.editing || !power} onclick={toggle} data-testid="footswitch"><span class="ridges"></span></button>
       <i class="thumb" aria-hidden="true"></i>
+    </div>
+  </div>
+{:else if face.kind === "detune"}
+  <!-- Dual Detune: a twin-voice detuner, a dark band of three knobs per voice, the name between two offset waves. -->
+  <div class="rig pedal det" data-testid="faceplate" data-face="detune" style="--cat: var(--cat-{face.cat})">
+    <div class="jackrow"><i></i><i></i><i></i></div>
+    <div class="box">
+      <i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
+      {#each [nodes.slice(0, face.small ?? 0), nodes.slice(face.small ?? 0)] as row, v}
+        <div class="voice" role="group" aria-label={v ? t("editor.view.voice2") : t("editor.view.voice1")}>
+          <span class="vno" aria-hidden="true">{v + 1}</span>
+          {#each row as k (k.n.path)}<FaceKnob node={k.n} legend={k.legend} look="knurl" under wrap={74} body={54} />{/each}
+        </div>
+      {/each}
+      <div class="dtname">
+        <svg viewBox="0 0 260 54" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 27 Q16 3 32 27 T65 27 T97 27 T130 27 T162 27 T195 27 T227 27 T260 27" />
+          <path class="b" d="M0 27 Q19 51 37 27 T74 27 T111 27 T149 27 T186 27 T223 27 T260 27" />
+        </svg>
+        <span>{face.title}</span>
+      </div>
+      <div class="dtbase"><span class="lens" class:lit={on === true}><i></i></span><button type="button" class="foot" aria-label={t("editor.ctl.footswitch", { title: face.title })} aria-pressed={on === true} disabled={!store.editing || !power} onclick={toggle} data-testid="footswitch"><span class="dome"></span></button><span class="ptag2">{face.tag}</span></div>
+    </div>
+  </div>
+{:else if face.kind === "bend"}
+  <!-- Classic Pitch: a wide treadle pedal, controls on the left, the treadle on the right (dimmed unless it bends the pitch). -->
+  <div class="rig pedal bnd" data-testid="faceplate" data-face="bend" style="--cat: var(--cat-{face.cat})">
+    <div class="jackrow"><i></i><i></i><i></i></div>
+    <div class="box">
+      <div class="bleft">
+        <div class="bknobs">{#each nodes as k (k.n.path)}<FaceKnob node={k.n} legend={k.legend} look="knurl" under wrap={72} body={50} />{/each}{@render slide("VOICING")}</div>
+        <div class="bname">{#each words as w}<span>{w}</span>{/each}</div>
+        <div class="bbase"><button type="button" class="foot" aria-label={t("editor.ctl.footswitch", { title: face.title })} aria-pressed={on === true} disabled={!store.editing || !power} onclick={toggle} data-testid="footswitch"><span class="dome"></span></button><span class="lens" class:lit={on === true}><i></i></span></div>
+      </div>
+      {#if treadle}
+        <div class="bright" class:idle={!face.flex}>
+          <span class="blab"><i class:on={face.flex && on === true}></i>FLEX</span>
+          <span class="blab">TOE</span>
+          <div class="tread"><FaceKnob node={treadle} legend="POSITION" look="treadle" /></div>
+          <span class="blab">HEEL</span>
+        </div>
+      {/if}
+    </div>
+  </div>
+{:else if face.kind === "pickup"}
+  <!-- Pickup Sim: the output pickup's name on a two-line display over its big dial, the input on a slide switch, two small knobs. -->
+  <div class="rig pedal pku" data-testid="faceplate" data-face="pickup" style="--cat: var(--cat-{face.cat})">
+    <span class="sidejack l"><i></i></span><span class="sidejack r"><i></i></span>
+    <div class="box">
+      <div class="pkwin" title={outNode?.desc}>
+        <SegDisplay text={outLines[0]} cells={11} testid="face-display" />
+        <SegDisplay text={outLines[1]} cells={11} testid="face-display-2" />
+      </div>
+      {#if outNode}<div class="pkdial"><FaceRotary node={outNode} legend="OUTPUT" bare arc={270} testid="face-output" /></div>{/if}
+      <div class="pkrow">
+        {@render slide("INPUT")}
+        {#each nodes as k (k.n.path)}<FaceKnob node={k.n} legend={k.legend} look="knurl" under wrap={60} body={44} />{/each}
+      </div>
+      <div class="pkbase">
+        <svg viewBox="0 0 92 30" aria-hidden="true"><rect x="1" y="1" width="90" height="28" rx="14" />{#each [0, 1, 2, 3, 4, 5] as i}<circle cx={16 + i * 12} cy="15" r="3.6" />{/each}</svg>
+        <span class="lens" class:lit={on === true}><i></i></span>
+      </div>
+      <button type="button" class="foot" aria-label={t("editor.ctl.footswitch", { title: face.title })} aria-pressed={on === true} disabled={!store.editing || !power} onclick={toggle} data-testid="footswitch"><span class="dome"></span></button>
+      <div class="pkname">{face.title}</div>
     </div>
   </div>
 {:else if face.kind === "phaser"}
@@ -530,4 +613,66 @@
   .pad[aria-pressed="false"] { transform: translateY(1px); }
   .ridges { position: absolute; inset: 22px 18px 50px; border-radius: 4px; background: repeating-linear-gradient(180deg, rgba(255,255,255,.06) 0 2px, rgba(0,0,0,.25) 2px 5px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
   .thumb { display: block; width: 36px; height: 14px; margin: 0 auto -10px; border-radius: 0 0 6px 6px; background: repeating-linear-gradient(90deg, var(--amp-tolex) 0 2px, var(--amp-tolexLo) 2px 4px); }
+  /* ---- slide switch (Classic Pitch's algorithm, Pickup Sim's input) ---- */
+  .slide { display: grid; grid-template-columns: 14px auto; column-gap: 6px; align-items: stretch; --row: 15px; }
+  .slot { position: relative; height: calc(var(--n) * var(--row)); border-radius: 4px; background: var(--amp-tolexLo); box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255,255,255,.35); }
+  .slot i { position: absolute; left: 2px; right: 2px; top: calc(var(--i) * var(--row) + 2px); height: calc(var(--row) - 4px); border-radius: 2px; background: linear-gradient(180deg, var(--amp-chromeHi), var(--amp-chrome) 50%, var(--amp-chromeLo)); transition: top .12s; }
+  .snames { display: flex; flex-direction: column; }
+  .snames button { height: var(--row); padding: 0; border: 0; background: none; color: var(--face-ink); text-align: left; white-space: nowrap; text-transform: uppercase; font: 600 8.5px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .02em; opacity: .62; cursor: pointer; }
+  .snames button[aria-checked="true"] { opacity: 1; font-weight: 800; }
+  .snames button:disabled { cursor: default; }
+  .snames button:focus-visible { outline: 2px solid color-mix(in srgb, var(--color-accent) 60%, transparent); outline-offset: 1px; }
+  .slabel { grid-column: 1 / -1; margin-top: 6px; font: 700 11px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .02em; }
+  /* ---- Dual Detune (twin-voice detuner) ---- */
+  .pedal.det { width: 300px; }
+  .det .box { width: 100%; height: auto; min-height: 430px; padding: 26px 16px 18px; gap: 8px; border-radius: 10px;
+    background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 30%, rgba(0,0,0,.14)), var(--cat); }
+  .voice { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 9px 10px; border-radius: 8px; background: var(--amp-tolexLo); box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255,255,255,.4); --face-ink: var(--amp-cream); }
+  .vno { width: 18px; color: var(--cat); font: 800 24px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .det :global(.legend) { font: 600 10.5px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .04em; }
+  .det :global(.knob), .bnd :global(.knob) { box-shadow: 0 6px 10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1.5px rgba(255,255,255,.14); }
+  .dtname { position: relative; margin-top: 6px; height: 62px; display: grid; place-items: center; font: 700 29px/1 "Avenir Next", "Futura", "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: -.01em; }
+  .dtname svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--face-ink); stroke-width: 1.5; opacity: .22; }
+  .dtname .b { stroke: var(--amp-jewel); opacity: .9; }
+  .dtname span { position: relative; }
+  .dtbase { margin-top: auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 12px; }
+  .det .lens { margin: 0; } .det .foot { margin: 0; }
+  .ptag2 { justify-self: end; font: 800 11px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .14em; }
+  /* ---- Classic Pitch (treadle bender) ---- */
+  .pedal.bnd { width: 400px; }
+  .bnd .box { width: 100%; height: auto; min-height: 480px; padding: 18px; gap: 16px; flex-direction: row; border-radius: 12px;
+    background: radial-gradient(rgba(0,0,0,.08) .7px, transparent 1.1px) 0 0/4px 4px, linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 28%, rgba(0,0,0,.18)), var(--cat); }
+  .bleft { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+  .bknobs { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; justify-items: center; gap: 8px 0; }
+  .bnd :global(.legend) { font: 700 11px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .02em; }
+  /* Fills the empty cell beside an odd knob (Flex), else its own row; the box keeps one height in both modes. */
+  .bnd .slide { --row: 18px; margin: 14px 0 0 10px; justify-self: start; } .bnd .snames button { font-size: 11px; }
+  .bname { margin: auto 0 0 8px; display: flex; flex-direction: column; font: 900 italic 33px/.92 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: -.04em; }
+  .bbase { display: flex; align-items: center; gap: 16px; margin-left: 8px; }
+  .bnd .foot, .bnd .lens { margin: 0; }
+  .bright { flex: none; width: 168px; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  @media (max-width: 480px) { .pedal.bnd { width: 298px; } .bright { width: 104px; } .bnd .box { padding: 16px 12px; gap: 8px; } }
+  .bright .tread { align-self: stretch; margin: 0; }
+  .bright.idle .tread { opacity: .45; }
+  .blab { display: flex; align-items: center; gap: 5px; font: 800 10px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .14em; }
+  .blab i { width: 8px; height: 8px; border-radius: 50%; background: var(--amp-tolexLo); }
+  .blab i.on { background: var(--amp-jewelHi); box-shadow: 0 0 7px 2px rgba(229,40,30,.6); }
+  /* ---- Pickup Sim ---- */
+  .pedal.pku { width: 268px; }
+  .pku .box { width: 100%; height: auto; min-height: 470px; padding: 16px 14px 16px; gap: 0; align-items: center; border-radius: 12px;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 1px, rgba(0,0,0,.05) 1px 3px), linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 30%, rgba(0,0,0,.2)), var(--cat); }
+  .pkwin { align-self: stretch; height: 72px; box-sizing: border-box; padding: 9px 12px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; border-radius: 5px; background: var(--amp-tolexLo); box-shadow: inset 0 2px 6px #000, 0 1px 0 rgba(255,255,255,.4); }
+  .pkwin :global(svg) { min-height: 0; }
+  .pkdial { margin-top: 10px; }
+  .pkdial :global(.vsel) { flex-direction: column-reverse; gap: 0; }
+  .pkdial :global(.vsel-h), .pku :global(.legend) { font: 700 11px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .02em; }
+  .pkdial :global(.rotary) { width: 124px; height: 118px; --r: 54px; }
+  .pkdial :global(.tick) { top: 60px; }
+  .pkdial :global(.rknob) { top: 60px; width: 88px; height: 88px; margin: -44px 0 0 -44px; }
+  .pkdial :global(.rbody i) { top: 4px; width: 4px; height: 20px; margin-left: -2px; }
+  .pkrow { align-self: stretch; display: flex; justify-content: space-between; align-items: flex-end; margin-top: 12px; }
+  .pkbase { align-self: stretch; display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 0 4px; }
+  .pkbase svg { width: 92px; fill: var(--amp-tolexLo); } .pkbase circle { fill: var(--amp-chrome); }
+  .pku .lens { margin: 0; } .pku .foot { margin: -6px auto 0; }
+  .pkname { margin-top: auto; padding-top: 12px; font: 400 30px/1 "ITC Avant Garde Gothic", "Avant Garde", "Futura", "Century Gothic", "URW Gothic", sans-serif; }
 </style>
