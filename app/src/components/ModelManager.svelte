@@ -369,7 +369,10 @@
   .libdir { margin: 6px 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tabs, .lists { display: flex; gap: 4px; align-items: center; }
   .tabs { margin-bottom: 10px; }
-  @media (max-width: 560px) { .tabs { flex-basis: 100%; } .tabs button { flex: 1; } .lists { flex-wrap: wrap; } .lists input { flex: 1 1 100%; width: auto; margin-left: 0; } .dhead { flex-direction: column; } .dimg { width: 100%; } }
+  @media (max-width: 560px) { .tabs { flex-basis: 100%; } .tabs button { flex: 1; } .lists { flex-wrap: wrap; } .lists input { flex: 1 1 100%; width: auto; margin-left: 0; } .dhead { flex-direction: column; } .dimg { width: 100%; }
+    /* Phones: the three kinds share the row, each count under its name, instead of pushing the sheet sideways */
+    .kinds button { min-width: 0; white-space: normal; line-height: 1.2; padding: 4px 6px; } .kinds button span { display: block; }
+    .bar .pill-btn { white-space: nowrap; } }
   .tabs button, .lists button { white-space: nowrap; min-height: 36px; padding: 0 12px; border-radius: var(--radius-control); background: transparent; color: var(--muted); }
   .tabs button.on, .lists button.on { background: var(--fill); color: var(--color-text); font-weight: 600; }
   .content { padding: 4px 0 0; }

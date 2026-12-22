@@ -34,7 +34,10 @@
 </div>
 
 <style>
-  .row { min-height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--color-separator); }
+  .row { min-height: 52px; padding: 4px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-bottom: 1px solid var(--color-separator); }
+  /* A choice of two or three keeps its options' full width: when they and the label do not fit on one line (a phone,
+     long option names such as Counterclockwise) the choice drops below the label instead of clipping its options. */
+  .row :global(.seg) { flex: 1 0 auto; }
   .row:last-child { border-bottom: 0; }
   .lbl { flex: 1; }
   .ctl { width: 240px; max-width: 45%; }

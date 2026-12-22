@@ -1,6 +1,6 @@
 <script lang="ts">
   import { setDragGhost } from "../lib/dragghost";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, type Snippet } from "svelte";
   import { tick } from "svelte";
   import { store } from "../lib/store.svelte";
   import { chainSlots, isBlockOn } from "../lib/model";
@@ -9,6 +9,8 @@
   import { GENERIC_ICON, blockCategory, blockIcon, blockName, effectiveBlock } from "../lib/blocks";
   import AddEffect from "./AddEffect.svelte";
   import { t } from "../lib/i18n.svelte";
+  /** The Grid/Faces choice, drawn at the end of the caption row so it scrolls with the chain instead of covering it. */
+  let { viewPick }: { viewPick?: Snippet } = $props();
   const slots = $derived.by(() => { void store.rev; return store.tree ? chainSlots(store.tree) : []; });
   const chain = $derived.by(() => { void store.rev; return store.tree ? displayChain(store.tree) : null; });
   const on = (path: string) => { void store.rev; return store.tree ? isBlockOn(store.tree, effectiveBlock(store.tree, path)) : null; };
@@ -375,6 +377,7 @@
     <span>{t("editor.chain.label")}</span>
     {#if fixedOrder}<span class="special fixed" data-testid="fixed-chain" title={t("editor.chain.fixedTip")}>{t("editor.chain.fixed")}</span>{/if}
     {#if chain && hasSpecialRouting(chain)}<span class="special" data-testid="special-routing" title={t("editor.chain.specialTip")}>{t("editor.chain.special")}</span>{/if}
+    {#if viewPick}<div class="viewpick">{@render viewPick()}</div>{/if}
     {#if dragFrom !== null}
       <div class="trash" data-drop-bin role="region" aria-label={t("editor.chain.dropRemoveLabel")} data-testid="trash" class:hot={overBin} ondragover={(e) => { e.preventDefault(); hover({ bin: true }); }} ondragleave={leave} ondrop={dropTrash}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
@@ -494,6 +497,7 @@
   .cap { min-height: 32px; display: flex; align-items: center; gap: 16px; font-size: 11px; font-weight: 600; color: var(--muted); margin: 0 0 8px 4px; }
   .special { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--fill); color: var(--color-warning); font-weight: 500; }
   .special.fixed { color: var(--muted); }
+  .viewpick { margin-left: auto; display: flex; width: 200px; flex: none; }
   .scrollx { overflow-x: auto; padding-bottom: 6px; }
   /* the open Parallel slot is a tile-sized box under a block: the last line needs room for it below its row */
   .grid { display: grid; position: relative; }
