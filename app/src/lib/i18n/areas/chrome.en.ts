@@ -193,6 +193,7 @@ export const enChrome = {
   "chrome.pedals.connected": "Connected",
   "chrome.pedals.notConnected": "Not connected",
   "chrome.pedals.remove": "Remove {pedal}",
+  "chrome.pedals.back": "Back to {pedal}",
   "chrome.pedals.max": "Up to {n} pedals",
   "chrome.pedals.dirtySkipped": "{pedal} has unsaved edits, so its preset was not changed. Save or discard them on its screen.",
 } as const;

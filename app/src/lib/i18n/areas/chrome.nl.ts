@@ -194,6 +194,7 @@ export const nlChrome: Record<keyof typeof enChrome, string> = {
   "chrome.pedals.connected": "Verbonden",
   "chrome.pedals.notConnected": "Niet verbonden",
   "chrome.pedals.remove": "{pedal} verwijderen",
+  "chrome.pedals.back": "Terug naar {pedal}",
   "chrome.pedals.max": "Maximaal {n} pedalen",
   "chrome.pedals.dirtySkipped": "{pedal} heeft niet-opgeslagen wijzigingen, dus de preset is niet gewisseld. Sla ze op of gooi ze weg op het scherm van dat pedaal.",
 };

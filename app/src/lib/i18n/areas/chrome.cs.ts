@@ -194,6 +194,7 @@ export const csChrome: Record<keyof typeof enChrome, string> = {
   "chrome.pedals.connected": "Připojeno",
   "chrome.pedals.notConnected": "Nepřipojeno",
   "chrome.pedals.remove": "Odebrat {pedal}",
+  "chrome.pedals.back": "Zpět na {pedal}",
   "chrome.pedals.max": "Nejvýše {n} pedálů",
   "chrome.pedals.dirtySkipped": "{pedal} má neuložené změny, proto se jeho preset nezměnil. Uložte je nebo zahoďte na jeho obrazovce.",
 };

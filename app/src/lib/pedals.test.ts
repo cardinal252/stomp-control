@@ -24,6 +24,46 @@ afterEach(async () => {
 });
 
 describe("pedals", () => {
+  it("goes back from an added pedal's connect screen, dropping the empty slot", async () => {
+    expect(pedals.backTo).toBeNull(); // one pedal: nowhere to go back to
+    const b = pedals.add()!;
+    expect(pedals.backTo).toBe(first);
+    await pedals.back();
+    expect(mod.store).toBe(first);
+    expect(pedals.list).toEqual([first]);
+    expect(first.status).toBe("connected");
+  });
+
+  it("goes back to the pedal shown before, and keeps a slot that had a pedal", async () => {
+    const b = pedals.add()!;
+    await b.connect("sim");
+    const c = pedals.add()!;
+    pedals.activate("b");
+    pedals.activate("c");
+    expect(pedals.backTo).toBe(b);
+    await pedals.back();
+    expect(mod.store).toBe(b);
+    expect(pedals.list).not.toContain(c);
+    // b loses its pedal: Back shows the other pedal but keeps b's slot to reconnect
+    await b.disconnect();
+    expect(b.wasConnected).toBe(true);
+    await pedals.back();
+    expect(mod.store).not.toBe(b);
+    expect(pedals.list).toContain(b);
+  });
+
+  it("does not go back from a connected pedal or while connecting", async () => {
+    const b = pedals.add()!;
+    pedals.activate("a");
+    await pedals.back(); // the pedal on screen is connected: nothing happens
+    expect(mod.store).toBe(first);
+    pedals.activate("b");
+    b.status = "connecting";
+    await pedals.back();
+    expect(mod.store).toBe(b);
+    b.status = "idle";
+  });
+
   it("adds a pedal with its own state and puts it on screen", async () => {
     const b = pedals.add()!;
     expect(b.unit).toBe("b");

@@ -194,6 +194,7 @@ export const esChrome: Record<keyof typeof enChrome, string> = {
   "chrome.pedals.connected": "Conectado",
   "chrome.pedals.notConnected": "No conectado",
   "chrome.pedals.remove": "Quitar {pedal}",
+  "chrome.pedals.back": "Volver a {pedal}",
   "chrome.pedals.max": "Hasta {n} pedales",
   "chrome.pedals.dirtySkipped": "{pedal} tiene cambios sin guardar, así que su preset no se cambió. Guárdalos o descártalos en su pantalla.",
 };

@@ -194,6 +194,7 @@ export const deChrome: Record<keyof typeof enChrome, string> = {
   "chrome.pedals.connected": "Verbunden",
   "chrome.pedals.notConnected": "Nicht verbunden",
   "chrome.pedals.remove": "{pedal} entfernen",
+  "chrome.pedals.back": "Zurück zu {pedal}",
   "chrome.pedals.max": "Höchstens {n} Pedale",
   "chrome.pedals.dirtySkipped": "{pedal} hat ungespeicherte Änderungen, daher wurde sein Preset nicht gewechselt. Speichere oder verwirf sie auf seinem Bildschirm.",
 };

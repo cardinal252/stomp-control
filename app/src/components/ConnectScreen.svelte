@@ -75,6 +75,14 @@
   {#if pedals.list.length > 1}<div class="pedal-bar"><PedalSwitcher /></div>{/if}
   <div class="card">
     <h1>{t("connect.title")}</h1>
+    {#if pedals.backTo}
+      <!-- An obvious way back after "Add another pedal" (the pedal menu in the corner is easy to miss, on an iPad
+           it sits beside the status bar). A slot that never had a pedal is dropped on the way. -->
+      <button class="pill-btn back" data-testid="connect-back" disabled={busy} onclick={() => pedals.back()}>
+        <svg width="10" height="14" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L2 9l7 7" /></svg>
+        {t("chrome.pedals.back", { pedal: pedals.label(pedals.backTo) })}
+      </button>
+    {/if}
     {#if store.error}<p class="err" role="alert">{store.error}</p>{/if}
 
     {#if desktop && updates.available && !updates.dismissed}
@@ -158,6 +166,7 @@
 </div>
 
 <style>
+  .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
   .pedal-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 16px; }
   .wrap { height: 100%; display: grid; place-items: center; padding: 24px; position: relative; }
   .card { width: min(480px, 100%); background: var(--color-surface); border-radius: var(--radius-group); padding: 28px; }
