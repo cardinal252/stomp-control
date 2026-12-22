@@ -534,6 +534,40 @@ fn joining_wifi_is_allowed_everywhere_but_other_system_writes_still_are_not() {
 }
 
 #[test]
+fn the_lock_password_is_simulator_only_and_needs_editing() {
+    let mut s = session();
+    s.source = "sim".into();
+    assert!(!has_lock_password_in(Some(&mut s)).unwrap());
+    assert!(set_lock_password_in(Some(&mut s), Some("throwaway")).unwrap());
+    let e = set_lock_password_in(Some(&mut s), Some("bad\r\nthrow")).unwrap_err();
+    assert!(!e.contains("throw"), "{e}");
+    assert!(set_lock_password_in(Some(&mut s), Some("")).is_err());
+    s.editing = false;
+    assert_eq!(
+        set_lock_password_in(Some(&mut s), None).unwrap_err(),
+        "editing is not enabled"
+    );
+    s.editing = true;
+    for src in ["usb", "ble", "wifi"] {
+        s.source = src.into();
+        for p in [Some("other"), None] {
+            let e = set_lock_password_in(Some(&mut s), p).unwrap_err();
+            assert!(e.contains("simulator"), "{src}: {e}");
+        }
+        assert!(
+            has_lock_password_in(Some(&mut s)).unwrap(),
+            "{src}: untouched"
+        );
+    }
+    s.source = "sim".into();
+    assert!(!set_lock_password_in(Some(&mut s), None).unwrap());
+    assert_eq!(
+        set_lock_password_in(None, None).unwrap_err(),
+        "not connected"
+    );
+}
+
+#[test]
 fn secrets_never_reach_the_snapshot() {
     let mut fixture = SIM_TREE.to_string();
     fixture.push_str("\r\nroot\\sys\\wifi\\password:{\"desc\":\"Password\",\"value\":\"hunter2-wifi\",\"type\":\"item\",\"item_type\":\"string\",\"def\":\"\"}");

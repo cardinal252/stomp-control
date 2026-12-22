@@ -19,6 +19,8 @@ export const TUNER_REF = "root\\settings\\tuner\\tuner\\ref";
 export const WIFI_SETTINGS = "root\\sys\\wifi";
 export const WIFI_SSID = "root\\sys\\wifi\\ssid";
 export const WIFI_PASSWORD = "root\\sys\\wifi\\password";
+/** The pedal's lock password: simulator only, refused below with the rest of `root\sys`. */
+export const LOCK_PASSWORD = "root\\sys\\pwd";
 
 const under = (path: string, base: string) => {
   const p = path.toLowerCase();

@@ -1056,3 +1056,45 @@ fn info_reads_name_version_and_id_in_one_frame() {
     assert_eq!(c.transport.frames_handled, n + 1);
     assert!(!i.name.is_empty() && !i.version.is_empty());
 }
+
+#[test]
+fn the_lock_password_is_one_plain_write_and_can_be_removed() {
+    let mut c = Client::new(
+        SimDevice::from_browse(include_str!("../../../../tests/fixtures/pro_tree.txt")).unwrap(),
+    );
+    assert!(!c.has_lock_password().unwrap());
+    c.set_lock_password("It's \"5\" ü").unwrap();
+    assert!(c.has_lock_password().unwrap());
+    c.clear_lock_password().unwrap();
+    assert!(!c.has_lock_password().unwrap());
+    let before = c.into_inner().frames_handled;
+    let mut c = Client::new(
+        SimDevice::from_browse(include_str!("../../../../tests/fixtures/pro_tree.txt")).unwrap(),
+    );
+    for bad in ["", "line\r\nbreak", &"x".repeat(LOCK_PASSWORD_MAX + 1)] {
+        let e = c.set_lock_password(bad).unwrap_err().to_string();
+        assert!(!e.contains("line") && !e.contains("xx"), "{e}");
+    }
+    assert_eq!(c.into_inner().frames_handled, 0, "nothing sent ({before})");
+}
+
+#[test]
+fn a_refused_lock_password_never_shows_what_the_pedal_answered() {
+    struct Echoes(&'static str);
+    impl Transport for Echoes {
+        fn request(&mut self, _: &[String]) -> Result<String> {
+            Ok(format!("root\\sys\\pwd:{}\r\n", self.0))
+        }
+    }
+    for reply in [
+        "{\"error\":\"no hunter2\"}",
+        "{\"value\":\"hunter\"}",
+        "{hunter2",
+    ] {
+        let e = Client::new(Echoes(reply))
+            .set_lock_password("hunter2")
+            .unwrap_err()
+            .to_string();
+        assert!(!e.contains("hunter"), "{e}");
+    }
+}

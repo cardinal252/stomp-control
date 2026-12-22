@@ -218,6 +218,7 @@ export const enEditor = {
   "editor.need.tap": "tap the tempo",
   "editor.need.undo": "undo",
   "editor.need.wifi": "change the Wi-Fi network",
+  "editor.need.pedalPassword": "change the pedal password",
   "editor.panel.band": "Band {n}",
   "editor.panel.bandResets": "Band resets",
   "editor.panel.bands": "Bands",

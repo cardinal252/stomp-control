@@ -224,8 +224,9 @@ fn sim_ignores_writes_to_protected_nodes() {
     for n in dev
         .tree()
         .iter()
-        // the Wi-Fi settings are the one deliberate exception (see `joining_wifi_...` in client.rs)
+        // the Wi-Fi settings and the lock password are the deliberate exceptions (see client/tests.rs)
         .filter(|n| n.path.starts_with("root\\sys\\") && !n.path.starts_with("root\\sys\\wifi\\"))
+        .filter(|n| n.path != stomp_core::client::LOCK_PASSWORD)
         .map(|n| (n.path.clone(), n.value.clone()))
         .collect::<Vec<_>>()
     {

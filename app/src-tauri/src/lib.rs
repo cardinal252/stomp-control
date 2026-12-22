@@ -102,6 +102,8 @@ pub fn run() {
             wifi_state,
             wifi_network,
             wifi_last_address,
+            set_lock_password,
+            has_lock_password,
             set_editing,
             select_preset,
             select_model,
