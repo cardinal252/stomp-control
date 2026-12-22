@@ -14,6 +14,7 @@ fn usage() -> ! {
          presets                   list preset names\n  \
          tree [PATH]               print the node tree (default root\\app)\n  \
          read PATH                 read one node's value\n  \
+         lock-state                read-only: is the pedal locked? (reads the reply token line, never the password)\n  \
          browse PATH               raw browse output\n  \
          timing                    read-only: time a full `browse root` against `read root`, and check the read covers every node\n                            the browse returned (what the app's saved-tree connect relies on); prints sizes, times and any missing paths\n  \
          read-sizes PATH...        read-only: `read` each PATH twice and print bytes, line count and the first few paths (never values)\n  \
@@ -341,6 +342,16 @@ fn run() -> stomp_core::Result<()> {
             }
         }
         ("read", [p]) => println!("{}", c.read_value(p)?),
+        ("lock-state", _) => println!(
+            "{}",
+            match c.pedal_lock_state()? {
+                stomp_core::client::LockState::Locked =>
+                    "locked (a password is set; unlock it in VoidX)",
+                stomp_core::client::LockState::Unlocked => "unlocked (no password set)",
+                stomp_core::client::LockState::Unknown =>
+                    "unknown (not reported over this connection)",
+            }
+        ),
         ("browse", [p]) => {
             for n in c.browse(p)?.iter() {
                 println!("{}", n.to_line());

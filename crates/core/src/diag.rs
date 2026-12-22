@@ -120,6 +120,14 @@ impl<T> Logged<T> {
 }
 
 impl<T: Transport> Transport for Logged<T> {
+    fn tracks_lock(&self) -> bool {
+        self.inner.tracks_lock()
+    }
+
+    fn lock_signal(&self) -> Option<bool> {
+        self.inner.lock_signal()
+    }
+
     fn request(&mut self, lines: &[String]) -> Result<String> {
         if !enabled() {
             return self.inner.request(lines);

@@ -12,7 +12,7 @@ mod presets;
 mod wifi;
 
 pub use controllers::{ControllerLink, MidiMessage};
-pub use lock::{validate_lock_password, LOCK_PASSWORD, LOCK_PASSWORD_MAX};
+pub use lock::{validate_lock_password, LockState, LOCK_PASSWORD, LOCK_PASSWORD_MAX};
 #[cfg(test)]
 use presets::delete_line;
 pub use presets::preset_names;
@@ -30,11 +30,31 @@ const STORE_POLL_EVERY: std::time::Duration = std::time::Duration::from_millis(1
 pub trait Transport {
     /// Send `lines` as one frame and return the response frame's text (NUL removed).
     fn request(&mut self, lines: &[String]) -> Result<String>;
+
+    /// Whether this transport reports the pedal's lock signal (the token line) from its replies. USB and Wi-Fi do;
+    /// Bluetooth does not yet, so lock state is `Unknown` there.
+    fn tracks_lock(&self) -> bool {
+        false
+    }
+
+    /// The lock verdict of the most recent reply (see [`crate::frame::token_verdict`]); only meaningful when
+    /// [`Transport::tracks_lock`] is true.
+    fn lock_signal(&self) -> Option<bool> {
+        None
+    }
 }
 
 impl<T: Transport + ?Sized> Transport for Box<T> {
     fn request(&mut self, lines: &[String]) -> Result<String> {
         (**self).request(lines)
+    }
+
+    fn tracks_lock(&self) -> bool {
+        (**self).tracks_lock()
+    }
+
+    fn lock_signal(&self) -> Option<bool> {
+        (**self).lock_signal()
     }
 }
 

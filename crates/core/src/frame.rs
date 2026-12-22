@@ -24,6 +24,7 @@ pub const MAX_FRAME: usize = 4 * 1024 * 1024;
 pub struct FrameReader {
     buf: Vec<u8>,
     keep_token_line: bool,
+    last_verdict: Option<bool>,
 }
 
 impl FrameReader {
@@ -52,6 +53,7 @@ impl FrameReader {
         for &b in data {
             if b == 0 {
                 let text = String::from_utf8_lossy(&std::mem::take(&mut self.buf)).into_owned();
+                self.last_verdict = token_verdict(&text);
                 frames.push(if self.keep_token_line {
                     text
                 } else {
@@ -73,6 +75,12 @@ impl FrameReader {
     /// Bytes received for a frame that has not been terminated yet.
     pub fn pending(&self) -> usize {
         self.buf.len()
+    }
+
+    /// The lock verdict of the most recently completed frame (see [`token_verdict`]): `Some(false)` for a
+    /// `token … n` line (locked), `Some(true)` for `y` (authenticated), `None` for a reply with no token line.
+    pub fn last_token_verdict(&self) -> Option<bool> {
+        self.last_verdict
     }
 }
 
@@ -96,6 +104,37 @@ pub fn strip_token_line(frame: String) -> String {
     } else {
         frame
     }
+}
+
+/// The verdict in a reply's leading token line: `Some(true)` for `token <16 hex> y`, `Some(false)` for `n`,
+/// `None` when the reply has no such line. Pure protocol, not the password scheme: on firmware 2.5.3 a locked
+/// pedal answers every reply `n` until a client authenticates, and an unlocked pedal sends no token line at all
+/// (confirmed on a real PRO, 2026-12-22). A reply that is only a token line (the answer to a `token` request)
+/// still yields its verdict.
+pub fn token_verdict(frame: &str) -> Option<bool> {
+    let first = match frame.split_once(LINE_SEP) {
+        Some((a, _)) => a,
+        None => frame,
+    };
+    let mut parts = first.split(' ');
+    if parts.next() != Some("token") {
+        return None;
+    }
+    if !parts
+        .next()
+        .is_some_and(|t| t.len() == 16 && t.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return None;
+    }
+    let verdict = match parts.next() {
+        Some("y") => Some(true),
+        Some("n") => Some(false),
+        _ => None,
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    verdict
 }
 
 /// Split a frame into its lines. An empty frame has no lines.
@@ -240,6 +279,29 @@ fn fill_empty_values(json: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn token_verdict_reads_only_a_well_formed_token_line() {
+        assert_eq!(
+            super::token_verdict("token 0123456789ABCDEF n\r\nroot\\x:{}"),
+            Some(false)
+        );
+        assert_eq!(
+            super::token_verdict("token 0123456789abcdef y\r\nx"),
+            Some(true)
+        );
+        assert_eq!(
+            super::token_verdict("token 0123456789ABCDEF n"),
+            Some(false)
+        ); // lone token line
+        assert_eq!(
+            super::token_verdict("root\\sys\\_ver:{\"value\":\"2.5.3\"}"),
+            None
+        );
+        assert_eq!(super::token_verdict("token 0123456789ABCDEF"), None); // no verdict
+        assert_eq!(super::token_verdict("token zzzz n"), None); // not 16 hex
+        assert_eq!(super::token_verdict("token 0123456789ABCDEF n extra"), None);
+    }
+
     #[test]
     fn a_backslash_json_does_not_allow_is_kept_as_a_plain_backslash() {
         use super::lenient_json;
