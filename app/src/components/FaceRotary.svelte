@@ -4,8 +4,10 @@
   // The names are a radio group, so they are the keyboard and screen-reader route; display only while editing is off.
   import { store } from "../lib/store.svelte";
   import { isEditable, type Node } from "../lib/model";
-  let { node, legend, leds = false, arc = 240, testid = "face-mode" }: {
+  let { node, legend, leds = false, bare = false, arc = 240, testid = "face-mode" }: {
     node: Node; legend?: string; leds?: boolean; testid?: string;
+    /** Too many options to name: print a tick per position, and let the caller show the value. */
+    bare?: boolean;
     /** Degrees the positions span, centred on the top (a two-way switch uses a narrow one). */
     arc?: number;
   } = $props();
@@ -16,7 +18,7 @@
   const at = (i: number) => (n > 1 ? -arc / 2 + (arc * i) / (n - 1) : 0);
   const cur = $derived(Math.max(0, opts.indexOf(value)));
   const pick = (m: string) => { if (m !== value && store.requireEditing(`change ${node.desc}`)) store.setValue(node.path, m); };
-  // The knob turns like the others: drag up or down (one step per 24 px), arrow keys; a click without a drag steps on one.
+  // The knob turns like the others: drag up or down (one step per 24 px, 12 on a bare dial), arrow keys; a click without a drag steps on one.
   let drag: { y: number; from: number; moved: boolean } | null = null;
   function down(e: PointerEvent) {
     if (!live || e.button > 0) return;
@@ -25,7 +27,7 @@
   }
   function move(e: PointerEvent) {
     if (!drag) return;
-    const steps = Math.round((drag.y - e.clientY) / 24);
+    const steps = Math.round((drag.y - e.clientY) / (bare ? 12 : 24));
     if (steps) drag.moved = true;
     const to = Math.min(n - 1, Math.max(0, drag.from + steps));
     if (drag.moved) pick(opts[to]);
@@ -45,13 +47,14 @@
 
 <div class="vsel" data-testid={testid}>
   <span class="vsel-h">{legend ?? node.desc.toUpperCase()}</span>
-  <div class="rotary" class:leds role="radiogroup" aria-label={node.desc}>
-    {#each opts as m, i (m)}
+  <div class="rotary" class:leds role={bare ? "group" : "radiogroup"} aria-label={node.desc}>
+    {#if bare}{#each opts as m, i (m)}<i class="tick" class:on={i === cur} style="--ta:{at(i)}deg"></i>{/each}
+    {:else}{#each opts as m, i (m)}
       {@const a = (at(i) * Math.PI) / 180}
       <button type="button" role="radio" class="rlab" aria-checked={value === m} disabled={!live} onclick={() => pick(m)}
         class:left={Math.sin(a) < -0.05}
         style="--x:{Math.sin(a).toFixed(3)};--y:{(-Math.cos(a)).toFixed(3)}">{#if leds}<i class="led"></i>{/if}{m.toLowerCase()}</button>
-    {/each}
+    {/each}{/if}
     <span class="rknob" class:live role="slider" tabindex={live ? 0 : -1} aria-label={node.desc} aria-valuemin={0} aria-valuemax={Math.max(0, n - 1)}
       aria-valuenow={cur} aria-valuetext={value} aria-disabled={!live} title={value.toLowerCase()} data-testid="face-rotary-knob"
       onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (drag = null)} onkeydown={onKey}>
@@ -79,6 +82,8 @@
     box-shadow: 0 5px 8px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.2), 0 0 0 1.5px var(--amp-tolexLo); }
   .rbody::before { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(circle at 38% 32%, var(--amp-chromeHi), var(--amp-chrome) 52%, var(--amp-chromeLo)); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
   .rbody i { position: absolute; left: 50%; top: 2px; width: 3px; height: 10px; margin-left: -1.5px; border-radius: 2px; background: var(--amp-cream); }
+  .tick { position: absolute; left: 50%; top: 52px; width: 2px; height: 6px; margin: -3px 0 0 -1px; border-radius: 1px; background: var(--face-ink); opacity: .6; transform: rotate(var(--ta)) translateY(calc(var(--r) * -1)); }
+  .tick.on { opacity: 1; background: var(--amp-jewel); box-shadow: 0 0 5px 1px rgba(229,40,30,.6); }
   .leds .rlab { display: inline-flex; align-items: center; gap: 4px; white-space: normal; width: max-content; max-width: 62px; text-align: left; }
   .leds .rlab.left { flex-direction: row-reverse; text-align: right; }
   .led { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--amp-tolexLo); box-shadow: inset 0 1px 1px rgba(0,0,0,.6); }

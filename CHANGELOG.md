@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- **Faceplates for Dual Detune, Classic Pitch and Pickup Sim** ([guide](docs/guide/editing.md)): Dual Detune has a row of knobs per voice, Classic Pitch a treadle for its Flex mode, and Pickup Sim a big output dial with the pickup's name on a display. Checked in the browser demo only, not on an iPad or a real pedal.
+
 ## 1.0.2 - 2026-12-22
 
 ### Added
