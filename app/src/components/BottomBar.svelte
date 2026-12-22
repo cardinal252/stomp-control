@@ -47,7 +47,7 @@
   {/if}
   <span class="grow"></span>
   {#if store.source}
-    <div class="src" role="group" aria-label={t("chrome.bar.connection")} data-testid="conn-icon" data-source={store.source}>
+    <div class="src" class:sim={store.source === "sim"} role="group" aria-label={t("chrome.bar.connection")} data-testid="conn-icon" data-source={store.source}>
       {#each infos as tr (tr.id)}
         <button type="button" class="tr {tr.state}" data-testid={`transport-${tr.id}`} data-state={tr.state}
           aria-pressed={tr.state === "active"} aria-busy={store.switching === tr.id}
@@ -116,5 +116,17 @@
     .lvl .lbl { width: 92px; }
     .val { width: 64px; }
     .tempo { gap: 8px; min-height: 44px; }
+    /* The value already says BPM: dropping the word "Tempo" and tightening the icons keeps tempo, the connection
+       icons, Tuner and the lock on the last row instead of wrapping onto a fourth one. */
+    .tempo > .lbl { display: none; }
+    footer { gap: 0 8px; }
+    .src { gap: 2px; }
+    .tr { min-width: 32px; padding: 0 4px; }
+    .lock { gap: 4px; }
+    /* The demo cannot switch connection (every icon is disabled): the Demo pill alone says what is connected. */
+    .src.sim .tr { display: none; }
+  }
+  @media (max-width: 389px) {
+    .tr { min-width: 30px; padding: 0 3px; }
   }
 </style>

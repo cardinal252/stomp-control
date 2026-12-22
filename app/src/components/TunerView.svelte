@@ -118,9 +118,10 @@
 
 <style>
   .tuner { height: 100%; display: flex; flex-direction: column; background: var(--color-bg); }
-  header { flex: none; height: var(--size-toolbar); display: flex; align-items: center; padding: 0 16px; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
-  .side { width: 380px; } .side.end { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
-  .mid { flex: 1; display: flex; justify-content: center; } .mid :global(*) { max-width: 220px; }
+  header { flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; padding: env(safe-area-inset-top) 16px 0; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
+  /* The sides shrink first (a phone), so the Needle/Strobe choice in the middle keeps room for both words */
+  .side { width: 380px; flex: 0 1 380px; min-width: 0; } .side.end { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+  .mid { flex: 1 0 180px; display: flex; justify-content: center; } .mid :global(*) { max-width: 220px; }
   main { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px 40px; }
   .freq { display: flex; align-items: baseline; gap: 10px; color: var(--muted); font-size: 14px; }
   .freq b { color: var(--color-text); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }

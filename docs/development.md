@@ -80,5 +80,7 @@ rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 cd app && pnpm tauri ios dev       # simulator / connected iPad
 pnpm tauri ios build               # needs APPLE_DEVELOPMENT_TEAM and signing set up
 ```
+Simulator build without signing: `pnpm tauri ios build --debug --target aarch64-sim` (the app lands in `app/src-tauri/gen/apple/build/arm64-sim/`). If it fails with "can't find crate for `core`", a Homebrew `rustc` (no iOS standard library) is ahead of rustup's on `PATH`: put `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` first.
+
 
 Android: see [android.md](android.md).

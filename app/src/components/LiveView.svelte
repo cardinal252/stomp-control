@@ -181,7 +181,7 @@
 <style>
   .pdfnote { margin-top: 16px; white-space: pre-wrap; }
   .live { height: 100%; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
-  header { flex: none; height: var(--size-toolbar); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
+  header { flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; padding: env(safe-area-inset-top) 20px 0; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
   .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
   .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-success); }
   .actions { display: flex; gap: 8px; }
@@ -243,7 +243,7 @@
   .step:focus-visible, .fs:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-accent) 50%, transparent); outline-offset: 2px; }
   /* iPhone portrait: the A / B / C footswitches stay in one row (all three on screen at once), names under them wrap to two lines */
   @media (max-width: 599px) {
-    header { padding: 0 12px; }
+    header { padding: env(safe-area-inset-top) 12px 0; }
     main { padding: 16px 12px 12px; gap: 18px; }
     .row { gap: 10px; }
     .step { width: 52px; height: 52px; }

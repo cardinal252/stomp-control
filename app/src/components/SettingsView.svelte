@@ -351,7 +351,7 @@
 
 <style>
   .settings { height: 100%; display: flex; flex-direction: column; position: relative; background: var(--color-bg); }
-  header { flex: none; height: var(--size-toolbar); display: flex; align-items: center; padding: 0 16px; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
+  header { flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; padding: env(safe-area-inset-top) 16px 0; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
   .side { width: 240px; } .side.end { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
   .ttl { flex: 1; text-align: center; font-size: 15px; font-weight: 600; }
   .body { flex: 1; display: flex; min-height: 0; }
@@ -378,11 +378,12 @@
   .row:last-child { border-bottom: 0; }
   .row input.nick { display: inline-block; width: 55%; margin-top: 0; }
   .nicknote { margin-bottom: 10px; }
-  .appearance { display: flex; gap: 40px; max-width: 1040px; }
-  .left { width: 600px; flex: none; display: flex; flex-direction: column; gap: 22px; }
+  /* The controls take up to 600px and shrink on narrow screens (a phone): the preview wraps below rather than pushing them off the side. */
+  .appearance { display: flex; flex-wrap: wrap; gap: 40px; max-width: 1040px; }
+  .left { flex: 0 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
   .right { flex: 1; min-width: 260px; }
   .themes { display: flex; gap: 14px; }
-  .tcard { width: 184px; padding: 10px; border-radius: 14px; background: var(--color-surface); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .tcard { width: 184px; flex: 0 1 auto; min-width: 0; padding: 10px; border-radius: 14px; background: var(--color-surface); display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .tcard.on { box-shadow: 0 0 0 2px var(--color-accent); }
   .tcard.on .tl { font-weight: 600; }
   .thumb { width: 100%; height: 92px; border-radius: 8px; position: relative; overflow: hidden; display: block; }

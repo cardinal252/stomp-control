@@ -105,11 +105,18 @@
     .right :global(.pill-btn:not(.primary)) { display: none; }
     .title { max-width: 140px; }
   }
-  /* iPhone portrait: icons on one row, the preset name gets a full row of its own below */
+  /* iPhone portrait: all ten icons on one row (the left group at its own width, the right group takes the rest, so
+     neither wraps onto a row of its own), the preset name gets a full row of its own below */
   @media (max-width: 599px) {
     header { height: auto; flex-wrap: wrap; padding: 4px 8px 2px; padding-top: max(4px, env(safe-area-inset-top)); }
-    .left, .right { flex: 1 1 0; }
+    .left { flex: none; }
+    .right { flex: 1 1 auto; min-width: 0; gap: 2px; }
     .mid { order: 3; flex: 1 0 100%; }
     .title { max-width: none; flex: 1; }
+  }
+  /* 375-389 pt wide phones (iPhone SE, mini): a little narrower so the row still fits */
+  @media (max-width: 389px) {
+    .left .icon, .right .icon { width: 33px; }
+    .right { gap: 0; }
   }
 </style>
