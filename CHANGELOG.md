@@ -2,14 +2,21 @@
 
 ## Unreleased
 
+## 1.0.1 - 2026-12-22
+
 ### Added
 - **Hands-free screens from MIDI** ([guide](docs/guide/settings-midi.md)): a MIDI bridge rule can go into Live mode and back (one switch, or separate ones), open or close the tuner, show the song's notes in Live mode, or go round the editor, Live mode and the tuner. Nothing is written to the pedal for them (closing the tuner turns its tuner off, as Done does). Tested with the simulator only.
 - **MIDI strip in Live mode** ([guide](docs/guide/live-and-tuner.md)): the MIDI inputs the bridge has open, by name, with Start and Stop, in the desktop and iPad apps once there is a bridge rule.
-- **Pedal password** (Settings > Device; demo and simulator only): see whether the pedal has a lock password, set, change or remove it. Refused on a real pedal, because the app cannot yet log in to a locked one.
+- **Pedal password** (Settings > Device): in the demo and simulator, see whether a password is set and set, change or remove it. On a real pedal the card is read-only (Development features only) and now shows when the pedal is locked, read from the reply token line; the app cannot yet log in to a locked pedal, so it cannot change the password there.
 
 ### Fixed
 - **A way back from "Add another pedal".** The new pedal's start screen has a **Back to …** button that returns to the pedal you were on and drops the empty slot. Before, the only way out was the small pedal menu in the corner, which a tester missed on an iPad and had to quit the app.
 - **iPad: the Bluetooth MIDI screen's Done button is now at the top left.** A tester found no way out of the screen and had to quit the app. In the simulator, Done shows and closes the screen; not yet checked on a real iPad.
+
+### Unverified
+- The MIDI screen actions and the Live MIDI strip are tested against the simulator only, not on a pedal or with a physical MIDI source.
+- The pedal password is refused on every real connection; logging in to a locked pedal is not implemented, so lock state over Bluetooth shows as unknown.
+- The iPad Bluetooth MIDI Done button was checked in the simulator, not on a real iPad.
 
 ## 1.0.0 - 2026-12-20
 
