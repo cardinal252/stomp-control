@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hardwareBlock, hardwareWritable, TUNER_ON, TUNER_REF, HEADPHONES } from "./policy";
+import { hardwareBlock, hardwareWritable, TUNER_ON, TUNER_REF, HEADPHONES, LOCK_PASSWORD } from "./policy";
 
 describe("hardware write policy (mirrors stomp_core::policy)", () => {
   it("the simulator may write anything", () => {
@@ -45,6 +45,16 @@ describe("knob assignment and preset store", () => {
       for (const leaf of ["src", "opt1_address", "lnk2\\lnk", "lnk3\\max"]) expect(hardwareBlock(src, "value", `root\\app\\output\\pst\\ctl2\\${leaf}`), leaf).toContain("simulator only");
     }
     expect(hardwareBlock("usb", "value", "root\\app\\gate\\threshold")).toBeNull();
+  });
+});
+
+describe("pedal lock", () => {
+  it("allows unlocking on hardware but keeps setting or removing the password refused", () => {
+    expect(hardwareBlock("sim", "unlock")).toBeNull();
+    for (const src of ["usb", "ble", "wifi"]) {
+      expect(hardwareBlock(src, "unlock")).toBeNull(); // a login, not a write: enabled 2026-12-22
+      expect(hardwareBlock(src, "value", LOCK_PASSWORD)).toContain("simulator only"); // set/remove stay refused
+    }
   });
 });
 

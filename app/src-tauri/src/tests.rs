@@ -604,6 +604,33 @@ fn the_lock_password_is_simulator_only_and_needs_editing() {
 }
 
 #[test]
+fn unlocking_is_allowed_on_hardware_while_changing_the_password_is_not() {
+    let mut s = session();
+    s.source = "sim".into();
+    s.editing = true;
+    assert!(set_lock_password_in(Some(&mut s), Some("green room")).unwrap());
+    for src in ["usb", "ble", "wifi"] {
+        s.source = src.into();
+        // Setting or removing the password stays simulator-only on a real pedal.
+        for p in [Some("other"), None] {
+            assert!(
+                set_lock_password_in(Some(&mut s), p)
+                    .unwrap_err()
+                    .contains("simulator"),
+                "{src}: set/remove must stay refused"
+            );
+        }
+        // Unlocking a locked pedal is allowed: the gate passes and the right password proves it (the
+        // simulator reports a challenge; a real Bluetooth link would not, so there it would fail at
+        // the handshake rather than at the gate).
+        assert!(
+            unlock_pedal_in(Some(&mut s), "green room").unwrap(),
+            "{src}: should unlock"
+        );
+    }
+}
+
+#[test]
 fn secrets_never_reach_the_snapshot() {
     let mut fixture = SIM_TREE.to_string();
     fixture.push_str("\r\nroot\\sys\\wifi\\password:{\"desc\":\"Password\",\"value\":\"hunter2-wifi\",\"type\":\"item\",\"item_type\":\"string\",\"def\":\"\"}");

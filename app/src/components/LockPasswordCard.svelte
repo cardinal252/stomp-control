@@ -18,11 +18,14 @@
   /** This session has proved the password this connection (set by a successful unlock). */
   let authed = $state(false);
   let unlockPw = $state("");
+  /** Setting or removing the password: simulator only. */
   const blocked = $derived(hardwareBlock(store.source, "value", LOCK_PASSWORD));
+  /** Unlocking a locked pedal: allowed on hardware (a login, not a write). */
+  const unlockBlocked = $derived(hardwareBlock(store.source, "unlock"));
   /** A password is set and this session has not authenticated, so nothing here can be changed yet. */
   const lockedOut = $derived(lockState === "locked" && !authed);
-  /** Locked, but this app can prove the password here (the simulator; a real pedal stays blocked). */
-  const canUnlock = $derived(lockedOut && blocked === null);
+  /** Locked, and this app may prove the password on this connection. */
+  const canUnlock = $derived(lockedOut && unlockBlocked === null);
   /** A password is set: the token line when it is known, otherwise the password read. */
   const isSet = $derived(lockState === "locked" ? true : lockState === "unlocked" ? false : hasPwd);
   const ready = $derived(lockState !== null && (lockState !== "unknown" || hasPwd !== null));

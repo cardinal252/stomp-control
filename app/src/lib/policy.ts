@@ -8,7 +8,7 @@
  */
 import { t, type MessageKey } from "./i18n.svelte";
 
-export type WriteKind = "value" | "chain" | "model" | "presetSelect" | "presetSave" | "presetMove" | "presetStore" | "presetStoreAt" | "presetNew" | "presetDelete" | "knobAssign" | "controllerAssign" | "midiSend" | "modelUpload" | "modelEdit" | "irUpload" | "presetImport" | "firmwareUpdate" | "action";
+export type WriteKind = "value" | "chain" | "model" | "presetSelect" | "presetSave" | "presetMove" | "presetStore" | "presetStoreAt" | "presetNew" | "presetDelete" | "knobAssign" | "controllerAssign" | "midiSend" | "modelUpload" | "modelEdit" | "irUpload" | "presetImport" | "firmwareUpdate" | "action" | "unlock";
 
 export const HEADPHONES = "root\\settings\\misc\\headp"; // enabled 2026-12-08 after a controlled USB write test
 export const TUNER_ON = "root\\settings\\tuner\\on_off";
@@ -19,7 +19,8 @@ export const TUNER_REF = "root\\settings\\tuner\\tuner\\ref";
 export const WIFI_SETTINGS = "root\\sys\\wifi";
 export const WIFI_SSID = "root\\sys\\wifi\\ssid";
 export const WIFI_PASSWORD = "root\\sys\\wifi\\password";
-/** The pedal's lock password: simulator only, refused below with the rest of `root\sys`. */
+/** The pedal's lock password. Setting or removing it is simulator only, refused below with the rest of `root\sys`;
+ * unlocking a locked pedal (the "unlock" kind) is allowed on hardware (a login, not a write). */
 export const LOCK_PASSWORD = "root\\sys\\pwd";
 
 const under = (path: string, base: string) => {
@@ -27,7 +28,7 @@ const under = (path: string, base: string) => {
   return p === base || p.startsWith(`${base}\\`);
 };
 
-const WHAT: Record<Exclude<WriteKind, "value" | "presetSelect" | "chain" | "presetSave" | "presetStore" | "presetDelete" | "presetMove" | "presetStoreAt" | "presetNew" | "controllerAssign" | "model" | "modelUpload" | "modelEdit">, MessageKey> = {
+const WHAT: Record<Exclude<WriteKind, "value" | "presetSelect" | "chain" | "presetSave" | "presetStore" | "presetDelete" | "presetMove" | "presetStoreAt" | "presetNew" | "controllerAssign" | "model" | "modelUpload" | "modelEdit" | "unlock">, MessageKey> = {
   knobAssign: "editor.sim.knobAssign",
   midiSend: "editor.sim.midiSend",
   irUpload: "editor.sim.irUpload",
@@ -40,6 +41,7 @@ const WHAT: Record<Exclude<WriteKind, "value" | "presetSelect" | "chain" | "pres
 export function hardwareBlock(source: string | null, kind: WriteKind, path = ""): string | null {
   if (source === "sim" || source === null) return null;
   const no = (key: MessageKey) => t(key);
+  if (kind === "unlock") return null; // proving a locked pedal's password is a login, not a write (enabled 2026-12-22, pending a hardware test; see write-policy.md)
   if (kind === "presetSelect" || kind === "irUpload") return null; // IR upload confirmed over USB 2026-12-06
   if (kind === "model" || kind === "modelUpload" || kind === "modelEdit") return null; // modelEdit (rename, delete, reorder): confirmed over USB 2026-12-09 on the amp, IR and drive lists // model select and NAM upload confirmed over USB 2026-12-09
   if (kind === "chain" || kind === "presetSave" || kind === "presetStore" || kind === "presetDelete" || kind === "presetMove" || kind === "presetStoreAt" || kind === "presetNew" || kind === "controllerAssign") return null; // controllerAssign: confirmed over USB 2026-12-06, written only by the assign function (plain writes to a controller stay blocked below)
