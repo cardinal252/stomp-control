@@ -1098,3 +1098,50 @@ fn a_refused_lock_password_never_shows_what_the_pedal_answered() {
         assert!(!e.contains("hunter"), "{e}");
     }
 }
+
+/// A transport that prefixes every reply with a fixed token line, like a locked firmware-2.5.3 pedal.
+struct Locked(&'static str);
+impl Transport for Locked {
+    fn request(&mut self, _: &[String]) -> Result<String> {
+        Ok(format!(
+            "token 0123456789ABCDEF {}\r\nroot\\sys\\_ver:{{\"value\":\"2.5.3\"}}",
+            self.0
+        ))
+    }
+    fn tracks_lock(&self) -> bool {
+        true
+    }
+    fn lock_signal(&self) -> Option<bool> {
+        match self.0 {
+            "y" => Some(true),
+            "n" => Some(false),
+            _ => None,
+        }
+    }
+}
+
+#[test]
+fn pedal_lock_state_reads_the_token_line_without_reading_the_password() {
+    use crate::client::LockState;
+    // locked: replies carry `token … n`
+    assert_eq!(
+        Client::new(Locked("n")).pedal_lock_state().unwrap(),
+        LockState::Locked
+    );
+    // authenticated `y` also means a password is set
+    assert_eq!(
+        Client::new(Locked("y")).pedal_lock_state().unwrap(),
+        LockState::Locked
+    );
+    // a transport that does not track the token line (e.g. Bluetooth) is Unknown
+    struct Plain;
+    impl Transport for Plain {
+        fn request(&mut self, _: &[String]) -> Result<String> {
+            Ok("root\\sys\\_ver:{\"value\":\"2.5.3\"}".into())
+        }
+    }
+    assert_eq!(
+        Client::new(Plain).pedal_lock_state().unwrap(),
+        LockState::Unknown
+    );
+}

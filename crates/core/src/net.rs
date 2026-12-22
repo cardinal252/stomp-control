@@ -99,6 +99,14 @@ impl TcpTransport {
 }
 
 impl Transport for TcpTransport {
+    fn tracks_lock(&self) -> bool {
+        true
+    }
+
+    fn lock_signal(&self) -> Option<bool> {
+        self.reader.last_token_verdict()
+    }
+
     fn request(&mut self, lines: &[String]) -> Result<String> {
         // A late reply from an earlier timed-out request must never answer this one: start clean
         // and drain whatever is already buffered on the socket.

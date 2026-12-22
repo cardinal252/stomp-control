@@ -26,7 +26,32 @@ pub fn validate_lock_password(password: &str) -> Result<()> {
     Ok(())
 }
 
+/// Whether the pedal is locked, as far as a read-only client can tell from the token line on its replies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LockState {
+    /// No password is set (no token line on replies).
+    Unlocked,
+    /// A password is set and this client is not authenticated (replies carry a `token … n` line).
+    Locked,
+    /// The transport does not report the token line (Bluetooth), or the firmware does not use one.
+    Unknown,
+}
+
 impl<T: Transport> Client<T> {
+    /// The pedal's lock state from the token line on a reply (read-only; reads no password or secret value, only
+    /// a neutral node). `Unknown` over Bluetooth or firmware without a token line. This cannot unlock a pedal.
+    pub fn pedal_lock_state(&mut self) -> Result<LockState> {
+        // A light read so the transport observes a fresh reply; the value is ignored.
+        let _ = self.read_value("root\\sys\\_ver")?;
+        Ok(if !self.transport.tracks_lock() {
+            LockState::Unknown
+        } else if self.transport.lock_signal().is_some() {
+            LockState::Locked
+        } else {
+            LockState::Unlocked
+        })
+    }
+
     /// Does the pedal hold a lock password? The value itself is dropped here. Read-only.
     pub fn has_lock_password(&mut self) -> Result<bool> {
         Ok(self
