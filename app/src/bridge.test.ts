@@ -157,6 +157,16 @@ describe("in the desktop app", () => {
     await fireEvent.click(screen.getByTestId("bridge-learn"));
     await fireEvent.click(screen.getByTestId("bridge-learn")); // pressing again cancels
     expect(store.bridgeLearn).toBeNull();
+    // the controller is switched off, then back on: the bridge reports what it has open, no second Start needed
+    expect(store.bridgeOpen).toEqual(["P"]);
+    on.inputs?.({ open: [], skipped: [] });
+    expect(store.bridgeOpen).toEqual([]);
+    expect(store.bridgeError).toBe("No MIDI input to listen on");
+    on.inputs?.({ open: ["P"], skipped: ["Busy"] });
+    expect(store.bridgeError).toBe("Could not open: Busy");
+    on.inputs?.({ open: ["P"], skipped: [] });
+    expect(store.bridgeOpen).toEqual(["P"]);
+    expect(store.bridgeError).toBe("");
     await fireEvent.click(screen.getByTestId("bridge-toggle"));
     await waitFor(() => expect(stop).toHaveBeenCalled());
     expect(off).toHaveBeenCalled();

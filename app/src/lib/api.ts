@@ -595,6 +595,9 @@ export interface MidiAction { action: string; value: number; unit?: string }
 /** `unit` is the pedal the rule acts on; none means the default unit. */
 export interface BridgeRuleDto { channel: number | null; cc: number; kind?: string; target: string; min: number; max: number; unit?: string }
 
+/** The inputs a running bridge has open after an input appeared, went or came back (`skipped` would not open). */
+export interface BridgeInputs { open: string[]; skipped: string[] }
+
 /** MIDI input ports of this computer (desktop app only). */
 export async function bridgePorts(): Promise<string[]> {
   return inTauri() ? invoke<string[]>("bridge_ports") : [];
@@ -602,10 +605,11 @@ export async function bridgePorts(): Promise<string[]> {
 
 /**
  * Listen on every MIDI input port except those named in `exclude` and write each CC that matches a rule straight to its
- * parameter. Live only: nothing is stored on the pedal. `on.skipped` gets the ports that could not be opened. Returns a
+ * parameter. While it runs, an input that appears or comes back (a controller switched off and on) is opened and
+ * `on.inputs` gets what is open. Live only: nothing is stored on the pedal. `on.skipped` gets the ports that could not be opened. Returns a
  * function that stops listening for the events (the bridge itself is stopped with `bridgeStop`).
  */
-export async function bridgeStart(exclude: string[], rules: BridgeRuleDto[], on: { change: (c: ValueChange[], unit: string) => void; seen: (s: MidiSeen) => void; error: (m: string) => void; skipped?: (ports: string[]) => void; action?: (a: MidiAction) => void }): Promise<() => void> {
+export async function bridgeStart(exclude: string[], rules: BridgeRuleDto[], on: { change: (c: ValueChange[], unit: string) => void; seen: (s: MidiSeen) => void; error: (m: string) => void; skipped?: (ports: string[]) => void; action?: (a: MidiAction) => void; inputs?: (i: BridgeInputs) => void }): Promise<() => void> {
   if (!inTauri()) throw new Error("The MIDI bridge needs the desktop app");
   const { listen } = await import("@tauri-apps/api/event");
   const offs: (() => void)[] = [];
@@ -614,6 +618,7 @@ export async function bridgeStart(exclude: string[], rules: BridgeRuleDto[], on:
     offs.push(await listen<MidiSeen>("bridge-midi", (e) => on.seen(e.payload)));
     offs.push(await listen<MidiAction[]>("bridge-action", (e) => { for (const a of e.payload) on.action?.(a); }));
     offs.push(await listen<string>("bridge-error", (e) => on.error(String(e.payload))));
+    offs.push(await listen<BridgeInputs>("bridge-inputs", (e) => on.inputs?.(e.payload)));
     const skipped = await invoke<string[] | undefined>("bridge_start", { exclude, rules });
     if (skipped?.length) on.skipped?.(skipped);
   } catch (e) {

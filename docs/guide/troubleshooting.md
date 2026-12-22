@@ -25,6 +25,6 @@ Back to the [guide index](README.md).
 
 **TONE3000 will not sign in.** Sign-in opens tone3000.com in your web browser and the app waits for it. If it stays on "waiting" after you closed that tab, start the sign-in again; a new attempt ends the old one. A build without a TONE3000 key cannot browse at all. Real TONE3000 sign-in has not been tried end to end; see [Captures and IRs](models-irs.md).
 
-**A MIDI controller moves nothing in the bridge.** Check that its port is ticked and that you pressed **Start** (a port plugged in afterwards is picked up at the next Start), that a rule matches its channel and CC (press **Learn** and move it), and that editing is unlocked. Two controllers on the same channel and CC cannot be told apart; give each its own channel.
+**A MIDI controller moves nothing in the bridge.** Check that its port is ticked and that you pressed **Start** (a port plugged in or switched back on afterwards is picked up within a few seconds; if the Live strip does not list it, press Stop and Start), that a rule matches its channel and CC (press **Learn** and move it), and that editing is unlocked. Two controllers on the same channel and CC cannot be told apart; give each its own channel.
 
 **The Library does not remember my snapshots.** They are stored in the browser storage of the app on this computer and are not sent to the pedal. If that storage is full the app says so; export snapshots to files and delete some.

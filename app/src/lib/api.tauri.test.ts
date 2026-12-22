@@ -43,7 +43,7 @@ describe("MIDI bridge in the desktop app", () => {
     const offs: ReturnType<typeof vi.fn>[] = [];
     listen.mockImplementation(async (name: string, h: (e: { payload: unknown }) => void) => { handlers[name] = h; const off = vi.fn(); offs.push(off); return off; });
     invoke.mockResolvedValue(undefined);
-    const on = { change: vi.fn(), seen: vi.fn(), error: vi.fn(), action: vi.fn() };
+    const on = { change: vi.fn(), seen: vi.fn(), error: vi.fn(), action: vi.fn(), inputs: vi.fn() };
     const stop = await api.bridgeStart(["IAC"], [], on);
     expect(invoke).toHaveBeenCalledWith("bridge_start", { exclude: ["IAC"], rules: [] });
     handlers["bridge-change"]({ payload: { unit: "b", changes: [{ path: "a", value: 1 }] } });
@@ -54,8 +54,10 @@ describe("MIDI bridge in the desktop app", () => {
     expect(on.change).toHaveBeenCalledWith([{ path: "a", value: 1 }], "b");
     expect(on.seen).toHaveBeenCalledWith({ channel: 1, cc: 2, value: 3 });
     expect(on.error).toHaveBeenCalledWith("42");
+    handlers["bridge-inputs"]({ payload: { open: ["Helix"], skipped: [] } });
+    expect(on.inputs).toHaveBeenCalledWith({ open: ["Helix"], skipped: [] });
     stop();
-    expect(offs).toHaveLength(4);
+    expect(offs).toHaveLength(5);
     offs.forEach((o) => expect(o).toHaveBeenCalled());
   });
 
@@ -104,7 +106,7 @@ describe("MIDI bridge in the desktop app", () => {
     listen.mockResolvedValue(off);
     invoke.mockRejectedValueOnce(new Error("port busy"));
     await expect(api.bridgeStart(["IAC"], [], { change() {}, seen() {}, error() {} })).rejects.toThrow("port busy");
-    expect(off).toHaveBeenCalledTimes(4);
+    expect(off).toHaveBeenCalledTimes(5);
   });
 });
 
