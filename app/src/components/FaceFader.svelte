@@ -23,7 +23,7 @@
   function down(e: PointerEvent) {
     if (!live || e.button > 0) return;
     dragging = true;
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } catch { /* best-effort pointer capture; jsdom throws when no active pointer */ }
     fromPointer(e);
   }
   const move = (e: PointerEvent) => { if (dragging) fromPointer(e); };

@@ -30,7 +30,7 @@
   function down(e: PointerEvent) {
     if (!live || e.button > 0) return;
     drag = { y: e.clientY, p: pos };
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } catch { /* best-effort pointer capture; jsdom throws when no active pointer */ }
   }
   function move(e: PointerEvent) { if (drag) set(drag.p + (drag.y - e.clientY) / (look === "treadle" ? 120 : 160)); }
   const up = () => { drag = null; };
