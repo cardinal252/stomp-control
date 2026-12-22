@@ -20,8 +20,8 @@ export class MidiBridge {
   off = $state<string[]>(loadBridge().off);
   rules = $state<BridgeRule[]>(loadBridge().rules);
   on = $state(false);
-  /** The inputs opened at the last Start (the bridge opens its ports then, so one plugged in later waits for the next
-   *  Start). Empty while stopped. */
+  /** The inputs open now: those opened at Start, kept up to date while it runs (an input plugged in, switched off or
+   *  back on is picked up within a few seconds). Empty while stopped. */
   open = $state<string[]>([]);
   error = $state("");
   seen = $state<api.MidiSeen | null>(null);
@@ -79,6 +79,10 @@ export class MidiBridge {
         // One at a time and in order: a quick double press is two steps, never two preset changes racing.
         action: (a) => { this.#actions = this.#actions.then(() => this.#host.runAction(a.action, a.value, a.unit ?? DEFAULT_UNIT)).catch(() => {}); },
         skipped: (p) => { skipped = p; this.error = `Could not open: ${p.join(", ")}`; },
+        inputs: (i) => {
+          this.open = i.open;
+          this.error = i.skipped.length ? `Could not open: ${i.skipped.join(", ")}` : i.open.length ? "" : "No MIDI input to listen on";
+        },
       });
       this.open = ports.filter((p) => !this.off.includes(p) && !skipped.includes(p));
       this.on = true;

@@ -18,7 +18,7 @@ use crate::{valid_unit, write_many_in, AppState, Units, ValueChange, DEFAULT_UNI
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use stomp_core::bridge_queue::FiredAction;
@@ -38,6 +38,9 @@ const FLUSH_EVERY: Duration = Duration::from_millis(40);
 const IDLE_CHECK: Duration = Duration::from_millis(250);
 /// A problem (not connected, editing locked) is reported at most this often.
 const ERROR_EVERY: Duration = Duration::from_secs(1);
+/// How often a running bridge looks for MIDI inputs that appeared, went or came back (a controller switched off and on,
+/// a Bluetooth link that dropped), so the bridge never needs a second Start.
+const WATCH_EVERY: Duration = Duration::from_secs(2);
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct RuleDto {
@@ -332,6 +335,11 @@ pub struct BridgeState {
     lanes: Arc<Lanes>,
     generation: Arc<AtomicU64>,
     conn: Mutex<Vec<Conn>>,
+    /// Between Start and Stop, even while every input is gone (a controller switched off).
+    active: AtomicBool,
+    /// The ports switched off at Start, and the system's input list when the open ones were opened.
+    exclude: Mutex<Vec<String>>,
+    names: Mutex<Vec<String>>,
 }
 
 impl Default for BridgeState {
@@ -340,6 +348,9 @@ impl Default for BridgeState {
             lanes: Arc::new(Lanes::default()),
             generation: Arc::new(AtomicU64::new(0)),
             conn: Mutex::new(Vec::new()),
+            active: AtomicBool::new(false),
+            exclude: Mutex::new(Vec::new()),
+            names: Mutex::new(Vec::new()),
         }
     }
 }
@@ -353,9 +364,9 @@ impl BridgeState {
         }
     }
 
-    /// Whether the bridge is listening (it has open inputs).
+    /// Whether the bridge is running (started and not stopped, whether or not an input is open right now).
     fn running(&self) -> bool {
-        self.conn.lock().is_ok_and(|c| !c.is_empty())
+        self.active.load(Ordering::SeqCst)
     }
 }
 
@@ -547,6 +558,46 @@ struct Started {
     skipped: Vec<String>,
 }
 
+/// The inputs a running bridge has open after it looked again, and those that would not open (sent to the screen as
+/// `bridge-inputs`).
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub(crate) struct Inputs {
+    open: Vec<String>,
+    skipped: Vec<String>,
+}
+
+/// Open every port in `names` that is not in `exclude`, by position. Returns the connections, what opened, what did
+/// not, and the last error.
+fn open_ports(
+    names: &[String],
+    exclude: &[String],
+    lanes: &Arc<Lanes>,
+    connect: &impl Fn(usize, &str, Arc<Lanes>) -> Result<Conn, String>,
+) -> (Vec<Conn>, Inputs, String) {
+    let mut conns = Vec::new();
+    let mut inputs = Inputs {
+        open: Vec::new(),
+        skipped: Vec::new(),
+    };
+    let mut last_error = String::new();
+    for (i, name) in names.iter().enumerate() {
+        if exclude.contains(name) {
+            continue;
+        }
+        match connect(i, name, lanes.clone()) {
+            Ok(c) => {
+                conns.push(c);
+                inputs.open.push(name.clone());
+            }
+            Err(e) => {
+                last_error = e;
+                inputs.skipped.push(name.clone());
+            }
+        }
+    }
+    (conns, inputs, last_error)
+}
+
 /// Replace the running bridge: check the rules, stop the old connections, install the rules and open every input
 /// port whose name is not in `exclude`. A port that fails to open is skipped and reported; with none open it is an
 /// error and nothing is left running. The caller starts a worker for every lane.
@@ -562,35 +613,82 @@ fn start_in(
     b.generation.fetch_add(1, Ordering::SeqCst);
     wake_all(b); // the old workers leave now rather than at their next check
     b.conn.lock().map_err(|e| e.to_string())?.clear();
+    b.active.store(false, Ordering::SeqCst);
     install(units, b, rules)?;
     let names = list()?;
-    let mut conns = Vec::new();
-    let mut skipped = Vec::new();
-    let mut last_error = String::new();
-    for (i, name) in names.iter().enumerate() {
-        if exclude.contains(name) {
-            continue;
-        }
-        match connect(i, name, b.lanes.clone()) {
-            Ok(c) => conns.push(c),
-            Err(e) => {
-                last_error = e;
-                skipped.push(name.clone());
-            }
-        }
-    }
+    let (conns, inputs, last_error) = open_ports(&names, exclude, &b.lanes, &connect);
     if conns.is_empty() {
-        return Err(if skipped.is_empty() {
+        return Err(if inputs.skipped.is_empty() {
             "No MIDI input to listen on".into()
         } else {
             last_error
         });
     }
     *b.conn.lock().map_err(|e| e.to_string())? = conns;
+    *b.exclude.lock().map_err(|e| e.to_string())? = exclude.to_vec();
+    *b.names.lock().map_err(|e| e.to_string())? = names;
+    b.active.store(true, Ordering::SeqCst);
     Ok(Started {
         generation: b.generation.fetch_add(1, Ordering::SeqCst) + 1,
-        skipped,
+        skipped: inputs.skipped,
     })
+}
+
+/// Look at the system's MIDI inputs again while the bridge runs. When the list changed since the inputs were opened
+/// (one appeared, went or came back), close them all and open the current ones, so a controller switched off and on
+/// is heard again without a second Start. Returns what is open now, or `None` when nothing changed or the bridge is
+/// stopped. Every input is reopened (not only the new one) because ports are opened by position and a port that went
+/// away moves the others.
+fn refresh_in(
+    b: &BridgeState,
+    list: impl FnOnce() -> Result<Vec<String>, String>,
+    connect: impl Fn(usize, &str, Arc<Lanes>) -> Result<Conn, String>,
+) -> Result<Option<Inputs>, String> {
+    if !b.running() {
+        return Ok(None);
+    }
+    let names = list()?;
+    let mut known = b.names.lock().map_err(|e| e.to_string())?;
+    if *known == names {
+        return Ok(None);
+    }
+    let exclude = b.exclude.lock().map_err(|e| e.to_string())?.clone();
+    let mut conn = b.conn.lock().map_err(|e| e.to_string())?;
+    conn.clear(); // close before reopening, so no message is heard twice
+    let (conns, inputs, _) = open_ports(&names, &exclude, &b.lanes, &connect);
+    *conn = conns;
+    *known = names;
+    Ok(Some(inputs))
+}
+
+/// While generation `mine` runs, look for changed MIDI inputs every `WATCH_EVERY` and tell the screen what is open.
+fn spawn_watcher<R: Runtime>(app: AppHandle<R>, generation: Arc<AtomicU64>, mine: u64) {
+    // coverage: a timer thread around `refresh_in`, which the tests drive directly.
+    std::thread::spawn(move || {
+        let step = IDLE_CHECK.min(WATCH_EVERY);
+        let mut waited = Duration::ZERO;
+        while generation.load(Ordering::SeqCst) == mine {
+            std::thread::sleep(step);
+            waited += step;
+            if waited < WATCH_EVERY {
+                continue;
+            }
+            waited = Duration::ZERO;
+            let b = app.state::<BridgeState>();
+            if generation.load(Ordering::SeqCst) != mine {
+                break;
+            }
+            match refresh_in(&b, input_names, connect_at) {
+                Ok(Some(inputs)) => {
+                    let _ = app.emit("bridge-inputs", inputs);
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    let _ = app.emit("bridge-error", Value::String(e));
+                }
+            }
+        }
+    });
 }
 
 /// Replace the rules; returns the lanes that are new and need a worker (none when the bridge is stopped).
@@ -611,6 +709,7 @@ fn wake_all(b: &BridgeState) {
 }
 
 pub(crate) fn stop_in(b: &BridgeState) -> Result<(), String> {
+    b.active.store(false, Ordering::SeqCst);
     b.generation.fetch_add(1, Ordering::SeqCst);
     wake_all(b);
     b.conn.lock().map_err(|e| e.to_string())?.clear();
@@ -650,6 +749,7 @@ pub async fn bridge_start<R: Runtime>(
         for lane in b.lanes.list() {
             spawn_worker(app.clone(), lane, b.generation.clone(), started.generation);
         }
+        spawn_watcher(app.clone(), b.generation.clone(), started.generation);
         Ok(started.skipped)
     })
     .await
@@ -1530,6 +1630,91 @@ mod tests {
         .err()
         .unwrap();
         assert_eq!(e, "No MIDI input to listen on");
+    }
+
+    #[test]
+    fn a_controller_that_goes_and_comes_back_is_reopened_while_the_bridge_runs() {
+        let units = Units::from(state(true));
+        let b = BridgeState::default();
+        let rules = one(vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)], vec![]);
+        let list = |n: &[&str]| -> Result<Vec<String>, String> {
+            Ok(n.iter().map(|s| s.to_string()).collect())
+        };
+        let opened = std::cell::RefCell::new(Vec::new());
+        let open = |i: usize, n: &str, _: Arc<Lanes>| {
+            opened.borrow_mut().push((i, n.to_string()));
+            Ok(Box::new(()) as Conn)
+        };
+        // stopped: nothing is looked at
+        assert_eq!(
+            refresh_in(&b, || panic!("listed while stopped"), open),
+            Ok(None)
+        );
+        start_in(
+            &units,
+            &b,
+            &["Off".to_string()],
+            rules,
+            || list(&["Helix", "WIDI", "Off"]),
+            open,
+        )
+        .unwrap();
+        opened.borrow_mut().clear();
+        // unchanged: nothing is reopened
+        assert_eq!(
+            refresh_in(&b, || list(&["Helix", "WIDI", "Off"]), open),
+            Ok(None)
+        );
+        assert!(opened.borrow().is_empty());
+        // the Helix is switched off: the WIDI is reopened at its new position, and the bridge keeps running
+        let r = refresh_in(&b, || list(&["WIDI", "Off"]), open)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            r,
+            Inputs {
+                open: vec!["WIDI".into()],
+                skipped: vec![]
+            }
+        );
+        assert_eq!(*opened.borrow(), vec![(0, "WIDI".into())]);
+        // every input gone: still running, nothing open
+        let r = refresh_in(&b, || list(&[]), open).unwrap().unwrap();
+        assert!(r.open.is_empty() && b.running() && b.conn.lock().unwrap().is_empty());
+        // the Helix comes back: heard again without a second Start; the port switched off stays shut
+        opened.borrow_mut().clear();
+        let r = refresh_in(&b, || list(&["Helix", "Off"]), open)
+            .unwrap()
+            .unwrap();
+        assert_eq!(r.open, vec!["Helix".to_string()]);
+        assert_eq!(*opened.borrow(), vec![(0, "Helix".into())]);
+        assert_eq!(b.conn.lock().unwrap().len(), 1);
+        // a port that will not open is reported, and an error listing is passed on
+        let r = refresh_in(
+            &b,
+            || list(&["Helix", "Busy"]),
+            |_, n: &str, _: Arc<Lanes>| {
+                if n == "Busy" {
+                    Err("busy".to_string())
+                } else {
+                    Ok(Box::new(()) as Conn)
+                }
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            r,
+            Inputs {
+                open: vec!["Helix".into()],
+                skipped: vec!["Busy".into()]
+            }
+        );
+        assert!(refresh_in(&b, || Err("no MIDI".into()), open).is_err());
+        // stopped: no longer running, and nothing is reopened
+        stop_in(&b).unwrap();
+        assert!(!b.running());
+        assert_eq!(refresh_in(&b, || list(&["Helix"]), open), Ok(None));
     }
 
     /// Listing inputs needs a MIDI service, which a headless machine may not have: either answer is fine, and a
