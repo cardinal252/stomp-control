@@ -42,6 +42,13 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.1
+
+- **Hands-free screens from MIDI:** a bridge rule can move between Live mode, the tuner and the editor without touching the screen ([guide](docs/guide/settings-midi.md)). Simulator only so far.
+- **MIDI strip in Live mode:** see the MIDI inputs the bridge has open, and Start/Stop, from Live ([guide](docs/guide/live-and-tuner.md)).
+- **Pedal password** (Settings > Device): see, set or remove the pedal's lock password in the demo and simulator; read-only on a real pedal, where it now shows when the pedal is locked ([guide](docs/guide/limits.md)).
+- **Never stuck on a screen:** a **Back to …** button on the "Add another pedal" start screen, and a **Done** button on the iPad Bluetooth MIDI screen.
+
 ## New in 1.0.0
 
 First App Store release (iPhone and iPad, free).
