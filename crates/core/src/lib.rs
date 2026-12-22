@@ -10,6 +10,7 @@ pub mod bridge;
 pub mod bridge_queue;
 pub mod chain;
 pub mod client;
+pub mod device_auth;
 pub mod diag;
 pub mod error;
 pub mod firmware;

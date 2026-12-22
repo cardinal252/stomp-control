@@ -42,6 +42,13 @@ pub trait Transport {
     fn lock_signal(&self) -> Option<bool> {
         None
     }
+
+    /// The device challenge (16 hex) from the most recent reply's token line, when this transport
+    /// tracks it; `None` otherwise (e.g. Bluetooth, or an unlocked pedal with no token line). Used
+    /// by [`Client::unlock_token`] to prove the lock password.
+    fn lock_challenge(&self) -> Option<String> {
+        None
+    }
 }
 
 impl<T: Transport + ?Sized> Transport for Box<T> {
@@ -55,6 +62,10 @@ impl<T: Transport + ?Sized> Transport for Box<T> {
 
     fn lock_signal(&self) -> Option<bool> {
         (**self).lock_signal()
+    }
+
+    fn lock_challenge(&self) -> Option<String> {
+        (**self).lock_challenge()
     }
 }
 

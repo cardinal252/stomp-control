@@ -1120,6 +1120,44 @@ impl Transport for Locked {
     }
 }
 
+/// A locked pedal that presents a fixed challenge in its token line and answers plain reads.
+struct LockedChallenge(&'static str);
+impl Transport for LockedChallenge {
+    fn request(&mut self, _: &[String]) -> Result<String> {
+        Ok(format!(
+            "token {} n\r\nroot\\sys\\_ver:{{\"value\":\"2.5.3\"}}",
+            self.0
+        ))
+    }
+    fn tracks_lock(&self) -> bool {
+        true
+    }
+    fn lock_signal(&self) -> Option<bool> {
+        Some(false)
+    }
+    fn lock_challenge(&self) -> Option<String> {
+        Some(self.0.to_string())
+    }
+}
+
+#[test]
+fn unlock_token_proves_the_password_from_the_challenge() {
+    // Real challenge/token the pedal accepted for `stomptest2` (device_auth test vector).
+    let mut c = Client::new(LockedChallenge("179F6AF0BE68C29A"));
+    assert_eq!(c.unlock_token("stomptest2").unwrap(), "1002D567584FCF3B");
+    // A wrong password derives a different token.
+    let mut c = Client::new(LockedChallenge("179F6AF0BE68C29A"));
+    assert_ne!(c.unlock_token("not-it").unwrap(), "1002D567584FCF3B");
+    // No token line on the reply -> no challenge -> cannot derive a proof.
+    struct NoChallenge;
+    impl Transport for NoChallenge {
+        fn request(&mut self, _: &[String]) -> Result<String> {
+            Ok("root\\sys\\_ver:{\"value\":\"2.5.3\"}".into())
+        }
+    }
+    assert!(Client::new(NoChallenge).unlock_token("whatever").is_err());
+}
+
 #[test]
 fn pedal_lock_state_reads_the_token_line_without_reading_the_password() {
     use crate::client::LockState;
