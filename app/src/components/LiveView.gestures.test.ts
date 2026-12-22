@@ -235,3 +235,31 @@ describe("Live block taps", () => {
     expect(store.rev).toBe(before);
   });
 });
+
+describe("Live footswitch colour", () => {
+  it("lights the active footswitch in the preset's own LED colour, with dark text on a light one", async () => {
+    const { presetColor, PRESET_COLOR } = await import("../lib/live");
+    const node = store.tree!.get(PRESET_COLOR);
+    expect(node).toBeTruthy();
+    node!.value = "00AA00";
+    expect(presetColor(store.tree!)).toEqual({ bg: "#00aa00", dark: true });
+    node!.value = "2040C0";
+    expect(presetColor(store.tree!)).toEqual({ bg: "#2040c0", dark: false });
+    node!.value = "FFFF00";
+    expect(presetColor(store.tree!)?.dark).toBe(true);
+    for (const off of ["000000", "red", "", 12]) { node!.value = off; expect(presetColor(store.tree!)).toBeNull(); }
+    node!.value = "2040C0";
+    store.rev++;
+    render(LiveView);
+    const sw = screen.getAllByTestId("live-fs")[0].parentElement!;
+    expect(sw.style.getPropertyValue("--led")).toBe("#2040c0");
+    expect(sw.classList.contains("led-dark")).toBe(false);
+    node!.value = "FFFF00";
+    store.rev++;
+    await waitFor(() => expect(sw.style.getPropertyValue("--led")).toBe("#ffff00"));
+    expect(sw.classList.contains("led-dark")).toBe(true);
+    node!.value = "000000"; // the LED off: the theme's accent
+    store.rev++;
+    await waitFor(() => expect(sw.style.getPropertyValue("--led")).toBe(""));
+  });
+});

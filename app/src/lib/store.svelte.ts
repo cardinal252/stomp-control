@@ -8,7 +8,7 @@ import type { ValueChange } from "./model";
 import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
-import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
+import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
 import { hardwareBlock, WIFI_SETTINGS } from "./policy";
 import { t, type MessageKey } from "./i18n.svelte";
 import { bandResetChanges, type BandReset } from "./eqBand";
@@ -165,6 +165,12 @@ export class AppStore {
   chainView = $state<ChainView>(loadChainView());
   setChainView(v: ChainView) { this.chainView = v; saveChainView(v); }
   get facesView(): boolean { return this.chainView === "faces"; }
+  /** Faces view zoom, an index into `FACES_ZOOM` (the plates start at 75 %). */
+  facesZoom = $state<number>(FACES_ZOOM_START);
+  zoomFaces(by: number) { this.facesZoom = Math.max(0, Math.min(FACES_ZOOM.length - 1, this.facesZoom + by)); }
+  /** A request to move the Faces strip `by` blocks (from MIDI); `seq` tells a new request from the last one. */
+  facesStep = $state({ seq: 0, by: 0 });
+  stepFaces(by: number) { this.facesStep = { seq: this.facesStep.seq + 1, by }; }
 
   /** MIDI bridge (desktop app); see bridge.svelte.ts. The members below forward to it. */
   /** One bridge for every pedal: each rule names its pedal, and a change or a setlist step goes to that pedal's store. */
@@ -594,6 +600,16 @@ export class AppStore {
         if (this.view === "tuner") { this.closeTuner(); if ((this.view as View) === "live") this.exitLive(); return; }
         if (this.view === "live") return this.openTuner();
         return toLive();
+      case "chainGrid": toMain(); return this.setChainView("grid");
+      case "chainFaces": toMain(); return this.setChainView("faces");
+      case "chainToggle": toMain(); return this.setChainView(this.facesView ? "grid" : "faces");
+      default: { // facesPrev, facesNext, zoomIn, zoomOut: in Faces; from anywhere else the first press only shows it
+        const shown = this.view === "main" && this.facesView;
+        toMain();
+        if (!shown) return this.setChainView("faces");
+        if (a === "facesPrev" || a === "facesNext") return this.stepFaces(a === "facesNext" ? 1 : -1);
+        return this.zoomFaces(a === "zoomIn" ? 1 : -1);
+      }
     }
   }
   openSettings() { this.view = "settings"; }

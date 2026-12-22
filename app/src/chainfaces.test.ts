@@ -5,9 +5,10 @@ import fx from "../public/tree.json";
 import App from "./App.svelte";
 import { store } from "./lib/store.svelte";
 import { parseChain } from "./lib/chain";
+import { FACES_ZOOM_START } from "./lib/prefs";
 
 beforeEach(() => { vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(fx)))); Element.prototype.scrollIntoView = vi.fn(); });
-afterEach(async () => { cleanup(); await store.disconnect(); vi.unstubAllGlobals(); localStorage.clear(); store.chainView = "grid"; });
+afterEach(async () => { cleanup(); await store.disconnect(); vi.unstubAllGlobals(); localStorage.clear(); store.chainView = "grid"; store.facesZoom = FACES_ZOOM_START; });
 
 async function connect() { render(App); await fireEvent.click(screen.getByTestId("connect-demo")); await waitFor(() => expect(store.status).toBe("connected")); }
 
@@ -51,6 +52,38 @@ describe("Chain Faces view", () => {
     expect(screen.getByTestId("zoom-level").textContent).toBe("50%");
     expect((screen.getByTestId("zoom-out") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("chain-faces") as HTMLElement).style.getPropertyValue("--z")).toBe("0.5");
+  });
+  it("MIDI screen actions pick the view, move the strip a block at a time and zoom", async () => {
+    await connect();
+    const cur = () => screen.getAllByTestId("face-chip").findIndex((c) => c.getAttribute("aria-current") === "true");
+    // from the grid, the first press only shows Faces
+    await store.runViewAction("view:facesNext");
+    expect(store.chainView).toBe("faces");
+    await screen.findByTestId("chain-faces");
+    await waitFor(() => expect(cur()).toBe(0));
+    await store.runViewAction("view:facesNext");
+    await waitFor(() => expect(cur()).toBe(1));
+    await store.runViewAction("view:facesNext");
+    await store.runViewAction("view:facesPrev");
+    await waitFor(() => expect(cur()).toBe(1));
+    await store.runViewAction("view:zoomIn");
+    expect(screen.getByTestId("zoom-level").textContent).toBe("88%");
+    await store.runViewAction("view:zoomOut");
+    await store.runViewAction("view:zoomOut");
+    expect(screen.getByTestId("zoom-level").textContent).toBe("63%");
+    await store.runViewAction("view:chainToggle");
+    expect(store.chainView).toBe("grid");
+    await waitFor(() => expect(screen.queryByTestId("chain-faces")).toBeNull());
+    await store.runViewAction("view:chainFaces");
+    expect(store.chainView).toBe("faces");
+    expect(await screen.findByTestId("zoom-level")).toHaveProperty("textContent", "63%"); // the zoom is kept
+    // from Live mode a chain action goes back to the editor; zoom only shows Faces there
+    await store.runViewAction("view:live");
+    await store.runViewAction("view:zoomIn");
+    expect(store.view).toBe("main");
+    expect(screen.getByTestId("zoom-level").textContent).toBe("63%");
+    await store.runViewAction("view:chainGrid");
+    expect(store.chainView).toBe("grid");
   });
   it("a parallel group stacks in one column and every plate in it gets its own connector both sides", async () => {
     store.setChainView("faces");

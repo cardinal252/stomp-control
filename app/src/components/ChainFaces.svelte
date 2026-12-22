@@ -2,7 +2,8 @@
   // Faces view of the chain: each block drawn as its faceplate, in signal order, in a sideways-scrolling strip
   // (the centred plate snaps in). A chip rail above works as a minimap. Parallel blocks stack in one column, like the grid;
   // scroll down to reach them. Plates are drawn at 75 % with zoom buttons. Design: design/ChainScroll.dc.html.
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
+  import { FACES_ZOOM } from "../lib/prefs";
   import { store } from "../lib/store.svelte";
   import { chainSlots, isBlockOn } from "../lib/model";
   import { chainItems, displayChain } from "../lib/chain";
@@ -71,11 +72,11 @@
     return { update: measure, destroy: () => { cancelAnimationFrame(raf); ro?.disconnect(); } };
   }
 
-  // Zoom: plates are drawn at 75 % of their full size; the buttons (or ctrl + wheel) step through these.
-  const STEPS = [0.5, 0.625, 0.75, 0.875, 1, 1.25];
-  let zi = $state(2);
-  const scale = $derived(STEPS[zi]);
-  const zoom = (d: number) => { zi = Math.max(0, Math.min(STEPS.length - 1, zi + d)); };
+  // Zoom: plates are drawn at 75 % of their full size; the buttons (or ctrl + wheel, or MIDI) step through `FACES_ZOOM`.
+  // The step is kept in the store, so a MIDI rule can zoom too.
+  const zi = $derived(store.facesZoom);
+  const scale = $derived(FACES_ZOOM[zi]);
+  const zoom = (d: number) => store.zoomFaces(d);
   function onwheel(e: WheelEvent) { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); } }
   const face = (p: Plate) => { void store.rev; return store.tree ? faceFor(store.tree, p.shown, p.name) : null; };
 
@@ -107,6 +108,14 @@
     if (e.key === "ArrowRight") { go(cur + 1); e.preventDefault(); }
     else if (e.key === "ArrowLeft") { go(cur - 1); e.preventDefault(); }
   }
+  // A MIDI rule's move (store.stepFaces). Only requests made while the strip is shown count.
+  let seenStep = store.facesStep.seq;
+  $effect(() => {
+    const s = store.facesStep;
+    if (s.seq === seenStep) return;
+    seenStep = s.seq;
+    untrack(() => go(cur + s.by));
+  });
   // Start on the selected block (or the first), and follow a selection made elsewhere.
   $effect(() => {
     const i = store.selected ? colOf(store.selected) : -1;
@@ -124,7 +133,7 @@
     <div class="zoom" role="group" aria-label={t("editor.faces.zoom")}>
       <button type="button" aria-label={t("editor.faces.zoomOut")} disabled={zi === 0} onclick={() => zoom(-1)} data-testid="zoom-out">−</button>
       <output aria-live="polite" data-testid="zoom-level">{Math.round(scale * 100)}%</output>
-      <button type="button" aria-label={t("editor.faces.zoomIn")} disabled={zi === STEPS.length - 1} onclick={() => zoom(1)} data-testid="zoom-in">+</button>
+      <button type="button" aria-label={t("editor.faces.zoomIn")} disabled={zi === FACES_ZOOM.length - 1} onclick={() => zoom(1)} data-testid="zoom-in">+</button>
     </div>
   </div>
   <div class="wrap">
