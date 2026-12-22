@@ -60,6 +60,26 @@ impl<T: Transport> Client<T> {
             .is_some_and(|p| !p.is_empty()))
     }
 
+    /// The `token` value that proves `password` to this locked pedal, computed from the challenge on
+    /// the pedal's most recent reply (a light read is done first so the challenge is fresh). A client
+    /// unlocks by sending `token <this>` with its requests; the pedal then answers `y`.
+    ///
+    /// Errors if the transport does not surface a challenge: Bluetooth (which does not track the token
+    /// line), or an unlocked pedal/connection with no token line. Computing the proof reads no secret
+    /// and reveals nothing about the password. NOTE: actually sending the token to operate a real
+    /// locked pedal is a new capability still gated to the simulator pending a controlled hardware
+    /// test (docs/write-policy.md); this method only derives the value. The vendor's MAC-derived
+    /// default password is deliberately not implemented (see [`crate::device_auth`]).
+    pub fn unlock_token(&mut self, password: &str) -> Result<String> {
+        validate_lock_password(password)?;
+        // A light read so the transport observes a fresh reply carrying the challenge.
+        let _ = self.read_value("root\\sys\\_ver")?;
+        let challenge = self.transport.lock_challenge().ok_or_else(|| {
+            Error::Rejected("this pedal or connection does not present a lock challenge".into())
+        })?;
+        Ok(crate::device_auth::lock_token(password, &challenge))
+    }
+
     /// Set or replace the lock password. Validated, sent, and never stored, returned or logged.
     pub fn set_lock_password(&mut self, password: &str) -> Result<()> {
         validate_lock_password(password)?;

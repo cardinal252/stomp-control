@@ -145,6 +145,10 @@ impl Transport for SerialTransport {
         self.reader.last_token_verdict()
     }
 
+    fn lock_challenge(&self) -> Option<String> {
+        self.reader.last_token_challenge()
+    }
+
     fn request(&mut self, lines: &[String]) -> Result<String> {
         // Forget anything left from an earlier (timed-out) request, so a late reply or a
         // partial frame can never be mistaken for this request's answer.

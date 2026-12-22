@@ -25,6 +25,7 @@ pub struct FrameReader {
     buf: Vec<u8>,
     keep_token_line: bool,
     last_verdict: Option<bool>,
+    last_challenge: Option<String>,
 }
 
 impl FrameReader {
@@ -54,6 +55,7 @@ impl FrameReader {
             if b == 0 {
                 let text = String::from_utf8_lossy(&std::mem::take(&mut self.buf)).into_owned();
                 self.last_verdict = token_verdict(&text);
+                self.last_challenge = token_challenge(&text);
                 frames.push(if self.keep_token_line {
                     text
                 } else {
@@ -81,6 +83,12 @@ impl FrameReader {
     /// `token … n` line (locked), `Some(true)` for `y` (authenticated), `None` for a reply with no token line.
     pub fn last_token_verdict(&self) -> Option<bool> {
         self.last_verdict
+    }
+
+    /// The 16-hex challenge from the most recently completed frame's token line (see
+    /// [`token_challenge`]), or `None` when the reply had no token line.
+    pub fn last_token_challenge(&self) -> Option<String> {
+        self.last_challenge.clone()
     }
 }
 
@@ -135,6 +143,28 @@ pub fn token_verdict(frame: &str) -> Option<bool> {
         return None;
     }
     verdict
+}
+
+/// The 16-hex challenge in a reply's leading token line (`token <16 hex> <y|n>`), or `None` when the
+/// reply has no such line. This is the device's per-connection nonce; a client proves the lock
+/// password with `token <device_auth::lock_token(password, challenge)>` (see `crate::device_auth`).
+pub fn token_challenge(frame: &str) -> Option<String> {
+    let first = match frame.split_once(LINE_SEP) {
+        Some((a, _)) => a,
+        None => frame,
+    };
+    let mut parts = first.split(' ');
+    if parts.next() != Some("token") {
+        return None;
+    }
+    let token = parts.next()?;
+    if token.len() != 16 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    if !matches!(parts.next(), Some("y" | "n")) || parts.next().is_some() {
+        return None;
+    }
+    Some(token.to_string())
 }
 
 /// Split a frame into its lines. An empty frame has no lines.
