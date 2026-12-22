@@ -13,7 +13,9 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
-use stomp_core::frame::{encode, lenient_json, split_lines, split_path_json, FrameReader};
+use stomp_core::frame::{
+    encode, lenient_json, split_lines, split_path_json, split_records, FrameReader,
+};
 use stomp_core::net::TcpTransport;
 use stomp_core::{Transport, Tree};
 
@@ -374,6 +376,62 @@ fn clip_safe(s: &str, n: usize) -> String {
     }
 }
 
+/// A request that touches the system area, for the proxy's log: its verb and, for a write, the path; for the lock
+/// password also the value's shape (length and kind of characters). Never a value.
+fn describe_system(line: &str) -> String {
+    let (verb, rest) = line.split_once(' ').unwrap_or((line, ""));
+    if verb != "write" {
+        let known = verb.len() <= 12 && verb.bytes().all(|b| b.is_ascii_alphabetic());
+        return format!("{} {REDACTED}", if known { verb } else { "?" });
+    }
+    let (path, _) = split_path_json(rest);
+    match password_state(rest) {
+        Some(state) => format!("write {path} = <{state}>"),
+        None => format!("write {path} = {REDACTED}"),
+    }
+}
+
+/// What a `root\\sys\\pwd:{...}` record in `text` says, as a shape: never the value or an error's text.
+fn password_state(text: &str) -> Option<String> {
+    let record = split_records(text)
+        .into_iter()
+        .find(|r| split_path_json(r).0.eq_ignore_ascii_case("root\\sys\\pwd"))?;
+    let v = split_path_json(record).1.and_then(|j| lenient_json(j).ok());
+    Some(match v {
+        Some(v) if v.get("error").is_some() => "an error".into(),
+        Some(v) => match v.get("value").and_then(Value::as_str) {
+            Some(p) => lockprobe::shape(p),
+            None => "no text value".into(),
+        },
+        None => "unreadable".into(),
+    })
+}
+
+/// `--save-tokens` with the proxy: append the token lines of one message, raw, with the time and who sent them.
+/// Nothing else from the message is written. Throwaway password only (docs/capture.md).
+fn save_tokens(sh: &Shared, who: &str, text: &[&str]) {
+    let Some(Ok(mut f)) = sh.tokens.as_ref().map(|f| f.lock()) else {
+        return;
+    };
+    for t in text.iter().filter_map(|l| l.strip_prefix("token ")) {
+        let _ = writeln!(f, "{} {who} {t}", now_stamp());
+    }
+}
+
+/// The pedal's verdict in a reply's token line: "y", "n", or "no token line".
+fn token_verdict(resp: &str) -> &'static str {
+    let first = resp.split("\r\n").next().unwrap_or("");
+    match first
+        .strip_prefix("token ")
+        .and_then(|t| t.rsplit_once(' '))
+    {
+        Some((_, "y")) => "y",
+        Some((_, "n")) => "n",
+        Some(_) => "another token line",
+        None => "no token line",
+    }
+}
+
 /// Recording proxy (`--forward HOST:PORT`): everything VoidX sends goes to the REAL pedal unchanged and
 /// the pedal's answer goes back, so VoidX behaves normally while the exact requests (and the first line of
 /// each answer) are logged. It writes to the real pedal whatever VoidX asks: use it only for what the user
@@ -390,6 +448,8 @@ fn serve_forward(
     let mut reader = FrameReader::new();
     let mut buf = [0u8; 8192];
     sh.log(&format!("== proxy session from {peer}"));
+    // logged only when they change: VoidX polls several times a second
+    let (mut last_sent, mut last_verdict, mut last_pwd) = (None, "", String::new());
     loop {
         let n = match stream.read(&mut buf) {
             Ok(0) | Err(_) => break,
@@ -401,13 +461,27 @@ fn serve_forward(
         for frame in frames {
             let lines: Vec<String> = split_lines(&frame).iter().map(|l| l.to_string()).collect();
             let quiet = !LOG_ALL.load(std::sync::atomic::Ordering::Relaxed)
-                && lines
-                    .iter()
-                    .all(|l| l.starts_with("read ") || l.starts_with("browse "));
+                && lines.iter().all(|l| {
+                    l.starts_with("read ") || l.starts_with("browse ") || l.starts_with("token ")
+                });
             if !quiet {
                 for l in &lines {
-                    sh.log(&format!("RX {}", redact(l)));
+                    let shown = if touches_system(l) {
+                        describe_system(l)
+                    } else {
+                        redact(l)
+                    };
+                    sh.log(&format!("RX {shown}"));
                 }
+            }
+            save_tokens(&sh, "voidx", &split_lines(&frame));
+            let sent = lines.iter().any(|l| l.starts_with("token "));
+            if last_sent != Some(sent) {
+                sh.log(&format!(
+                    "?? VoidX {} a token with its requests",
+                    if sent { "sends" } else { "does not send" }
+                ));
+                last_sent = Some(sent);
             }
             if SUPD_ONLY.load(std::sync::atomic::Ordering::Relaxed)
                 && lines.iter().any(|l| l.starts_with("upd "))
@@ -423,8 +497,22 @@ fn serve_forward(
                 }
             };
             if !quiet {
-                let first = resp.split("\r\n").next().unwrap_or("");
-                sh.log(&format!("TX pedal answered: {}", redact(first)));
+                let answer: Vec<String> = split_lines(&resp).into_iter().map(redact).collect();
+                sh.log(&format!(
+                    "TX pedal answered {} line(s): {}",
+                    answer.len(),
+                    clip(&answer.join(" | "), 400)
+                ));
+            }
+            save_tokens(&sh, "pedal", &split_lines(&resp));
+            let verdict = token_verdict(&resp);
+            if verdict != last_verdict {
+                sh.log(&format!("?? the pedal's token verdict is now: {verdict}"));
+                last_verdict = verdict;
+            }
+            if let Some(p) = password_state(&resp).filter(|p| *p != last_pwd) {
+                sh.log(&format!("?? the pedal reports its password as: {p}"));
+                last_pwd = p;
             }
             if stream.write_all(&encode(&[resp])).is_err() {
                 return;
@@ -489,8 +577,8 @@ fn main() {
         std::process::exit(2);
     }
     let tokens_path = take_value(&mut argv, "--save-tokens");
-    if tokens_path.is_some() && probe.is_none() {
-        eprintln!("--save-tokens needs --lock-probe (fake pedal, throwaway password)");
+    if tokens_path.is_some() && probe.is_none() && forward.is_none() {
+        eprintln!("--save-tokens needs --lock-probe or --forward (throwaway password only)");
         std::process::exit(2);
     }
     LOG_ALL.store(
@@ -499,7 +587,7 @@ fn main() {
     );
     let Some((port, log_path)) = parse_args(argv.into_iter()) else {
         eprintln!(
-            "usage: stompsim [--port 5555] [--log traces/capture.log] [--forward usb|PORT_PATH|PEDAL_HOST:PORT] [--update-mode] [--log-all] [--supd-reply TEXT] [--supd-only] [--lock-probe THROWAWAY_PASSWORD [--save-tokens FILE]]"
+            "usage: stompsim [--port 5555] [--log traces/capture.log] [--forward usb|PORT_PATH|PEDAL_HOST:PORT] [--update-mode] [--log-all] [--supd-reply TEXT] [--supd-only] [--lock-probe THROWAWAY_PASSWORD] [--save-tokens FILE (with --lock-probe or --forward, throwaway password only)]"
         );
         std::process::exit(2);
     };
@@ -550,11 +638,11 @@ fn main() {
     let fwd = forward.map(|a| {
         // `usb` = the first StompStation serial port, `/dev/...` (or COMn) = that port, anything else HOST:PORT
         let t: Box<dyn Transport + Send> = if a == "usb" {
-            Box::new(stomp_core::serial::SerialTransport::open_first().expect("open the pedal's USB port"))
+            Box::new(stomp_core::serial::SerialTransport::open_first().expect("open the pedal's USB port").verbatim())
         } else if a.starts_with('/') || a.to_ascii_uppercase().starts_with("COM") {
-            Box::new(stomp_core::serial::SerialTransport::open(&a).expect("open the pedal's USB port"))
+            Box::new(stomp_core::serial::SerialTransport::open(&a).expect("open the pedal's USB port").verbatim())
         } else {
-            Box::new(TcpTransport::connect(&a).expect("connect to the pedal given with --forward"))
+            Box::new(TcpTransport::connect(&a).expect("connect to the pedal given with --forward").verbatim())
         };
         sh.log("RECORDING PROXY: VoidX's requests go to the real pedal and are logged (system area redacted)");
         Arc::new(Mutex::new(t))
@@ -618,6 +706,78 @@ mod tests {
         assert_eq!(redact("token 0123456789ABCDEF"), "token <16 chars>");
         assert_eq!(describe_update("read root\\x"), None);
         assert_eq!(describe_update("updx 1"), None);
+    }
+
+    #[test]
+    fn the_proxy_describes_system_requests_without_their_values() {
+        assert_eq!(
+            describe_system("write root\\sys\\pwd:{\"value\":\"hunter\"}"),
+            "write root\\sys\\pwd = <6 chars, letters and digits>"
+        );
+        let w = describe_system("write root\\sys\\wifi\\password:{\"value\":\"hunter\"}");
+        assert!(w.contains("wifi\\password") && !w.contains("hunter"), "{w}");
+        let u = describe_system("login root\\sys hunter");
+        assert!(u.starts_with("login ") && !u.contains("hunter"), "{u}");
+        let state = |t: &str| password_state(t);
+        assert_eq!(
+            state("token 0123456789ABCDEF n\r\nroot\\sys\\key:{\"value\":\"k\"}root\\sys\\pwd:{\"value\":\"\"}"),
+            Some("0 chars, empty".into())
+        );
+        assert_eq!(
+            state("root\\sys\\pwd:{\"error\":\"no hunter\"}"),
+            Some("an error".into())
+        );
+        assert_eq!(state("root\\sys\\pwd:{hunter"), Some("unreadable".into()));
+        assert_eq!(state("root\\app\\x:{\"value\":1}"), None);
+        assert_eq!(token_verdict("token 0123456789ABCDEF n\r\nx"), "n");
+        assert_eq!(token_verdict("token 0123456789ABCDEF y"), "y");
+        assert_eq!(token_verdict("root\\x:{}"), "no token line");
+    }
+
+    #[test]
+    fn saved_tokens_hold_token_lines_only_and_stay_out_of_the_log() {
+        let (mut sh, log) = shared("save-tokens");
+        save_tokens(&sh, "voidx", &["token AAAA"]); // no file asked for: nothing happens
+        let (file, path) = tempfile::NamedTempFile::new().unwrap().into_parts();
+        Arc::get_mut(&mut sh).unwrap().tokens = Some(Mutex::new(file));
+        save_tokens(
+            &sh,
+            "voidx",
+            &["token AAAA", "write root\\sys\\pwd:{\"value\":\"hunter\"}"],
+        );
+        save_tokens(&sh, "pedal", &["token BBBB n", "root\\x:{}"]);
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(saved.lines().count(), 2, "{saved}");
+        assert!(saved.contains(" voidx AAAA\n") && saved.contains(" pedal BBBB n\n"));
+        assert!(!saved.contains("hunter"));
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), "");
+    }
+
+    #[test]
+    fn a_verbatim_transport_keeps_the_pedals_token_line() {
+        for verbatim in [false, true] {
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let addr = l.local_addr().unwrap().to_string();
+            let th = std::thread::spawn(move || {
+                let (mut st, _) = l.accept().unwrap();
+                let mut b = [0u8; 256];
+                for _ in 0..2 {
+                    let _ = st.read(&mut b).unwrap();
+                    st.write_all(b"token 0123456789ABCDEF n\r\nroot\\x:{}\0")
+                        .unwrap();
+                }
+            });
+            let mut t = TcpTransport::connect(&addr).unwrap();
+            if verbatim {
+                t = t.verbatim();
+            }
+            // twice: the setting must survive the reset before each request
+            for _ in 0..2 {
+                let r = t.request(&[s("read root\\x")]).unwrap();
+                assert_eq!(r.starts_with("token "), verbatim, "{r}");
+            }
+            th.join().unwrap();
+        }
     }
 
     struct Failing;
