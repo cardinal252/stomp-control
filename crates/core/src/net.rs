@@ -81,6 +81,12 @@ impl TcpTransport {
         })
     }
 
+    /// Hand replies over exactly as the pedal sent them, token line included (see [`FrameReader::verbatim`]).
+    pub fn verbatim(mut self) -> Self {
+        self.reader = FrameReader::verbatim();
+        self
+    }
+
     pub fn set_idle_timeout(&mut self, t: Duration) {
         self.idle_timeout = t;
     }
@@ -96,7 +102,7 @@ impl Transport for TcpTransport {
     fn request(&mut self, lines: &[String]) -> Result<String> {
         // A late reply from an earlier timed-out request must never answer this one: start clean
         // and drain whatever is already buffered on the socket.
-        self.reader = FrameReader::new();
+        self.reader.clear();
         self.stream.set_nonblocking(true)?;
         let mut sink = [0u8; 4096];
         while matches!(self.stream.read(&mut sink), Ok(n) if n > 0) {}

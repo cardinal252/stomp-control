@@ -51,6 +51,23 @@ tail -f traces/capture.log                                                      
 ```
 One action at a time in VoidX, noting the clock time of each: 1) connect to "Fake Stomp" and wait (does it answer the challenge on its own?); 2) set the lock password to the throwaway one; 3) turn the lock on, if that is a separate switch; 4) disconnect and reconnect (does it ask for the password, and what does it send?); 5) enter a wrong password if it asks; 6) turn the lock off or clear the password. Keep `traces/capture.log`; the `?? LOCK PROBE`, `>> WRITE [..] root\sys\..`, `RX token <N chars>` and `!! UNHANDLED` lines are what matter. If a value matches none of the guesses, its length and characters still narrow the recipe down.
 
+## Capture recipe: the lock password on the REAL pedal (to do)
+The question: what makes the pedal answer `y` to a token once a password is set? The fake cannot tell us (protocol.md, "Token line"). This writes a password to the pedal through VoidX, so:
+- Use a throwaway password (6 or more letters), never one you use elsewhere: a login verb we do not know yet would be logged in full.
+- **How to recover a pedal whose password does not work is not known.** Before starting, look up in the vendor's manual or support how a forgotten password is reset, and back up the presets (Settings > Device). Do not start without a way back.
+- Quit this app, `stompctl` and VoidX first (one client at a time). Never use `--lock-probe` here (it is refused with `--forward`).
+
+Set up the proxy as in the next section (`--forward usb`, plus `--log traces/lock-real.log`), then, one action at a time, about 10 seconds apart, noting the clock time of each:
+1. Connect VoidX to "Proxy Stomp" with no password set and wait. Are tokens answered `y` or `n`?
+2. Set the throwaway password. Does VoidX's dialog close? Do the answers change?
+3. **Remove it again at once, in the same session.** If it cannot be removed, stop here and keep VoidX connected.
+4. Set it again, disconnect VoidX, reconnect. Does it ask for the password?
+5. Enter a WRONG password once, then the right one. Note when `n` turns to `y`, and any request that is not a `read`, `browse` or `token`.
+6. With the password still set, quit VoidX and the proxy and try a client that sends no token: `stompctl read 'root\app\gate\on_off'`. Does the pedal still answer reads?
+7. Start the proxy again, reconnect VoidX with the password, remove it, disconnect and reconnect to confirm the pedal no longer asks.
+
+What the log shows: `TX pedal answered: token <16 chars> y` or `n`, unknown verbs in full, and anything under `root\sys` only as `<redacted: system area>` (so match the set and remove writes by clock time). Token values are not kept, unless `--save-tokens traces/FILE` is given: then the token lines of both sides (nothing else) are appended raw to that file, for a throwaway password only (agreed 2026-12-22). A first run that day showed the proof is in the token (protocol.md, "The lock on a REAL pedal"). To tell whether a password is set, look for the token line on replies: `root\sys\pwd` reads back empty even when one is.
+
 ## Recording what VoidX sends to the REAL pedal (proxy)
 The fake pedal accepts anything, so it cannot show what the real one needs (save as, found 2026-12-05: the plain "save with a new name" write that VoidX sent to the fake did nothing on the pedal). `stompsim --forward HOST:PORT` is a recording proxy: VoidX talks to it, every request goes to the real pedal unchanged, the pedal's answers go back, and the requests (not the reads) and the first line of each answer are logged. Anything under `root\sys` is logged as `<redacted: system area>`. It really writes to the pedal, so only do what you would do in VoidX anyway, and the pedal must be reachable from the proxy: `--forward usb` (or a serial port path) for USB, or `HOST:PORT` for a pedal on Wi-Fi.
 ```bash

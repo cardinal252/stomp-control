@@ -23,11 +23,26 @@ pub const MAX_FRAME: usize = 4 * 1024 * 1024;
 #[derive(Default)]
 pub struct FrameReader {
     buf: Vec<u8>,
+    keep_token_line: bool,
 }
 
 impl FrameReader {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A reader that hands frames over exactly as they came, token line included (the recording proxy: the program
+    /// behind it must see what the pedal really said).
+    pub fn verbatim() -> Self {
+        Self {
+            keep_token_line: true,
+            ..Self::default()
+        }
+    }
+
+    /// Forget a partial frame.
+    pub fn clear(&mut self) {
+        self.buf = Vec::new();
     }
 
     /// Push received bytes; returns every frame completed by them (NUL removed). Fails (and
@@ -37,7 +52,11 @@ impl FrameReader {
         for &b in data {
             if b == 0 {
                 let text = String::from_utf8_lossy(&std::mem::take(&mut self.buf)).into_owned();
-                frames.push(strip_token_line(text));
+                frames.push(if self.keep_token_line {
+                    text
+                } else {
+                    strip_token_line(text)
+                });
             } else {
                 if self.buf.len() >= MAX_FRAME {
                     self.buf = Vec::new();

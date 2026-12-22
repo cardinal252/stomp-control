@@ -122,6 +122,12 @@ impl SerialTransport {
         })
     }
 
+    /// Hand replies over exactly as the pedal sent them, token line included (see [`FrameReader::verbatim`]).
+    pub fn verbatim(mut self) -> Self {
+        self.reader = FrameReader::verbatim();
+        self
+    }
+
     /// Open the first StompStation found.
     // coverage: needs a real USB StompStation to be enumerated.
     pub fn open_first() -> Result<Self> {
@@ -134,7 +140,7 @@ impl Transport for SerialTransport {
     fn request(&mut self, lines: &[String]) -> Result<String> {
         // Forget anything left from an earlier (timed-out) request, so a late reply or a
         // partial frame can never be mistaken for this request's answer.
-        self.reader = FrameReader::new();
+        self.reader.clear();
         let _ = self.port.clear(serialport::ClearBuffer::Input);
         self.port.write_all(&encode(lines))?;
         self.port.flush()?;
