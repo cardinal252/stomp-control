@@ -7,6 +7,7 @@
 - **MIDI strip in Live mode** ([guide](docs/guide/live-and-tuner.md)): the MIDI inputs the bridge has open, by name, with Start and Stop, in the desktop and iPad apps once there is a bridge rule.
 
 ### Fixed
+- **A way back from "Add another pedal".** The new pedal's start screen has a **Back to …** button that returns to the pedal you were on and drops the empty slot. Before, the only way out was the small pedal menu in the corner, which a tester missed on an iPad and had to quit the app.
 - **iPad: the Bluetooth MIDI screen's Done button is now at the top left.** A tester found no way out of the screen and had to quit the app. In the simulator, Done shows and closes the screen; not yet checked on a real iPad.
 
 ## 1.0.0 - 2026-12-20

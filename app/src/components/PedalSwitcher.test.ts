@@ -9,6 +9,7 @@ import { pedals } from "../lib/store.svelte";
 import { resetPedals } from "../lib/pedals.testkit";
 import PedalSwitcher from "./PedalSwitcher.svelte";
 import MidiBridge from "./MidiBridge.svelte";
+import ConnectScreen from "./ConnectScreen.svelte";
 
 const first = mod.store;
 beforeEach(async () => {
@@ -40,6 +41,20 @@ describe("pedal switcher", () => {
     await fireEvent.click(screen.getByTestId("pedal-menu"));
     await fireEvent.click(screen.getByTestId("pedal-add"));
     expect(pedals.list.map((p) => p.unit)).toEqual(["a", "b", "c"]);
+  });
+
+  it("shows Back on an added pedal's connect screen, which returns to the first pedal", async () => {
+    pedals.add();
+    render(ConnectScreen);
+    const back = screen.getByTestId("connect-back");
+    expect(back.textContent).toContain(`Back to ${first.name}`);
+    await fireEvent.click(back);
+    await vi.waitFor(() => expect(pedals.list).toEqual([first]));
+    expect(mod.store).toBe(first);
+    cleanup();
+    await first.disconnect();
+    render(ConnectScreen); // the only pedal: no Back
+    expect(screen.queryByTestId("connect-back")).toBeNull();
   });
 
   it("removes any pedal from the menu, the first one included, while another stays", async () => {

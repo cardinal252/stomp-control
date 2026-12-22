@@ -134,6 +134,8 @@ export class AppStore {
   version = $state("");
   /** The connected unit's key (a hash of its id), and the nickname this device keeps for it. */
   unitKey = $state<string | null>(null);
+  /** This slot has had a pedal connected at least once (an empty slot from "Add another pedal" has not). */
+  wasConnected = false;
   nickname = $state("");
   tree = $state.raw<Tree | null>(null);
   /** Bumped whenever values change so derived views re-read the (mutable) tree. */
@@ -395,6 +397,7 @@ export class AppStore {
       this.name = snap.name;
       this.version = snap.version;
       this.unitKey = snap.key ?? null;
+      this.wasConnected = true;
       this.nickname = nicknameFor(this.unitKey);
       this.tree = tree;
       this.sidebarOpen = loadSidebar(snap.name);
@@ -1495,6 +1498,8 @@ const UNIT_IDS = "abcdefgh".split("").slice(0, MAX_PEDALS);
 class Pedals {
   list = $state.raw<AppStore[]>([]);
   active = $state(DEFAULT_UNIT);
+  /** The pedal that was on screen before this one, where Back on a connect screen returns to. */
+  #previous: string | null = null;
   get(unit: string): AppStore | undefined { return this.list.find((p) => p.unit === unit); }
   get canAdd() { return this.list.length < MAX_PEDALS; }
   /** A slot for another pedal, put on screen (its connect screen shows until it is connected). Takes the lowest free
@@ -1513,9 +1518,26 @@ class Pedals {
     if (!p || unit === this.active) return;
     // A preset operation (a backup, a template recall) runs against the pedal on screen: let it finish first.
     if (store.busy) { store.notice = t("chrome.pedals.busy"); return; }
+    this.#previous = this.active;
     store = p;
     this.active = unit;
     p.reloadPrefs();
+  }
+  /** Where Back on the connect screen of the pedal on screen goes: the pedal shown before it (else another), or null
+   *  when this is the only pedal. */
+  get backTo(): AppStore | null {
+    if (this.list.length < 2) return null;
+    const prev = this.#previous && this.#previous !== this.active ? this.get(this.#previous) : undefined;
+    return prev ?? this.list.find((p) => p !== store) ?? null;
+  }
+  /** Back from the connect screen of the pedal on screen: show `backTo`, and drop the slot when it never had a pedal
+   *  (Add another pedal, then changed one's mind). A slot that lost its pedal stays, to reconnect from the menu. */
+  async back() {
+    const to = this.backTo;
+    const from = store;
+    if (!to || from.tree || from.status === "connecting") return;
+    this.activate(to.unit);
+    if (!from.wasConnected) await this.remove(from.unit);
   }
   /** Remove a pedal: disconnects it and drops its slot. Any pedal can go while another stays open; the last one is
    *  disconnected from its own screen instead. Unsaved edits are shown on that pedal's screen and asked about first. */
