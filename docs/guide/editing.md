@@ -36,7 +36,7 @@ The second amp's controls are new: they work in the demo, but changing them has 
 
 ## Master and Global EQ
 
-The **OUT** tile at the end of the signal chain opens the Master panel: the pedal's volume and tempo, and below them the **Global EQ**. It has an on/off switch, a curve showing the combined response, a numbered handle for each of the four bands, and a tab per band with gain, frequency, Q and type. Drag a handle (frequency across, gain up and down), or focus it and use the arrow keys (Shift for bigger steps). Low-pass and high-pass cuts move in frequency only and have a slope of 6, 12, 18 or 24 dB per octave. The curve is drawn from standard filter maths, so it is an approximation of what the pedal's filters do. **Flatten** sets every band to 0 dB.
+The **OUT** tile at the end of the signal chain opens the Master panel: the pedal's volume and tempo, and below them the **Global EQ**. It has an on/off switch, a curve showing the combined response with each band's own response in its colour underneath, a numbered handle for each of the four bands, and a tab per band showing its shape, frequency and gain. Under the tabs are the selected band's knobs (gain, frequency, Q) and a button per filter shape. Drag a handle (frequency across, gain up and down), drag the two grips beside a selected bell to make it wider or narrower (Q), or focus it and use the arrow keys (Shift for bigger steps). Low-pass and high-pass cuts move in frequency only and have a slope of 6, 12, 18 or 24 dB per octave. The curve is drawn from standard filter maths, so it is an approximation of what the pedal's filters do. **Flatten** sets every band to 0 dB.
 
 The Global EQ applies to the whole pedal rather than to one preset, so changing it does not mark the preset as edited.
 

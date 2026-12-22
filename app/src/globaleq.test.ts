@@ -5,7 +5,7 @@ import fx from "../public/tree.json";
 import App from "./App.svelte";
 import { store, affectsPreset } from "./lib/store.svelte";
 import { Tree } from "./lib/model";
-import { slopeDb, bandDb, freqAt, freqPos, globalEq, GLOBAL_EQ } from "./lib/globalEq";
+import { octavesOf, qOf, slopeDb, bandDb, freqAt, freqPos, globalEq, GLOBAL_EQ } from "./lib/globalEq";
 
 const G = `${GLOBAL_EQ}\\eq_par`;
 
@@ -37,6 +37,12 @@ describe("globalEq model", () => {
   it("the frequency axis is logarithmic and invertible", () => {
     expect(freqPos(632, 20, 20000)).toBeCloseTo(0.5, 2);
     expect(freqAt(freqPos(1234, 20, 20000), 20, 20000)).toBeCloseTo(1234, 3);
+  });
+  it("a Q and a width in octaves convert both ways, and the width marks a bell's half-gain points", () => {
+    for (const q of [0.1, 0.7, 1.41, 10]) expect(qOf(octavesOf(q))).toBeCloseTo(q, 5);
+    expect(octavesOf(1.414)).toBeCloseTo(1, 2);
+    const edge = 1000 * 2 ** (octavesOf(1) / 2);
+    expect(bandDb("BP", 6, 1000, 1, edge)).toBeCloseTo(3, 1);
   });
   it("is device-wide, not part of the preset", () => {
     expect(affectsPreset(`${G}\\band_0`)).toBe(false);
@@ -116,6 +122,27 @@ describe("Global EQ panel", () => {
     await fireEvent.keyDown(screen.getAllByTestId("geq-handle")[1], { key: "ArrowUp" });
     expect(Number(val(`${G}\\band_1`))).toBe(g);
   });
+  it("draws each band's own response, and its controls are knobs even in the Sliders style", async () => {
+    store.setControlStyle("sliders");
+    try {
+      await openMaster();
+      expect(screen.getAllByTestId("geq-band-curve")).toHaveLength(4);
+      const ctrls = screen.getByTestId("geq-controls");
+      expect(ctrls.querySelectorAll('[data-testid="dial"]')).toHaveLength(3);
+      expect(ctrls.querySelector('input[type="range"]')).toBeNull();
+    } finally { store.setControlStyle("dials"); }
+  });
+  it("the filter shapes write the type and mark the current one, and are off while editing is locked", async () => {
+    await openMaster();
+    await fireEvent.click(screen.getAllByTestId("geq-band")[1]);
+    const btn = (o: string) => screen.getAllByTestId("geq-type").find((b) => b.textContent?.trim() === o) as HTMLButtonElement;
+    expect(btn("BP").getAttribute("aria-pressed")).toBe("true");
+    await fireEvent.click(btn("HPS"));
+    expect(val(`${G}\\type_1`)).toBe("HPS");
+    expect(btn("HPS").getAttribute("aria-pressed")).toBe("true");
+    store.editing = false;
+    await vi.waitFor(() => expect(btn("LP").disabled).toBe(true));
+  });
   describe("dragging a handle", () => {
     // jsdom has no layout or pointer capture: give the graph a 640 x 240 box and a no-op capture
     const prep = (handle: Element) => {
@@ -157,6 +184,36 @@ describe("Global EQ panel", () => {
       expect(val(`${G}\\freq_1`)).toBe(f);
       const paths = Array.from(screen.getByTestId("geq-controls").querySelectorAll("[data-path]")).map((e) => e.getAttribute("data-path"));
       expect(paths).toContain(`${G}\\slope_1`);
+    });
+    it("a bell has two width grips: outwards lowers the Q, inwards raises it to the limit; none on other types", async () => {
+      await openMaster();
+      await fireEvent.click(screen.getAllByTestId("geq-band")[1]);
+      const grips = screen.getAllByTestId("geq-width");
+      expect(grips).toHaveLength(2);
+      grips.forEach(prep);
+      const q = () => Number(val(`${G}\\q_1`)), q0 = q();
+      await ptr(grips[1], "pointerdown", 400, 100);
+      await ptr(grips[1], "pointermove", 400, 60);
+      expect(q()).toBeCloseTo(q0, 2); // only sideways movement counts
+      await ptr(grips[1], "pointermove", 440, 100);
+      expect(q()).toBeLessThan(q0);
+      await ptr(grips[1], "pointermove", 0, 100);
+      expect(q()).toBe(10);
+      await ptr(grips[1], "pointerup", 0, 100);
+      await ptr(grips[1], "pointermove", 440, 100);
+      expect(q()).toBe(10);
+      await ptr(grips[0], "pointerdown", 200, 100);
+      await ptr(grips[0], "pointermove", 100, 100);
+      expect(q()).toBeLessThan(10); // the left grip widens to the left
+      await ptr(grips[0], "pointerup", 100, 100);
+      store.editing = false;
+      const locked = q();
+      await ptr(grips[1], "pointerdown", 400, 100);
+      await ptr(grips[1], "pointermove", 500, 100);
+      expect(q()).toBe(locked);
+      store.editing = true;
+      store.setValue(`${G}\\type_1`, "HP");
+      await vi.waitFor(() => expect(screen.queryAllByTestId("geq-width")).toHaveLength(0));
     });
     it("does nothing while editing is locked, but still selects the band", async () => {
       await openMaster();
