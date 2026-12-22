@@ -62,7 +62,7 @@ impl<T: Transport> Client<T> {
             "midi root:{}",
             serde_json::json!({"status": status, "data1": d1, "data2": d2})
         );
-        let resp = self.transport.request(&[line])?;
+        let resp = self.exchange(&[line])?;
         let mut note = None;
         for l in split_lines(&resp) {
             let (p, json) = split_path_json(l);

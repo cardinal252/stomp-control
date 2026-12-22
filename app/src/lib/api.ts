@@ -543,6 +543,16 @@ export async function hasLockPassword(): Promise<boolean> {
   return inTauri() ? invoke<boolean>("has_lock_password") : demoLock;
 }
 
+/**
+ * Prove the pedal's lock password so a locked pedal can be used; resolves to whether it is now
+ * authenticated (false if the password was wrong). Simulator-only for now. The value is never kept.
+ */
+export async function unlockPedal(password: string): Promise<boolean> {
+  if (inTauri()) return invoke<boolean>("unlock_pedal", { password });
+  // The browser demo has no lock, so treat it as already usable.
+  return true;
+}
+
 export type LockState = "locked" | "unlocked" | "unknown";
 
 /** The pedal's lock state from the reply token line (read-only). The demo has no token line, so "unknown". */

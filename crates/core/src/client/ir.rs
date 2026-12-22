@@ -122,7 +122,7 @@ impl<T: Transport> Client<T> {
         }
         progress(0, lines.len());
         for (c, line) in lines.iter().enumerate() {
-            let reply = self.transport.request(std::slice::from_ref(line))?;
+            let reply = self.exchange(std::slice::from_ref(line))?;
             // The real pedal answers with the NEXT chunk number (-1 after the last); the fake echoes this one.
             let next = if c + 1 == lines.len() {
                 -1

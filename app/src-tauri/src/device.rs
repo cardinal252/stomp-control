@@ -809,6 +809,32 @@ pub async fn set_lock_password<R: Runtime>(
     .await
 }
 
+/// Prove the pedal's lock password so a locked pedal can be used, then keep the session
+/// authenticated. Simulator-only for now (operating a locked pedal is not yet confirmed on real
+/// hardware — the same gate as setting the password; see docs/write-policy.md). Returns whether the
+/// pedal is now authenticated. The password is never stored, returned or logged.
+pub(crate) fn unlock_pedal_in(
+    session: Option<&mut Session>,
+    password: &str,
+) -> Result<bool, String> {
+    let s = session.ok_or("not connected")?;
+    hardware_write_allowed(
+        &s.source,
+        WriteKind::Value,
+        stomp_core::client::LOCK_PASSWORD,
+    )?;
+    s.client.unlock(password).map_err(|e| note_link(s, e))
+}
+
+#[tauri::command]
+pub async fn unlock_pedal<R: Runtime>(
+    password: String,
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<bool, String> {
+    with_session(app, unit, move |s| unlock_pedal_in(s, &password)).await
+}
+
 /// Whether the pedal holds a lock password (never the value). Read-only.
 #[tauri::command]
 pub async fn has_lock_password<R: Runtime>(

@@ -72,7 +72,7 @@ impl<T: Transport> Client<T> {
         let mut c = 1usize;
         while c <= total {
             let line = format!("dread {list}:{{\"index\":{slot},\"chunk\":{c}}}");
-            let reply = self.transport.request(&[line])?;
+            let reply = self.exchange(&[line])?;
             let body = split_lines(&reply)
                 .into_iter()
                 .filter_map(|l| l.strip_prefix("dread "))
@@ -153,7 +153,7 @@ impl<T: Transport> Client<T> {
                 "there is already one called “{name}”"
             )));
         }
-        self.transport.request(&[rename_line(list, slot, name)])?;
+        self.exchange(&[rename_line(list, slot, name)])?;
         self.poll_list(
             tree,
             list,
@@ -167,7 +167,7 @@ impl<T: Transport> Client<T> {
         if names(tree, list)?.get(slot).is_none_or(String::is_empty) {
             return Err(Error::Rejected(format!("slot {slot} is already empty")));
         }
-        self.transport.request(&[delete_model_line(list, slot)])?;
+        self.exchange(&[delete_model_line(list, slot)])?;
         self.poll_list(
             tree,
             list,
@@ -197,7 +197,7 @@ impl<T: Transport> Client<T> {
             "dmove {list}:{}",
             serde_json::json!({"index": from, "index2": to})
         );
-        self.transport.request(&[line])?;
+        self.exchange(&[line])?;
         self.poll_list(tree, list, |l| l == expect.as_slice(), "reorder them")
     }
 

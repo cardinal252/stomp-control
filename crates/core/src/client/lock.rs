@@ -80,15 +80,46 @@ impl<T: Transport> Client<T> {
         Ok(crate::device_auth::lock_token(password, &challenge))
     }
 
+    /// Prove `password` to a locked pedal and keep this connection authenticated: derive the token
+    /// from the pedal's current challenge, start sending it before every request, and confirm the
+    /// pedal now answers `y`. Returns `true` on success (or if the pedal is not locked), `false` if
+    /// the password was wrong (the token is dropped again so later requests stay unauthenticated).
+    /// The password is never stored, returned or logged.
+    ///
+    /// Gating: this operates a locked pedal, a capability not yet confirmed on real hardware, so it is
+    /// only reached for the simulator today (a real transport presents no challenge until the hardware
+    /// path is enabled after a controlled test — see docs/write-policy.md). The derivation itself is
+    /// verified against real captured tokens (see [`crate::device_auth`]).
+    pub fn unlock(&mut self, password: &str) -> Result<bool> {
+        validate_lock_password(password)?;
+        // A fresh reply so the transport observes the current challenge.
+        let _ = self.read_value("root\\sys\\_ver")?;
+        let Some(challenge) = self.transport.lock_challenge() else {
+            // No token line: either not locked, or a transport that cannot authenticate (Bluetooth).
+            return Ok(self.transport.lock_signal() != Some(false));
+        };
+        self.auth = Some(crate::device_auth::lock_token(password, &challenge));
+        // The next request now carries the token; a correct one makes the pedal answer `y`.
+        let _ = self.read_value("root\\sys\\_ver")?;
+        let ok = self.transport.lock_signal() == Some(true);
+        if !ok {
+            self.auth = None;
+        }
+        Ok(ok)
+    }
+
     /// Set or replace the lock password. Validated, sent, and never stored, returned or logged.
     pub fn set_lock_password(&mut self, password: &str) -> Result<()> {
         validate_lock_password(password)?;
         self.write_lock_password(password)
     }
 
-    /// Remove the lock password (an empty value, the node's default).
+    /// Remove the lock password (an empty value, the node's default). Once it is gone the pedal no
+    /// longer locks, so the authenticated session token is forgotten too.
     pub fn clear_lock_password(&mut self) -> Result<()> {
-        self.write_lock_password("")
+        self.write_lock_password("")?;
+        self.relock();
+        Ok(())
     }
 
     fn write_lock_password(&mut self, password: &str) -> Result<()> {

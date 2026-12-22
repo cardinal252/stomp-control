@@ -65,7 +65,7 @@ impl<T: Transport> Client<T> {
             .filter(|n| !n.is_empty())
             .ok_or_else(|| Error::Rejected("no preset is selected".into()))?;
         let line = save_line(name);
-        self.transport.request(&[line])?;
+        self.exchange(&[line])?;
         let held = self.read_value("root\\app\\preset")?;
         if held.as_str() != Some(name) {
             return Err(Error::Rejected(format!(
@@ -95,7 +95,7 @@ impl<T: Transport> Client<T> {
         let mut expect = preset_names(tree);
         let item = expect.remove(from);
         expect.insert(to, item);
-        self.transport.request(&[line])?;
+        self.exchange(&[line])?;
         let mut tries = 0;
         loop {
             self.refresh(tree, "root\\presets")?;
@@ -209,7 +209,7 @@ impl<T: Transport> Client<T> {
         let name = name.trim();
         check_store(tree, name, target)?;
         let line = save_line(name);
-        self.transport.request(&[line])?;
+        self.exchange(&[line])?;
         // The pedal answers before it has finished storing (a read straight after still shows the old
         // list; seen on the real pedal 2026-12-05), so look again for a few seconds before giving up.
         let mut changes = Vec::new();
@@ -286,7 +286,7 @@ impl<T: Transport> Client<T> {
                 .ok_or_else(|| Error::Rejected("the last preset cannot be deleted".into()))?;
             changes.extend(self.select_preset(tree, &other)?);
         }
-        self.transport.request(&[delete_line(slot)])?;
+        self.exchange(&[delete_line(slot)])?;
         let mut tries = 0;
         loop {
             changes.extend(self.refresh_changes(tree, "root\\presets")?);
