@@ -141,6 +141,8 @@ export const frChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.status": "Mot de passe",
   "chrome.lock.set": "Défini",
   "chrome.lock.notSet": "Non défini",
+  "chrome.lock.locked": "Verrouillé",
+  "chrome.lock.lockedNote": "Cette pédale est verrouillée par un mot de passe. Cette application ne peut pas encore la déverrouiller, il n'est donc pas possible de le modifier ou de le supprimer ici.",
   "chrome.lock.new": "Nouveau mot de passe",
   "chrome.lock.repeat": "Répéter le mot de passe",
   "chrome.lock.save": "Définir le mot de passe",

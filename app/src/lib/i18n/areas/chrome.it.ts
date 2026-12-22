@@ -141,6 +141,8 @@ export const itChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.status": "Password",
   "chrome.lock.set": "Impostata",
   "chrome.lock.notSet": "Non impostata",
+  "chrome.lock.locked": "Bloccato",
+  "chrome.lock.lockedNote": "Questo pedale è bloccato con una password. Questa app non può ancora sbloccarlo, quindi non può essere cambiata o rimossa qui.",
   "chrome.lock.new": "Nuova password",
   "chrome.lock.repeat": "Ripeti la password",
   "chrome.lock.save": "Imposta password",

@@ -823,6 +823,29 @@ pub(crate) fn has_lock_password_in(session: Option<&mut Session>) -> Result<bool
     s.client.has_lock_password().map_err(|e| note_link(s, e))
 }
 
+/// The pedal's lock state from the reply token line (read-only, never the password): "locked",
+/// "unlocked" or "unknown" (Bluetooth, or firmware with no token line).
+#[tauri::command]
+pub async fn pedal_lock_state<R: Runtime>(
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<String, String> {
+    with_session(app, unit, pedal_lock_state_in).await
+}
+
+pub(crate) fn pedal_lock_state_in(session: Option<&mut Session>) -> Result<String, String> {
+    use stomp_core::client::LockState;
+    let s = session.ok_or("not connected")?;
+    Ok(
+        match s.client.pedal_lock_state().map_err(|e| note_link(s, e))? {
+            LockState::Locked => "locked",
+            LockState::Unlocked => "unlocked",
+            LockState::Unknown => "unknown",
+        }
+        .to_string(),
+    )
+}
+
 /// One parameter of a `write_values` call.
 #[derive(serde::Deserialize, Debug, Clone)]
 pub struct WriteItem {

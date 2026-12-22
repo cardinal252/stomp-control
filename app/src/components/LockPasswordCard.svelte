@@ -7,18 +7,27 @@
 
   let password = $state("");
   let repeat = $state("");
-  /** Whether the pedal holds a password; null until it has been read. */
-  let isSet = $state<boolean | null>(null);
+  /** The pedal's lock state from the token line; null until read. "locked" means this app cannot change it. */
+  let lockState = $state<api.LockState | null>(null);
+  /** Whether a password is set from the password read (demo and simulator, where there is no token line). */
+  let hasPwd = $state<boolean | null>(null);
   let confirming = $state(false);
   let busy = $state(false);
   let error = $state("");
   let result = $state("");
   const blocked = $derived(hardwareBlock(store.source, "value", LOCK_PASSWORD));
-  const off = $derived(busy || blocked !== null || isSet === null);
+  /** A real pedal holds a password and this app cannot unlock it, so nothing here can be changed. */
+  const lockedOut = $derived(lockState === "locked");
+  /** A password is set: the token line when it is known, otherwise the password read. */
+  const isSet = $derived(lockState === "locked" ? true : lockState === "unlocked" ? false : hasPwd);
+  const ready = $derived(lockState !== null && (lockState !== "unknown" || hasPwd !== null));
+  const off = $derived(busy || blocked !== null || !ready || lockedOut);
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
   onMount(() => {
-    void api.hasLockPassword().then((v) => (isSet = v)).catch((e) => (error = message(e)));
+    void Promise.all([api.pedalLockState(), api.hasLockPassword()])
+      .then(([ls, hp]) => { lockState = ls; hasPwd = hp; })
+      .catch((e) => (error = message(e)));
   });
 
   /** Send a new password, or remove it (null). What was typed is kept only if the pedal refuses it. */
@@ -30,7 +39,7 @@
     if (next !== null && next !== repeat) { error = t("chrome.lock.mismatch"); return; }
     busy = true;
     try {
-      isSet = await api.setLockPassword(next);
+      hasPwd = await api.setLockPassword(next);
       password = repeat = "";
       confirming = false;
       result = t(next === null ? "chrome.lock.removed" : "chrome.lock.saved");
@@ -45,7 +54,7 @@
 <div data-testid="lock-card">
   <h3>{t("chrome.lock.title")}</h3>
   <form class="card" onsubmit={(e) => { e.preventDefault(); if (!off && password && repeat) void send(password); }}>
-    <div class="row"><span class="lbl">{t("chrome.lock.status")}</span><span class="val" data-testid="lock-status">{isSet === null ? "–" : t(isSet ? "chrome.lock.set" : "chrome.lock.notSet")}</span></div>
+    <div class="row"><span class="lbl">{t("chrome.lock.status")}</span><span class="val" data-testid="lock-status">{lockedOut ? t("chrome.lock.locked") : isSet === null ? "–" : t(isSet ? "chrome.lock.set" : "chrome.lock.notSet")}</span></div>
     <label class="row"><span class="lbl">{t("chrome.lock.new")}</span>
       <input data-testid="lock-password" type="password" bind:value={password} disabled={off} maxlength="63" autocomplete="new-password" autocapitalize="off" spellcheck="false" />
     </label>
@@ -65,7 +74,7 @@
   </form>
   {#if result}<p class="note ok" role="status" data-testid="lock-result">{result}</p>{/if}
   {#if error}<p class="note err" role="alert" data-testid="lock-error">{error}</p>{/if}
-  <p class="note" data-testid="lock-note">{blocked ?? t("chrome.lock.note")}</p>
+  <p class="note" data-testid="lock-note">{lockedOut ? t("chrome.lock.lockedNote") : (blocked ?? t("chrome.lock.note"))}</p>
 </div>
 
 <style>

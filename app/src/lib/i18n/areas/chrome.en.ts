@@ -140,6 +140,8 @@ export const enChrome = {
   "chrome.lock.status": "Password",
   "chrome.lock.set": "Set",
   "chrome.lock.notSet": "Not set",
+  "chrome.lock.locked": "Locked",
+  "chrome.lock.lockedNote": "This pedal is locked with a password. This app cannot unlock it yet, so it cannot be changed or removed here.",
   "chrome.lock.new": "New password",
   "chrome.lock.repeat": "Repeat password",
   "chrome.lock.save": "Set password",

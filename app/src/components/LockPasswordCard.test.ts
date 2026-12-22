@@ -91,6 +91,22 @@ describe("Pedal password card (Settings, Device)", () => {
     expect(button("lock-save").disabled).toBe(true);
     expect(screen.getByTestId("lock-note").textContent).toContain("simulator only");
   });
+  it("shows a locked pedal as locked and read-only", async () => {
+    vi.spyOn(api, "pedalLockState").mockResolvedValue("locked");
+    render(App);
+    await fireEvent.click(screen.getByTestId("connect-demo"));
+    await screen.findByTestId("chain");
+    store.editing = true;
+    await fireEvent.click(screen.getByTestId("open-settings"));
+    await screen.findByTestId("settings");
+    await fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByText("Device"));
+    await screen.findByTestId("lock-card");
+    await waitFor(() => expect(status()).toBe("Locked"));
+    expect(input("lock-password").disabled).toBe(true);
+    expect(button("lock-save").disabled).toBe(true);
+    expect(button("lock-remove").disabled).toBe(true);
+    expect(screen.getByTestId("lock-note").textContent).toContain("cannot unlock");
+  });
   it("stays off when the state cannot be read", async () => {
     vi.spyOn(api, "hasLockPassword").mockRejectedValueOnce(new Error("timed out"));
     render(LockPasswordCard);
