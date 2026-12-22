@@ -98,6 +98,7 @@ pub fn run() {
             stop_tuner,
             write_value,
             write_values,
+            write_live_block,
             join_wifi,
             wifi_state,
             wifi_network,

@@ -146,6 +146,8 @@ describe("desktop app (Tauri)", () => {
     expect(invoke).toHaveBeenLastCalledWith("refresh_paths", { paths: ["p"] });
     await api.writeValue("p", 3);
     expect(invoke).toHaveBeenLastCalledWith("write_value", { path: "p", value: 3 });
+    await api.writeLiveBlock("p", "ON");
+    expect(invoke).toHaveBeenLastCalledWith("write_live_block", { path: "p", value: "ON" });
     await api.setEditing(true);
     expect(invoke).toHaveBeenLastCalledWith("set_editing", { on: true });
     await api.selectPreset("A");

@@ -49,6 +49,8 @@ interface Pending {
   /** The value before the first edit of this burst (what undo goes back to). */
   origin: unknown;
   inflight: boolean;
+  /** A Live block tap: sent with the command the backend accepts while editing is locked. */
+  live?: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -1410,6 +1412,7 @@ export class AppStore {
       this.#pending.set(path, p);
     }
     p.latest = v;
+    p.live = path === this.#liveExempt;
     this.#showValue(tree, path, v);
     this.#schedule(tree, path, p);
   }
@@ -1431,7 +1434,7 @@ export class AppStore {
     await this.#lock;
     this.#lastSent.set(path, Date.now());
     try {
-      const reply = await this.#api.writeValue(path, sent);
+      const reply = await (p.live ? this.#api.writeLiveBlock(path, sent) : this.#api.writeValue(path, sent));
       if (this.tree !== tree || this.#pending.get(path) !== p) return; // disconnected or reset
       p.inflight = false;
       p.confirmed = reply.value;

@@ -160,6 +160,11 @@ export async function writeValue(path: string, value: unknown): Promise<ValueCha
   return { path, value: demo.get(path)!.value };
 }
 
+/** Live's Tap blocks: a chain block's on/off switch, the one chain write the backend takes while editing is locked. */
+export async function writeLiveBlock(path: string, value: unknown): Promise<ValueChange> {
+  return inTauri() ? invoke<ValueChange>("write_live_block", { path, value }) : writeValue(path, value);
+}
+
 const need = () => demo ?? (() => { throw new Error("not connected"); })();
 const PRESET = "root\\app\\preset";
 
