@@ -627,6 +627,40 @@ pub(crate) fn write_in(
     })
 }
 
+/// Is `path` the on/off switch of a chain block? The expression block holds two effects, each with its own switch.
+fn is_block_switch(tree: &Tree, path: &str) -> bool {
+    let Some(block) = path.strip_suffix("\\on_off") else {
+        return false;
+    };
+    let block = match block {
+        "root\\app\\exp\\vfold" | "root\\app\\exp\\wfolder" => "root\\app\\exp",
+        b => b,
+    };
+    stomp_core::chain::is_block(tree, block)
+}
+
+/// Live mode's Tap blocks: switch one chain block on or off while the editing lock is on. Any other path is refused;
+/// the hardware write policy and validation apply as in [`write_in`].
+pub(crate) fn write_live_block_in(
+    session: Option<&mut Session>,
+    path: &str,
+    value: &Value,
+) -> Result<ValueChange, String> {
+    let s = session.ok_or("not connected")?;
+    if !is_block_switch(&s.tree, path) {
+        return Err("only a block's on/off switch can be changed in Live".into());
+    }
+    hardware_write_allowed(&s.source, WriteKind::Value, path)?;
+    let reported = s
+        .client
+        .write_checked(&mut s.tree, path, value)
+        .map_err(|e| note_link(s, e))?;
+    Ok(ValueChange {
+        path: path.to_string(),
+        value: reported,
+    })
+}
+
 /// Write several parameters, one result per item and in order. Each goes through the same gate, editing lock and
 /// validation as [`write_in`]; the ones that pass are sent in a single frame when the connection may do that
 /// (`WriteKind::ValueBatch`, allowed on every connection since 2026-12-07), else one at a time. A link failure fails every item that was
@@ -840,4 +874,15 @@ pub async fn write_value<R: Runtime>(
     app: AppHandle<R>,
 ) -> Result<ValueChange, String> {
     with_session(app, unit, move |s| write_in(s, &path, &value)).await
+}
+
+/// Live mode's Tap blocks: the one chain write that works while editing is locked (see `write_live_block_in`).
+#[tauri::command]
+pub async fn write_live_block<R: Runtime>(
+    path: String,
+    value: Value,
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<ValueChange, String> {
+    with_session(app, unit, move |s| write_live_block_in(s, &path, &value)).await
 }

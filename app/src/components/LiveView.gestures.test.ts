@@ -228,6 +228,17 @@ describe("Live block taps", () => {
     expect(store.tree!.get(g)!.value).toBe(v);
     expect(store.editing).toBe(false);
   });
+  it("use the backend's own Live command, not the one its editing lock refuses", async () => {
+    const api = await import("../lib/api");
+    const plain = vi.spyOn(api, "writeValue").mockRejectedValue(new Error("editing is not enabled"));
+    const live = vi.spyOn(api, "writeLiveBlock").mockImplementation(async (path, value) => ({ path, value }));
+    store.enterLive();
+    store.setLiveBlockToggle(true);
+    store.toggleLiveBlock("root\\app\\gate");
+    await waitFor(() => expect(live).toHaveBeenCalledWith("root\\app\\gate\\on_off", expect.stringMatching(/^(ON|OFF)$/)));
+    expect(plain).not.toHaveBeenCalled();
+    expect(store.writeError).toBeFalsy();
+  });
   it("do nothing outside Live", () => {
     store.setLiveBlockToggle(true);
     const before = store.rev;

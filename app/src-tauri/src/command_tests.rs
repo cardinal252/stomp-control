@@ -160,6 +160,15 @@ fn the_device_commands_reach_the_session() {
         run(save_preset(None, h())).unwrap_err(),
         "editing is not enabled"
     );
+    // ...except Live's block taps
+    let w = run(write_live_block(
+        "root\\app\\gate\\on_off".into(),
+        json!("ON"),
+        None,
+        h(),
+    ))
+    .unwrap();
+    assert_eq!(w.value, json!("ON"));
     run(disconnect(None, h())).unwrap();
     assert_eq!(run(refresh(None, h())).unwrap_err(), "not connected");
 }

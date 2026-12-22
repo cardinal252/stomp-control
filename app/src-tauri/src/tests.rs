@@ -383,6 +383,39 @@ fn tuner_power_and_reference_work_on_usb_and_while_locked_but_nothing_else_does(
 }
 
 #[test]
+fn live_block_taps_work_while_locked_but_only_on_block_switches() {
+    let mut s = session();
+    s.source = "usb".into();
+    s.editing = false; // Live locks editing
+    for p in [
+        "root\\app\\gate\\on_off",
+        "root\\app\\exp\\vfold\\on_off",
+        "root\\app\\exp\\wfolder\\on_off",
+    ] {
+        for v in ["ON", "OFF"] {
+            let r = write_live_block_in(Some(&mut s), p, &json!(v)).unwrap();
+            assert_eq!(r.value, json!(v), "{p}");
+        }
+        assert!(write_in(Some(&mut s), p, &json!("ON")).is_err(), "{p}");
+    }
+    assert!(!s.editing);
+    for (p, v) in [
+        ("root\\app\\gate\\threshold", json!(-40.0)),
+        ("root\\app\\output\\vol", json!(10.0)),
+        ("root\\sys\\key", json!("x")),
+        (TUNER_ON, json!("ON")),
+        ("root\\app\\nope\\on_off", json!("ON")),
+    ] {
+        assert!(write_live_block_in(Some(&mut s), p, &v).is_err(), "{p}");
+    }
+    assert!(write_live_block_in(Some(&mut s), "root\\app\\gate\\on_off", &json!("x")).is_err());
+    assert_eq!(
+        write_live_block_in(None, "root\\app\\gate\\on_off", &json!("ON")).unwrap_err(),
+        "not connected"
+    );
+}
+
+#[test]
 fn closing_or_losing_the_session_writes_off_if_the_tuner_is_on() {
     let mut s = session();
     write_in(Some(&mut s), TUNER_ON, &json!("ON")).unwrap();
