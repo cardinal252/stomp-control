@@ -34,6 +34,23 @@ Use the proxy below on the real pedal, with a throwaway model and a throwaway IR
 5. Stop the proxy, keep `traces/capture.log`, and run `stompctl tree root > after.txt` to compare the lists with what they were before.
 The log's `>> DWRITE` and `>> WRITE` lines for steps 2 and 3 are what the app needs (a blank record for delete, like presets? a `dmove`?).
 
+## Capture recipe: the lock password (fake pedal only)
+Nothing is known yet about how VoidX sets the pedal's lock password or logs in to a locked pedal (protocol.md, "Token line"). `stompsim --lock-probe PASSWORD` finds out without a pedal and without logging a secret. Use a THROWAWAY password made for this (never your real one: it goes on the command line and into shell history). In this mode:
+- a write to `root\sys\pwd` or `root\sys\key` is logged as `?? LOCK PROBE <path>: <length>, <characters>; matches <recipes>`: which guessed recipes built from the throwaway password it equals (as typed, `sha256`, `sha256` with the `voidxdevteam` salt before or after), never the value;
+- every session starts like firmware 2.5.3: each reply begins `token <16 hex> n` until VoidX sends a `token` line. Token lines are logged the same way, only when their shape or matches change (VoidX sends one with every poll); recipes also try the stored password, the challenge before and after, and a digest cut to the token's length;
+- while the fake holds a password (`root\sys\pwd` not empty), tokens are answered `n` until one matches a recipe, then `y` for the rest of that session. Written values stay for later sessions (until stompsim is restarted), so reconnecting shows what VoidX does with a locked pedal.
+
+**First run (2026-12-22, VoidX on macOS, fake pedal):** VoidX sends `token <16 upper-case hex>` before EVERY request, a new value each time, from its first request on (it did not wait for a challenge); none matched a recipe of the empty or test password. Setting the password "Derek" was ONE plain `write root\sys\pwd` of 5 letters: stored as typed, no hash. Every token was answered `y` in that run, so VoidX never had to log in. Next: set a password in VoidX against the fake, then disconnect and reconnect (tokens are now answered `n`) and see what VoidX asks for and sends.
+`--lock-probe` is refused with `--forward`: it never runs against the real pedal. `--save-tokens FILE` (only with `--lock-probe`) also appends every token VoidX sends, raw, with the time and whether a password was stored, for offline analysis: the one exception to "token values are never logged", agreed for a throwaway password only (2026-12-22). Keep the file under `traces/` and never with a real password.
+
+```bash
+cargo build -p stompsim && ./target/debug/stompsim --lock-probe 'throwaway-pass-1'   # terminal 1
+dns-sd -P voidxFAKE01 _http._tcp local 5555 fakestomp.local 127.0.0.1 \
+  id=voidx name="Fake Stomp" MAC=02:00:00:00:00:01                               # terminal 2 (announce)
+tail -f traces/capture.log                                                       # terminal 3
+```
+One action at a time in VoidX, noting the clock time of each: 1) connect to "Fake Stomp" and wait (does it answer the challenge on its own?); 2) set the lock password to the throwaway one; 3) turn the lock on, if that is a separate switch; 4) disconnect and reconnect (does it ask for the password, and what does it send?); 5) enter a wrong password if it asks; 6) turn the lock off or clear the password. Keep `traces/capture.log`; the `?? LOCK PROBE`, `>> WRITE [..] root\sys\..`, `RX token <N chars>` and `!! UNHANDLED` lines are what matter. If a value matches none of the guesses, its length and characters still narrow the recipe down.
+
 ## Recording what VoidX sends to the REAL pedal (proxy)
 The fake pedal accepts anything, so it cannot show what the real one needs (save as, found 2026-12-05: the plain "save with a new name" write that VoidX sent to the fake did nothing on the pedal). `stompsim --forward HOST:PORT` is a recording proxy: VoidX talks to it, every request goes to the real pedal unchanged, the pedal's answers go back, and the requests (not the reads) and the first line of each answer are logged. Anything under `root\sys` is logged as `<redacted: system area>`. It really writes to the pedal, so only do what you would do in VoidX anyway, and the pedal must be reachable from the proxy: `--forward usb` (or a serial port path) for USB, or `HOST:PORT` for a pedal on Wi-Fi.
 ```bash

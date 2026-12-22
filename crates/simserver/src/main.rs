@@ -5,6 +5,8 @@
 //! any `write` to an existing node is accepted so VoidX's UI keeps working, and unknown verbs
 //! (`dread`, `list`, `upd`…; `dwrite` to the model and IR lists is acknowledged) are logged loudly and answered with an empty frame.
 
+mod lockprobe;
+
 use serde_json::{json, Value};
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
@@ -34,21 +36,31 @@ static SUPD_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 struct Shared {
     tree: Mutex<Tree>,
     log: Mutex<std::fs::File>,
+    /// `--lock-probe PASSWORD` (a throwaway one): see [`lockprobe`].
+    probe: Option<String>,
+    /// `--save-tokens FILE` (with `--lock-probe` only): every token VoidX sends, raw, for offline analysis. Only
+    /// for a throwaway password; the one exception to "token values are never logged".
+    tokens: Option<Mutex<std::fs::File>>,
+}
+
+/// The time of day (UTC) as the log writes it.
+fn now_stamp() -> String {
+    let d = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    let s = d.as_secs() % 86_400;
+    format!(
+        "{:02}:{:02}:{:02}.{:03}Z",
+        s / 3600,
+        (s / 60) % 60,
+        s % 60,
+        d.subsec_millis()
+    )
 }
 
 impl Shared {
     fn log(&self, msg: &str) {
-        let d = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default();
-        let s = d.as_secs() % 86_400;
-        let line = format!(
-            "{:02}:{:02}:{:02}.{:03}Z {msg}",
-            s / 3600,
-            (s / 60) % 60,
-            s % 60,
-            d.subsec_millis()
-        );
+        let line = format!("{} {msg}", now_stamp());
         println!("{line}");
         if let Ok(mut f) = self.log.lock() {
             let _ = writeln!(f, "{line}");
@@ -122,6 +134,12 @@ fn handle_line(sh: &Shared, line: &str) -> Vec<String> {
                         clip(&v.to_string(), 2000)
                     };
                     sh.log(&format!(">> WRITE [{k}] {path} = {shown}"));
+                    if let (Some(pw), Some(text)) = (&sh.probe, v.as_str()) {
+                        if lockprobe::is_probed_path(path) {
+                            let p = [("test password", pw.as_str())];
+                            sh.log(&lockprobe::describe(path, text, &p, None));
+                        }
+                    }
                     tree.set_value(path, v.clone());
                     vec![format!("{path}:{}", json!({ "value": v }))]
                 }
@@ -175,7 +193,9 @@ fn handle_line(sh: &Shared, line: &str) -> Vec<String> {
             }
         }
         "token" => {
-            sh.log(&format!(">> TOKEN ({} chars)", rest.chars().count()));
+            if sh.probe.is_none() {
+                sh.log(&format!(">> TOKEN ({} chars)", rest.chars().count())); // the probe logs its own
+            }
             vec![format!("{line} y")]
         }
         other => {
@@ -196,6 +216,13 @@ fn serve(sh: Arc<Shared>, mut stream: TcpStream) {
     let mut reader = FrameReader::new();
     let mut buf = [0u8; 8192];
     let mut announced = false;
+    // `--lock-probe`: every reply is led by a challenge until a `token` line comes; while a password is stored,
+    // tokens are answered `n` until one matches a recipe of it (lockprobe.rs)
+    let nonce = sh.probe.as_ref().map(|_| lockprobe::new_nonce());
+    let mut locked = nonce.is_some();
+    let mut logged_in = false;
+    let mut last_note = String::new();
+    let mut last_token = String::new(); // kept in memory only, never logged
     loop {
         let n = match stream.read(&mut buf) {
             Ok(0) | Err(_) => break,
@@ -211,15 +238,71 @@ fn serve(sh: Arc<Shared>, mut stream: TcpStream) {
             }
             let lines = split_lines(&frame);
             let quiet = !LOG_ALL.load(std::sync::atomic::Ordering::Relaxed)
-                && lines
-                    .iter()
-                    .all(|l| l.starts_with("read ") || l.starts_with("browse "));
+                && lines.iter().all(|l| {
+                    l.starts_with("read ")
+                        || l.starts_with("browse ")
+                        || (sh.probe.is_some() && l.starts_with("token "))
+                });
             if !quiet {
                 for l in &lines {
                     sh.log(&format!("RX {}", redact(l)));
                 }
+            } else if sh.probe.is_some() {
+                // a read of the system area may be how VoidX checks the password: show the path (a read carries no value)
+                for l in lines.iter().filter(|l| is_system_read(l)) {
+                    sh.log(&format!("RX {}", l.chars().take(200).collect::<String>()));
+                }
             }
-            let resp: Vec<String> = lines.iter().flat_map(|l| handle_line(&sh, l)).collect();
+            let stored = stored_password(&sh);
+            if let (Some(pw), Some(n)) = (&sh.probe, &nonce) {
+                let mut pws = vec![("test password", pw.as_str())];
+                if !stored.is_empty() {
+                    pws.push(("stored password", stored.as_str()));
+                }
+                for t in lines.iter().filter_map(|l| l.strip_prefix("token ")) {
+                    locked = false;
+                    let mut d = lockprobe::describe("token", t, &pws, Some(n));
+                    d.push_str(if *t == last_token {
+                        "; same value as the last token"
+                    } else {
+                        "; a new value"
+                    });
+                    last_token = t.to_string();
+                    if let Some(f) = &sh.tokens {
+                        if let Ok(mut f) = f.lock() {
+                            let _ = writeln!(
+                                f,
+                                "{} stored={} {t}",
+                                now_stamp(),
+                                if stored.is_empty() { "no" } else { "yes" }
+                            );
+                        }
+                    }
+                    if !stored.is_empty()
+                        && !logged_in
+                        && !lockprobe::matches(t, &pws, Some(n)).is_empty()
+                    {
+                        logged_in = true;
+                        sh.log("?? LOCK PROBE: that token matches a recipe: logged in, tokens answered y from now on");
+                    }
+                    if d != last_note {
+                        sh.log(&d); // only when the shape or matches change: VoidX sends one with every poll
+                        last_note = d;
+                    }
+                }
+            }
+            let refuse = sh.probe.is_some() && !stored.is_empty() && !logged_in;
+            let mut resp: Vec<String> = lines
+                .iter()
+                .flat_map(|l| handle_line(&sh, l))
+                .map(|r| match r.strip_suffix(" y") {
+                    Some(t) if refuse && t.starts_with("token ") => format!("{t} n"),
+                    _ => r,
+                })
+                .collect();
+            if let (true, Some(n)) = (locked, &nonce) {
+                resp.insert(0, lockprobe::challenge_line(n));
+            }
             if !quiet && !resp.is_empty() {
                 sh.log(&format!(
                     "TX {} line(s), first: {}",
@@ -235,6 +318,24 @@ fn serve(sh: Arc<Shared>, mut stream: TcpStream) {
     if announced {
         sh.log(&format!("== session closed {peer}"));
     }
+}
+
+/// A `read` or `browse` of a path in the system area, other than the whole tree (VoidX polls `read root`).
+fn is_system_read(line: &str) -> bool {
+    ["read ", "browse "].iter().any(|v| {
+        line.strip_prefix(v)
+            .is_some_and(|p| p.to_ascii_lowercase().starts_with("root\\sys") && !p.contains(':'))
+    })
+}
+
+/// The password the fake pedal holds now (empty when none is set).
+fn stored_password(sh: &Shared) -> String {
+    sh.tree
+        .lock()
+        .unwrap()
+        .get("root\\sys\\pwd")
+        .and_then(|n| n.value.as_str().map(str::to_string))
+        .unwrap_or_default()
 }
 
 /// Does this text touch the system area (Wi-Fi name and password, licence key, device id)? Wider than
@@ -254,7 +355,11 @@ fn redact(line: &str) -> String {
     if touches_system(line) {
         REDACTED.into()
     } else if let Some(token) = line.strip_prefix("token ") {
-        format!("token <{} chars>", token.chars().count())
+        // a reply ends in the pedal's verdict, ` y` or ` n`: keep it, it is not secret
+        match token.rsplit_once(' ') {
+            Some((t, v @ ("y" | "n"))) => format!("token <{} chars> {v}", t.chars().count()),
+            _ => format!("token <{} chars>", token.chars().count()),
+        }
     } else {
         rx_text(line)
     }
@@ -378,13 +483,23 @@ fn main() {
     if let Some(r) = take_value(&mut argv, "--supd-reply") {
         let _ = SUPD_REPLY.set(r);
     }
+    let probe = take_value(&mut argv, "--lock-probe");
+    if probe.is_some() && forward.is_some() {
+        eprintln!("--lock-probe works on the fake pedal only, never with --forward");
+        std::process::exit(2);
+    }
+    let tokens_path = take_value(&mut argv, "--save-tokens");
+    if tokens_path.is_some() && probe.is_none() {
+        eprintln!("--save-tokens needs --lock-probe (fake pedal, throwaway password)");
+        std::process::exit(2);
+    }
     LOG_ALL.store(
         take_flag(&mut argv, "--log-all"),
         std::sync::atomic::Ordering::Relaxed,
     );
     let Some((port, log_path)) = parse_args(argv.into_iter()) else {
         eprintln!(
-            "usage: stompsim [--port 5555] [--log traces/capture.log] [--forward usb|PORT_PATH|PEDAL_HOST:PORT] [--update-mode] [--log-all] [--supd-reply TEXT] [--supd-only]"
+            "usage: stompsim [--port 5555] [--log traces/capture.log] [--forward usb|PORT_PATH|PEDAL_HOST:PORT] [--update-mode] [--log-all] [--supd-reply TEXT] [--supd-only] [--lock-probe THROWAWAY_PASSWORD [--save-tokens FILE]]"
         );
         std::process::exit(2);
     };
@@ -403,11 +518,32 @@ fn main() {
             .expect("fixture"),
         ),
         log: Mutex::new(file),
+        probe,
+        tokens: tokens_path.as_ref().map(|p| {
+            Mutex::new(
+                OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(p)
+                    .expect("open the token file"),
+            )
+        }),
     });
+    if let Some(p) = &tokens_path {
+        sh.log(&format!(
+            "SAVING RAW TOKENS to {p} (throwaway password only)"
+        ));
+    }
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("bind 127.0.0.1");
     sh.log(&format!(
         "stompsim listening on 127.0.0.1:{port}, logging to {log_path}"
     ));
+    if let Some(pw) = &sh.probe {
+        sh.log(&format!(
+            "LOCK PROBE: sessions start locked; pwd, key and token values are logged as their shape and recipe matches only (test password: {} chars)",
+            pw.chars().count()
+        ));
+    }
     if update_mode {
         sh.log("UPDATE MODE: serving the tree a pedal in update mode shows; supd/upd are logged and not answered");
     }
@@ -477,6 +613,9 @@ mod tests {
         assert!(d.len() < 400, "{}", d.len());
         // the proxy path and the plain path agree, and other lines are untouched
         assert_eq!(redact(&chunk), d);
+        assert_eq!(redact("token 0123456789ABCDEF n"), "token <16 chars> n");
+        assert_eq!(redact("token 0123456789ABCDEF y"), "token <16 chars> y");
+        assert_eq!(redact("token 0123456789ABCDEF"), "token <16 chars>");
         assert_eq!(describe_update("read root\\x"), None);
         assert_eq!(describe_update("updx 1"), None);
     }
@@ -549,6 +688,8 @@ mod tests {
         let sh = Arc::new(Shared {
             tree: Mutex::new(Tree::from_browse(FIXTURE).unwrap()),
             log: Mutex::new(file),
+            probe: None,
+            tokens: None,
         });
         (sh, path)
     }
@@ -686,6 +827,95 @@ mod tests {
         );
         assert!(log.contains("RX token <12 chars>"), "{log}");
         assert!(log.contains(">> TOKEN (12 chars)"), "{log}");
+        drop(path);
+    }
+
+    #[test]
+    fn the_lock_probe_challenges_until_a_token_and_logs_only_shapes() {
+        let (file, path) = tempfile::Builder::new()
+            .prefix("stompsim-test-probe-")
+            .suffix(".log")
+            .tempfile()
+            .unwrap()
+            .into_parts();
+        let pw = "throwaway-pw1";
+        let (tok_file, tok_path) = tempfile::Builder::new()
+            .prefix("stompsim-test-tokens-")
+            .tempfile()
+            .unwrap()
+            .into_parts();
+        let sh = Arc::new(Shared {
+            tree: Mutex::new(Tree::from_browse(FIXTURE).unwrap()),
+            log: Mutex::new(file),
+            probe: Some(pw.into()),
+            tokens: Some(Mutex::new(tok_file)),
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            serve(sh, stream);
+        });
+        // raw bytes: the client's own reader drops a leading token line, as it should for the app
+        let mut c = TcpStream::connect(&addr).unwrap();
+        let mut ask = |line: &str| {
+            c.write_all(&encode(&[line.to_string()])).unwrap();
+            let mut buf = [0u8; 8192];
+            let n = c.read(&mut buf).unwrap();
+            String::from_utf8_lossy(&buf[..n]).to_string()
+        };
+        let first = ask("read root\\sys\\_name");
+        let at = first.find("token ").expect("a challenge line");
+        let challenge = first[at..at + 24].to_string();
+        assert!(challenge.ends_with(" n"), "{first}");
+        assert!(first.contains("StompStation"), "{first}");
+        assert!(ask(&format!("write root\\sys\\pwd:{{\"value\":\"{pw}\"}}")).contains(&challenge));
+        // a password is stored now: tokens are refused until one matches a recipe of it
+        assert!(ask("token 0123abcd").contains("token 0123abcd n"));
+        assert!(ask("token 4567abcd").contains("token 4567abcd n"));
+        let good: String = {
+            use sha2::Digest;
+            sha2::Sha256::digest(pw)
+                .iter()
+                .take(8)
+                .map(|b| format!("{b:02X}"))
+                .collect()
+        };
+        assert!(ask(&format!("token {good}")).contains(&format!("token {good} y")));
+        assert!(ask("token 89abcdef").contains("token 89abcdef y")); // logged in for the rest of the session
+        let after = ask("read root\\sys\\_name");
+        assert!(!after.contains("token "), "{after}"); // no challenge once a token was sent
+        drop(c);
+        server.join().unwrap();
+        let log = std::fs::read_to_string(&path).unwrap();
+        assert!(!log.contains(pw), "{log}");
+        assert!(
+            log.contains(
+                "?? LOCK PROBE root\\sys\\pwd: 13 chars, printable ASCII; matches test password"
+            ),
+            "{log}"
+        );
+        assert!(
+            log.contains("?? LOCK PROBE token: 8 chars, hex; matches none of the guesses"),
+            "{log}"
+        );
+        assert_eq!(
+            log.matches("LOCK PROBE token: 8 chars, hex; matches none")
+                .count(),
+            2,
+            "{log}"
+        ); // two refused in a row log once; the one after the matching token logs again
+        assert!(log.contains("matches sha256(test password), first 16 chars, sha256(stored password), first 16 chars"), "{log}");
+        assert!(log.contains("logged in, tokens answered y"), "{log}");
+        let toks = std::fs::read_to_string(&tok_path).unwrap();
+        assert!(
+            toks.contains(" stored=yes 0123abcd") && toks.lines().count() == 4,
+            "{toks}"
+        );
+        assert!(!log.contains("0123abcd"), "{log}"); // the log itself still never holds a token
+        assert!(log.contains("RX read root\\sys\\_name"), "{log}"); // a system read is shown by its path
+        assert!(is_system_read("browse root\\sys") && !is_system_read("read root\\app\\x"));
+        assert!(!is_system_read("read root\\sys\\pwd:{\"value\":\"x\"}"));
         drop(path);
     }
 
