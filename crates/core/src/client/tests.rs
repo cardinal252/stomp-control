@@ -1120,6 +1120,48 @@ impl Transport for Locked {
     }
 }
 
+#[test]
+fn a_locked_simulator_is_unlocked_with_the_password_then_operated() {
+    use crate::client::LockState;
+    let mut c = Client::new(SimDevice::from_browse(FX).unwrap().with_lock_enforcement());
+
+    // No password yet: unlocked and writable.
+    assert_eq!(c.pedal_lock_state().unwrap(), LockState::Unlocked);
+    assert!(c
+        .write_unchecked("root\\app\\gate\\on_off", &serde_json::json!("ON"))
+        .is_ok());
+
+    // Set one; a fresh (unauthenticated) session now sees the pedal as locked.
+    c.set_lock_password("green room").unwrap();
+    assert_eq!(c.pedal_lock_state().unwrap(), LockState::Locked);
+    assert!(!c.is_authenticated());
+    // Reads still answer, but the password reads back empty and writes are refused.
+    assert!(!c.has_lock_password().unwrap());
+    assert!(c
+        .write_unchecked("root\\app\\gate\\on_off", &serde_json::json!("OFF"))
+        .is_err());
+
+    // Wrong password: still locked, token dropped.
+    assert!(!c.unlock("not it").unwrap());
+    assert!(!c.is_authenticated());
+    assert!(c
+        .write_unchecked("root\\app\\gate\\on_off", &serde_json::json!("OFF"))
+        .is_err());
+
+    // Right password: authenticated, and writes take again.
+    assert!(c.unlock("green room").unwrap());
+    assert!(c.is_authenticated());
+    assert!(c.has_lock_password().unwrap());
+    assert!(c
+        .write_unchecked("root\\app\\gate\\on_off", &serde_json::json!("OFF"))
+        .is_ok());
+
+    // Removing the password drops the session token and unlocks.
+    c.clear_lock_password().unwrap();
+    assert!(!c.is_authenticated());
+    assert_eq!(c.pedal_lock_state().unwrap(), LockState::Unlocked);
+}
+
 /// A locked pedal that presents a fixed challenge in its token line and answers plain reads.
 struct LockedChallenge(&'static str);
 impl Transport for LockedChallenge {

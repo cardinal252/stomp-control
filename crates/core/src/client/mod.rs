@@ -1,5 +1,5 @@
 use crate::error::{Error, Result};
-use crate::frame::{lenient_json, split_lines, split_path_json, split_records};
+use crate::frame::{lenient_json, split_lines, split_path_json, split_records, strip_token_line};
 use crate::node::Tree;
 use serde_json::Value;
 
@@ -87,21 +87,55 @@ fn check_path(path: &str) -> Result<()> {
 
 pub struct Client<T: Transport> {
     transport: T,
+    /// Once the pedal's lock password has been proved (see [`Client::unlock`]), the `token` value to
+    /// put before every request so the pedal keeps answering `y`. `None` when unlocked or not yet
+    /// authenticated.
+    auth: Option<String>,
 }
 
 impl<T: Transport> Client<T> {
     pub fn new(transport: T) -> Self {
-        Self { transport }
+        Self {
+            transport,
+            auth: None,
+        }
     }
 
     pub fn into_inner(self) -> T {
         self.transport
     }
 
+    /// Send one request frame, carrying the session `token` line first when authenticated, and return
+    /// the reply with any leading device token line removed (so callers never see it). Every request
+    /// the client makes goes through here.
+    fn exchange(&mut self, lines: &[String]) -> Result<String> {
+        let resp = match &self.auth {
+            Some(token) => {
+                let mut framed = Vec::with_capacity(lines.len() + 1);
+                framed.push(format!("token {token}"));
+                framed.extend_from_slice(lines);
+                self.transport.request(&framed)?
+            }
+            None => self.transport.request(lines)?,
+        };
+        Ok(strip_token_line(resp))
+    }
+
+    /// Whether this client has proved the lock password on the current connection.
+    pub fn is_authenticated(&self) -> bool {
+        self.auth.is_some()
+    }
+
+    /// Forget the proven lock token (e.g. after the password is removed), so later requests are sent
+    /// unauthenticated again.
+    pub fn relock(&mut self) {
+        self.auth = None;
+    }
+
     /// Read a single node value.
     pub fn read_value(&mut self, path: &str) -> Result<Value> {
         check_path(path)?;
-        let resp = self.transport.request(&[format!("read {path}")])?;
+        let resp = self.exchange(&[format!("read {path}")])?;
         for line in split_lines(&resp) {
             let (p, json) = split_path_json(line);
             if p == path {
@@ -122,7 +156,7 @@ impl<T: Transport> Client<T> {
         let mut out = Vec::with_capacity(paths.len());
         for chunk in paths.chunks(MAX_BATCH) {
             let lines: Vec<String> = chunk.iter().map(|p| format!("read {p}")).collect();
-            let resp = self.transport.request(&lines)?;
+            let resp = self.exchange(&lines)?;
             let records = split_records(&resp);
             for path in chunk {
                 let found = records.iter().find_map(|r| {
@@ -163,7 +197,7 @@ impl<T: Transport> Client<T> {
     /// Fetch a node and all descendants with metadata.
     pub fn browse(&mut self, path: &str) -> Result<Tree> {
         check_path(path)?;
-        Tree::from_browse(&self.transport.request(&[format!("browse {path}")])?)
+        Tree::from_browse(&self.exchange(&[format!("browse {path}")])?)
     }
 
     /// Send one request line and return the raw reply. Only for read-only diagnostics such as
@@ -175,7 +209,7 @@ impl<T: Transport> Client<T> {
             ));
         }
         check_path(line)?;
-        self.transport.request(&[line.to_string()])
+        self.exchange(&[line.to_string()])
     }
 
     /// Send the read-only `list` verb (what VoidX's strings suggest is "changes since the last
@@ -186,7 +220,7 @@ impl<T: Transport> Client<T> {
             Some(n) => format!("list {n}"),
             None => "list".to_string(),
         };
-        self.transport.request(&[line])
+        self.exchange(&[line])
     }
 
     /// Refresh values of `path` and below in an existing tree; returns number of changes.
@@ -197,7 +231,7 @@ impl<T: Transport> Client<T> {
     /// Like [`Client::refresh`] but returns every changed `(path, new value)`.
     pub fn refresh_changes(&mut self, tree: &mut Tree, path: &str) -> Result<Vec<(String, Value)>> {
         check_path(path)?;
-        let resp = self.transport.request(&[format!("read {path}")])?;
+        let resp = self.exchange(&[format!("read {path}")])?;
         tree.apply_values_changes(&resp)
     }
 
@@ -214,7 +248,7 @@ impl<T: Transport> Client<T> {
         let mut changed = Vec::new();
         for chunk in paths.chunks(MAX_BATCH) {
             let lines: Vec<String> = chunk.iter().map(|p| format!("read {p}")).collect();
-            let resp = self.transport.request(&lines)?;
+            let resp = self.exchange(&lines)?;
             changed.extend(tree.apply_values_changes(&resp)?);
         }
         Ok(changed)
@@ -299,7 +333,7 @@ impl<T: Transport> Client<T> {
                 .iter()
                 .map(|(i, v)| write_line(&items[*i].0, v))
                 .collect();
-            let resp = self.transport.request(&lines)?;
+            let resp = self.exchange(&lines)?;
             for (i, _) in chunk {
                 let path = &items[*i].0;
                 let r = write_reply(&resp, path);
@@ -321,7 +355,7 @@ impl<T: Transport> Client<T> {
     #[doc(hidden)]
     pub fn write_unchecked(&mut self, path: &str, value: &Value) -> Result<Value> {
         check_path(path)?;
-        let resp = self.transport.request(&[write_line(path, value)])?;
+        let resp = self.exchange(&[write_line(path, value)])?;
         write_reply(&resp, path)
     }
 }

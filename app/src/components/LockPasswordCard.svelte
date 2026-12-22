@@ -15,9 +15,14 @@
   let busy = $state(false);
   let error = $state("");
   let result = $state("");
+  /** This session has proved the password this connection (set by a successful unlock). */
+  let authed = $state(false);
+  let unlockPw = $state("");
   const blocked = $derived(hardwareBlock(store.source, "value", LOCK_PASSWORD));
-  /** A real pedal holds a password and this app cannot unlock it, so nothing here can be changed. */
-  const lockedOut = $derived(lockState === "locked");
+  /** A password is set and this session has not authenticated, so nothing here can be changed yet. */
+  const lockedOut = $derived(lockState === "locked" && !authed);
+  /** Locked, but this app can prove the password here (the simulator; a real pedal stays blocked). */
+  const canUnlock = $derived(lockedOut && blocked === null);
   /** A password is set: the token line when it is known, otherwise the password read. */
   const isSet = $derived(lockState === "locked" ? true : lockState === "unlocked" ? false : hasPwd);
   const ready = $derived(lockState !== null && (lockState !== "unknown" || hasPwd !== null));
@@ -29,6 +34,27 @@
       .then(([ls, hp]) => { lockState = ls; hasPwd = hp; })
       .catch((e) => (error = message(e)));
   });
+
+  /** Prove the pedal's password so a locked pedal can be used. On success the card unlocks. */
+  async function unlock() {
+    error = "";
+    result = "";
+    busy = true;
+    try {
+      authed = await api.unlockPedal(unlockPw);
+      if (authed) {
+        [lockState, hasPwd] = await Promise.all([api.pedalLockState(), api.hasLockPassword()]);
+        unlockPw = "";
+        result = t("chrome.lock.unlockedOk");
+      } else {
+        error = t("chrome.lock.wrongPassword");
+      }
+    } catch (e) {
+      error = message(e);
+    } finally {
+      busy = false;
+    }
+  }
 
   /** Send a new password, or remove it (null). What was typed is kept only if the pedal refuses it. */
   async function send(next: string | null) {
@@ -53,8 +79,16 @@
 
 <div data-testid="lock-card">
   <h3>{t("chrome.lock.title")}</h3>
-  <form class="card" onsubmit={(e) => { e.preventDefault(); if (!off && password && repeat) void send(password); }}>
+  <form class="card" onsubmit={(e) => { e.preventDefault(); if (canUnlock) { if (unlockPw && !busy) void unlock(); } else if (!off && password && repeat) void send(password); }}>
     <div class="row"><span class="lbl">{t("chrome.lock.status")}</span><span class="val" data-testid="lock-status">{lockedOut ? t("chrome.lock.locked") : isSet === null ? "–" : t(isSet ? "chrome.lock.set" : "chrome.lock.notSet")}</span></div>
+    {#if canUnlock}
+      <label class="row"><span class="lbl">{t("chrome.lock.status")}</span>
+        <input data-testid="lock-unlock-password" type="password" bind:value={unlockPw} disabled={busy} maxlength="63" autocomplete="current-password" autocapitalize="off" spellcheck="false" />
+      </label>
+      <div class="row btns">
+        <button type="button" class="btn primary" data-testid="lock-unlock" disabled={busy || !unlockPw} onclick={() => void unlock()}>{t("chrome.lock.unlock")}</button>
+      </div>
+    {/if}
     <label class="row"><span class="lbl">{t("chrome.lock.new")}</span>
       <input data-testid="lock-password" type="password" bind:value={password} disabled={off} maxlength="63" autocomplete="new-password" autocapitalize="off" spellcheck="false" />
     </label>
@@ -74,7 +108,7 @@
   </form>
   {#if result}<p class="note ok" role="status" data-testid="lock-result">{result}</p>{/if}
   {#if error}<p class="note err" role="alert" data-testid="lock-error">{error}</p>{/if}
-  <p class="note" data-testid="lock-note">{lockedOut ? t("chrome.lock.lockedNote") : (blocked ?? t("chrome.lock.note"))}</p>
+  <p class="note" data-testid="lock-note">{canUnlock ? t("chrome.lock.unlockPrompt") : lockedOut ? t("chrome.lock.lockedNote") : (blocked ?? t("chrome.lock.note"))}</p>
 </div>
 
 <style>

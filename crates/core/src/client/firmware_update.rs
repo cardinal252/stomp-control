@@ -100,7 +100,7 @@ impl<T: Transport> Client<T> {
             ));
         }
         let total = image.len();
-        let reply = self.transport.request(&[start_line(total)])?;
+        let reply = self.exchange(&[start_line(total)])?;
         let chunk = parse_count(&reply)
             .filter(|c| (1..=MAX_CHUNK).contains(c))
             .ok_or_else(|| {
@@ -112,7 +112,7 @@ impl<T: Transport> Client<T> {
         progress(0, total);
         let mut sent = 0usize;
         for piece in image.chunks(chunk) {
-            let reply = self.transport.request(&[chunk_line(piece)])?;
+            let reply = self.exchange(&[chunk_line(piece)])?;
             sent += piece.len();
             match parse_count(&reply) {
                 Some(n) if n == sent => progress(sent, total),

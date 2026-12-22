@@ -21,6 +21,16 @@ pub struct SimDevice {
     models: ModelStore,
     /// A firmware update in progress (update mode only): the size announced by `supd`, and the bytes received so far.
     firmware: Option<(usize, Vec<u8>)>,
+    /// When set, behave like a locked firmware-2.5.3 pedal: while a password is held and this session
+    /// has not authenticated, prefix every reply with `token <challenge> n`, answer `root\sys\pwd`
+    /// empty, and refuse writes until a correct `token` line arrives. Off by default so the many tests
+    /// that never touch the lock see the old, lock-free behaviour.
+    enforce_lock: bool,
+    /// This connection has proved the password (a valid `token` line was seen).
+    authed: bool,
+    /// The device challenge presented in the token line (fixed for the connection), as the real pedal
+    /// does. Any stable 16-hex value works; the client hashes the password against exactly this.
+    challenge: String,
 }
 
 impl SimDevice {
@@ -34,7 +44,30 @@ impl SimDevice {
             frames_handled: 0,
             models: ModelStore::default(),
             firmware: None,
+            enforce_lock: false,
+            authed: false,
+            challenge: "5A17C0DE5A17C0DE".to_string(),
         })
+    }
+
+    /// Make the simulator enforce its lock password like a real firmware-2.5.3 pedal (see
+    /// [`SimDevice::enforce_lock`]). Off by default.
+    pub fn with_lock_enforcement(mut self) -> Self {
+        self.enforce_lock = true;
+        self
+    }
+
+    /// The stored lock password, empty when none is set.
+    fn lock_password(&self) -> String {
+        self.tree
+            .get(LOCK_PASSWORD)
+            .and_then(|n| n.value.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
+
+    /// Locked right now: enforcing, a password is held, and this session has not authenticated.
+    fn locked(&self) -> bool {
+        self.enforce_lock && !self.authed && !self.lock_password().is_empty()
     }
 
     /// The firmware image received so far by `supd`/`upd` (empty when none was started).
@@ -95,39 +128,63 @@ impl SimDevice {
                 continue;
             };
             match verb {
+                // Authenticate: a correct token for the current challenge unlocks the session. Comes
+                // first in a frame (VoidX sends `token X\r\n<command>`), so later writes in the same
+                // frame are then allowed.
+                "token" => {
+                    let pwd = self.lock_password();
+                    if self.enforce_lock
+                        && !pwd.is_empty()
+                        && rest == crate::device_auth::lock_token(&pwd, &self.challenge)
+                    {
+                        self.authed = true;
+                    }
+                }
                 "browse" => {
                     out.extend(self.tree.subtree(rest).map(|n| n.to_line()));
                 }
                 "read" => {
-                    out.extend(
-                        self.tree
-                            .subtree(rest)
-                            .map(|n| format!("{}:{}", n.path, json!({ "value": n.value }))),
-                    );
+                    let locked = self.locked();
+                    out.extend(self.tree.subtree(rest).map(|n| {
+                        // A locked pedal reads its password back empty (confirmed on hardware).
+                        let value = if locked && n.path.eq_ignore_ascii_case(LOCK_PASSWORD) {
+                            json!("")
+                        } else {
+                            n.value.clone()
+                        };
+                        format!("{}:{}", n.path, json!({ "value": value }))
+                    }));
                 }
+                // Mutating verbs are refused while locked, like a real locked pedal.
+                "write" if self.locked() => {}
                 "write" => {
                     let (path, body) = split_path_json(rest);
                     if let Some(l) = self.write(path, body) {
                         out.push(l);
                     }
                 }
+                "dmove" if self.locked() => {}
                 "dmove" => {
                     let (path, body) = split_path_json(rest);
                     if let Some(l) = self.dmove(path, body) {
                         out.push(l);
                     }
                 }
+                "midi" if self.locked() => {}
                 "midi" => {
                     let (path, body) = split_path_json(rest);
                     out.extend(self.midi(path, body));
                 }
+                "dwrite" if self.locked() => {}
                 "dwrite" => {
                     let (path, body) = split_path_json(rest);
                     if let Some(l) = self.dwrite(path, body) {
                         out.push(l);
                     }
                 }
+                "supd" if self.locked() => {}
                 "supd" => out.extend(self.firmware_start(rest)),
+                "upd" if self.locked() => {}
                 "upd" => out.extend(self.firmware_data(rest)),
                 "dread" => {
                     let (path, body) = split_path_json(rest);
@@ -137,6 +194,20 @@ impl SimDevice {
                 }
                 _ => {}
             }
+        }
+        // Firmware 2.5.3: while a password is held, every reply begins with the token line
+        // (`<challenge> y` once this session has authenticated, otherwise `n`).
+        if self.enforce_lock && !self.lock_password().is_empty() {
+            let token_line = format!(
+                "token {} {}",
+                self.challenge,
+                if self.authed { "y" } else { "n" }
+            );
+            return if out.is_empty() {
+                token_line
+            } else {
+                format!("{token_line}{LINE_SEP}{}", out.join(LINE_SEP))
+            };
         }
         out.join(LINE_SEP)
     }
@@ -557,6 +628,18 @@ const PRESET: &str = "root\\app\\preset";
 impl Transport for SimDevice {
     fn request(&mut self, lines: &[String]) -> Result<String> {
         Ok(self.handle_frame(&lines.join(LINE_SEP)))
+    }
+
+    fn tracks_lock(&self) -> bool {
+        self.enforce_lock
+    }
+
+    fn lock_signal(&self) -> Option<bool> {
+        (self.enforce_lock && !self.lock_password().is_empty()).then_some(self.authed)
+    }
+
+    fn lock_challenge(&self) -> Option<String> {
+        (self.enforce_lock && !self.lock_password().is_empty()).then(|| self.challenge.clone())
     }
 }
 

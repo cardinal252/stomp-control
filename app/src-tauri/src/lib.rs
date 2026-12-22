@@ -104,6 +104,7 @@ pub fn run() {
             wifi_network,
             wifi_last_address,
             set_lock_password,
+            unlock_pedal,
             has_lock_password,
             pedal_lock_state,
             set_editing,
