@@ -8,6 +8,9 @@
 ### Changed
 - **The Global EQ looks and works like a parametric EQ** ([guide](docs/guide/editing.md#master-and-global-eq)): each band has its own colour and response under the combined curve, a bell's width (Q) can be dragged on the graph, the filter type is picked by its shape, and the band's controls are knobs whatever control style is set. Checked in the browser demo only.
 
+### Fixed
+- **Live state keeps up with changes made on the pedal.** The pedal reports each change once, to whichever read takes it first; a write only read back its own value and dropped any change riding with the reply, so a block toggled by hand (most visibly in Live, where the main poll is paused) could be swallowed and never shown. Writes now harvest the whole reply and apply those changes. Verified against the simulator and unit tests; the hardware timing that first showed it is not reproducible here.
+
 ## 1.0.2 - 2026-12-22
 
 ### Added

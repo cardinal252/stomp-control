@@ -1436,13 +1436,17 @@ export class AppStore {
     try {
       const reply = await (p.live ? this.#api.writeLiveBlock(path, sent) : this.#api.writeValue(path, sent));
       if (this.tree !== tree || this.#pending.get(path) !== p) return; // disconnected or reset
+      const [written, ...attached] = reply;
+      // Changes the pedal volunteered in the reply (e.g. a block toggled by hand) are reported once, so apply them
+      // now whichever branch this write takes below, or they are lost.
+      if (attached.length) this.#applyChanges(attached);
       p.inflight = false;
-      p.confirmed = reply.value;
+      p.confirmed = written.value;
       if (affectsPreset(path)) this.dirty = true;
       if (JSON.stringify(p.latest) !== JSON.stringify(sent)) return this.#schedule(tree, path, p);
       this.#pending.delete(path);
-      this.#showValue(tree, path, reply.value); // the device's answer wins
-      if (affectsPreset(path) && !this.#undo.replaying) { this.history.record(path, p.origin, reply.value, pathLabel(tree, path)); this.#undo.recorded(); }
+      this.#showValue(tree, path, written.value); // the device's answer wins
+      if (affectsPreset(path) && !this.#undo.replaying) { this.history.record(path, p.origin, written.value, pathLabel(tree, path)); this.#undo.recorded(); }
       this.#notifyIdle();
     } catch (e) {
       if (this.tree !== tree || this.#pending.get(path) !== p) return;

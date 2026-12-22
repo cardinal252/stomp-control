@@ -76,6 +76,11 @@ pub struct DeviceInfo {
     pub id: String,
 }
 
+/// What [`Client::write_many_checked`] returns: one result per item in order, then any OTHER
+/// `root\app` changes the pedal attached to the batch's replies (block toggles and the like made
+/// on the pedal itself).
+pub type WriteManyResult = (Vec<Result<Value>>, Vec<(String, Value)>);
+
 /// Paths go straight into a request line, so they must not contain line breaks or NUL
 /// (which would start a second command or end the frame early).
 fn check_path(path: &str) -> Result<()> {
@@ -258,10 +263,30 @@ impl<T: Transport> Client<T> {
     /// device reports in `tree`, and return it. Nothing is sent if validation fails.
     /// This is the only write entry point the app and CLI use.
     pub fn write_checked(&mut self, tree: &mut Tree, path: &str, value: &Value) -> Result<Value> {
+        Ok(self.write_checked_changes(tree, path, value)?.remove(0).1)
+    }
+
+    /// Like [`Client::write_checked`], but also returns any OTHER `root\app` values the pedal
+    /// volunteered in the same reply. The pedal reports each change exactly once, handing it to
+    /// whichever frame consumes it first (see `meters.rs` and protocol.md "Token line"): a write
+    /// that read only its own echo would swallow a change the user made on the pedal since the last
+    /// read, and because the tree then advances no later read would re-report it. The returned vec
+    /// is the written `(path, value)` first, then every extra change, newest state of each.
+    pub fn write_checked_changes(
+        &mut self,
+        tree: &mut Tree,
+        path: &str,
+        value: &Value,
+    ) -> Result<Vec<(String, Value)>> {
         let v = tree.validate_write(path, value)?;
-        let reported = self.write_unchecked(path, &v)?;
+        let resp = self.exchange(&[write_line(path, &v)])?;
+        let reported = write_reply(&resp, path)?;
         tree.set_value(path, reported.clone());
-        Ok(reported)
+        // The written path is already recorded, so `apply_values_changes` will not repeat it; it
+        // returns only the extra paths the pedal attached to this reply.
+        let mut changes = vec![(path.to_string(), reported)];
+        changes.extend(tree.apply_values_changes(&resp)?);
+        Ok(changes)
     }
 
     /// Select a preset by name (`write root\app\preset`). The device then changes many
@@ -308,13 +333,17 @@ impl<T: Transport> Client<T> {
     /// is known about the lines sent); otherwise there is one result per item, in order: a value that failed
     /// validation is never sent, one the pedal did not echo is `NotFound`, one it answered with an error is
     /// `Protocol`, and a path that appears twice is sent once (its later entries are rejected). Each value the
-    /// device confirms is recorded in `tree`.
+    /// device confirms is recorded in `tree`. The second item of the pair is any OTHER `root\app`
+    /// change the pedal attached to the batch's replies, captured for the same reason as in
+    /// [`Client::write_checked_changes`] (the pedal reports each change once, to the first frame
+    /// that consumes it); a write that ignored them would lose changes the user made on the pedal.
     pub fn write_many_checked(
         &mut self,
         tree: &mut Tree,
         items: &[(String, Value)],
-    ) -> Result<Vec<Result<Value>>> {
+    ) -> Result<WriteManyResult> {
         let mut results: Vec<Option<Result<Value>>> = items.iter().map(|_| None).collect();
+        let mut extra: Vec<(String, Value)> = Vec::new();
         let mut send: Vec<(usize, Value)> = Vec::new();
         for (i, (path, value)) in items.iter().enumerate() {
             if items[..i].iter().any(|(p, _)| p == path) {
@@ -342,11 +371,17 @@ impl<T: Transport> Client<T> {
                 }
                 results[*i] = Some(r);
             }
+            // Written paths are recorded above, so this returns only the extra changes the pedal
+            // volunteered alongside the echoes.
+            extra.extend(tree.apply_values_changes(&resp)?);
         }
-        Ok(results
-            .into_iter()
-            .map(|r| r.unwrap_or_else(|| Err(Error::Protocol("not sent".into()))))
-            .collect())
+        Ok((
+            results
+                .into_iter()
+                .map(|r| r.unwrap_or_else(|| Err(Error::Protocol("not sent".into()))))
+                .collect(),
+            extra,
+        ))
     }
 
     /// Write a value with no check against the tree; returns the value the device reports afterwards. Only the

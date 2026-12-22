@@ -37,7 +37,7 @@ describe("editing mode", () => {
 
 describe("writes", () => {
   it("applies optimistically, then reconciles with the device reply", async () => {
-    vi.spyOn(api, "writeValue").mockResolvedValue({ path: GATE, value: -19.5 });
+    vi.spyOn(api, "writeValue").mockResolvedValue([{ path: GATE, value: -19.5 }]);
     store.setValue(GATE, -20);
     expect(val(GATE)).toBe(-20); // optimistic, before the reply
     await vi.advanceTimersByTimeAsync(0);
@@ -50,6 +50,20 @@ describe("writes", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(val(ON)).toBe("ON");
     expect(store.writeError).toBe("");
+  });
+
+  it("applies changes the pedal attaches to a write reply (e.g. a block toggled by hand)", async () => {
+    // The pedal reports each change once, to the first frame that reads it. A write carries its own echo
+    // first, then any such change; the store must apply the extras or they are lost (see device.rs).
+    expect(val(ON)).toBe("OFF");
+    vi.spyOn(api, "writeValue").mockResolvedValue([
+      { path: GATE, value: -19.5 },
+      { path: ON, value: "ON" }, // volunteered by the pedal, never asked for
+    ]);
+    store.setValue(GATE, -20);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(val(GATE)).toBe(-19.5); // the written value
+    expect(val(ON)).toBe("ON"); // the attached change reached the tree
   });
 
   it("reverts and reports an error when the device rejects, and the error is dismissible", async () => {
@@ -77,7 +91,7 @@ describe("writes", () => {
 
   it("coalesces a drag to ~20 writes/s and always sends the final value", async () => {
     const sent: unknown[] = [];
-    vi.spyOn(api, "writeValue").mockImplementation(async (path, v) => { sent.push(v); return { path, value: v }; });
+    vi.spyOn(api, "writeValue").mockImplementation(async (path, v) => { sent.push(v); return [{ path, value: v }]; });
     for (let i = 1; i <= 50; i++) { store.setValue(GATE, -60 + i * 0.1); await vi.advanceTimersByTimeAsync(5); } // 250 ms of dragging
     await vi.advanceTimersByTimeAsync(WRITE_INTERVAL_MS * 3);
     expect(sent.length).toBeLessThanOrEqual(Math.ceil(250 / WRITE_INTERVAL_MS) + 2);
@@ -91,7 +105,7 @@ describe("writes", () => {
     let n = 0;
     vi.spyOn(api, "writeValue").mockImplementation(async (path, v) => {
       if (++n === 2) throw new Error("boom");
-      return { path, value: v };
+      return [{ path, value: v }];
     });
     store.setValue(GATE, -50);
     await vi.advanceTimersByTimeAsync(0);
@@ -104,7 +118,7 @@ describe("writes", () => {
 
   it("polling does not overwrite a value that is being written", async () => {
     let release!: () => void;
-    vi.spyOn(api, "writeValue").mockImplementation((path, v) => new Promise((r) => { release = () => r({ path, value: v }); }));
+    vi.spyOn(api, "writeValue").mockImplementation((path, v) => new Promise((r) => { release = () => r([{ path, value: v }]); }));
     store.setValue(GATE, -20);
     await vi.advanceTimersByTimeAsync(0);
     vi.spyOn(api, "refresh").mockResolvedValue([{ path: GATE, value: -60 }]);
@@ -116,7 +130,7 @@ describe("writes", () => {
   });
 
   it("a poll that started before a write finished cannot roll the write back", async () => {
-    vi.spyOn(api, "writeValue").mockImplementation(async (path, v) => ({ path, value: v }));
+    vi.spyOn(api, "writeValue").mockImplementation(async (path, v) => [{ path, value: v }]);
     let reply!: () => void;
     vi.spyOn(api, "refresh").mockImplementation(() => new Promise((r) => { reply = () => r([{ path: GATE, value: -60 }]); }));
     await vi.advanceTimersByTimeAsync(1600); // poll starts and waits for the device

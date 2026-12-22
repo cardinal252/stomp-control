@@ -231,7 +231,7 @@ describe("Live block taps", () => {
   it("use the backend's own Live command, not the one its editing lock refuses", async () => {
     const api = await import("../lib/api");
     const plain = vi.spyOn(api, "writeValue").mockRejectedValue(new Error("editing is not enabled"));
-    const live = vi.spyOn(api, "writeLiveBlock").mockImplementation(async (path, value) => ({ path, value }));
+    const live = vi.spyOn(api, "writeLiveBlock").mockImplementation(async (path, value) => [{ path, value }]);
     store.enterLive();
     store.setLiveBlockToggle(true);
     store.toggleLiveBlock("root\\app\\gate");

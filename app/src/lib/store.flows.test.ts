@@ -386,7 +386,7 @@ describe("presets", () => {
     expect(store.busy).toBe(false);
   });
   it("drops queued writes when switching preset", async () => {
-    vi.spyOn(api, "writeValue").mockImplementation(async (p, v) => ({ path: p, value: v }));
+    vi.spyOn(api, "writeValue").mockImplementation(async (p, v) => [{ path: p, value: v }]);
     store.setValue(GATE, -50);
     await tick();
     store.dirty = false;
@@ -786,7 +786,7 @@ describe("parameter writes", () => {
   it("sends the newest value after a slow write returns, without marking device settings as preset edits", async () => {
     let release!: () => void;
     const sent: unknown[] = [];
-    vi.spyOn(api, "writeValue").mockImplementation((p, v) => new Promise((r) => { sent.push(v); release = () => r({ path: p, value: v }); }));
+    vi.spyOn(api, "writeValue").mockImplementation((p, v) => new Promise((r) => { sent.push(v); release = () => r([{ path: p, value: v }]); }));
     store.setValue(GATE, -50);
     await tick();
     store.setValue(GATE, -40); // while the first is in flight
@@ -804,7 +804,7 @@ describe("parameter writes", () => {
   });
   it("forgets a write whose connection ended before the reply", async () => {
     let release!: () => void;
-    vi.spyOn(api, "writeValue").mockImplementation((p, v) => new Promise((r) => { release = () => r({ path: p, value: v }); }));
+    vi.spyOn(api, "writeValue").mockImplementation((p, v) => new Promise((r) => { release = () => r([{ path: p, value: v }]); }));
     store.setValue(GATE, -50);
     await tick();
     await store.disconnect();
@@ -891,7 +891,7 @@ describe("polling", () => {
   it("ignores values that were written since the poll began", async () => {
     let reply!: () => void;
     vi.spyOn(api, "refresh").mockImplementation(() => new Promise((r) => { reply = () => r([{ path: GATE, value: -5 }, { path: "root\\app\\gate\\attack", value: 1 }]); }));
-    vi.spyOn(api, "writeValue").mockImplementation(async (p, v) => ({ path: p, value: v }));
+    vi.spyOn(api, "writeValue").mockImplementation(async (p, v) => [{ path: p, value: v }]);
     await tick(1500);
     await tick(10);
     store.setValue(GATE, -30);
