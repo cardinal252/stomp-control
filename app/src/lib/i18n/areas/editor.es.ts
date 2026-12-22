@@ -219,6 +219,7 @@ export const esEditor: Record<keyof typeof enEditor, string> = {
   "editor.need.tap": "marcar el tempo",
   "editor.need.undo": "deshacer",
   "editor.need.wifi": "cambiar la red Wi-Fi",
+  "editor.need.pedalPassword": "cambiar la contraseña del pedal",
   "editor.panel.band": "Banda {n}",
   "editor.panel.bandResets": "Restablecimientos de banda",
   "editor.panel.bands": "Bandas",

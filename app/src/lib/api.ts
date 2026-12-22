@@ -494,6 +494,8 @@ export async function swapPresets(a: number, b: number): Promise<ValueChange[]> 
 /** Browser demo only: stands in for the pedal's Wi-Fi state. */
 let demoWifi = "DISCONNECTED";
 let demoSsid = "";
+/** Browser demo only: whether a pedal password is set (the password itself is dropped). */
+let demoLock = false;
 
 /** Give the pedal a Wi-Fi network; resolves to the pedal's state afterwards. Values are never kept. */
 export async function joinWifi(ssid: string, password: string): Promise<string> {
@@ -524,10 +526,23 @@ export async function wifiState(): Promise<string> {
   return inTauri() ? invoke<string>("wifi_state") : demoWifi;
 }
 
+/** Set the pedal's lock password, or remove it (null); resolves to whether one is set. The value is never kept. */
+export async function setLockPassword(password: string | null): Promise<boolean> {
+  if (inTauri()) return invoke<boolean>("set_lock_password", { password });
+  if (password !== null && (password.length < 1 || password.length > 63)) throw new Error("the pedal password must be 1 to 63 characters");
+  return (demoLock = password !== null);
+}
+
+/** Whether the pedal holds a lock password (never the password). */
+export async function hasLockPassword(): Promise<boolean> {
+  return inTauri() ? invoke<boolean>("has_lock_password") : demoLock;
+}
+
 export async function disconnect(): Promise<void> {
   demo = null;
   demoWifi = "DISCONNECTED";
   demoSsid = "";
+  demoLock = false;
   if (inTauri()) await invoke("disconnect");
 }
 

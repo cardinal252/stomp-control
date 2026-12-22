@@ -1,0 +1,58 @@
+//! The pedal's lock password (`root\sys\pwd`): is one set, set it, remove it.
+//!
+//! VoidX sets it with one plain write of the text as typed (captured against the fake pedal, 2026-12-22,
+//! docs/protocol.md "Token line"). How a client then proves the password to a locked pedal is NOT known, so
+//! nothing here logs in, and callers must keep the write behind the hardware gate (simulator only).
+
+use super::*;
+
+pub const LOCK_PASSWORD: &str = "root\\sys\\pwd";
+
+/// Our own limit: the pedal's is unknown (VoidX accepted 5 characters).
+pub const LOCK_PASSWORD_MAX: usize = 63;
+
+/// Check a new lock password before it is sent. The error never repeats the value.
+pub fn validate_lock_password(password: &str) -> Result<()> {
+    if password.is_empty() || password.chars().count() > LOCK_PASSWORD_MAX {
+        return Err(Error::Rejected(format!(
+            "the pedal password must be 1 to {LOCK_PASSWORD_MAX} characters"
+        )));
+    }
+    if password.chars().any(char::is_control) {
+        return Err(Error::Rejected(
+            "the pedal password cannot contain control characters".into(),
+        ));
+    }
+    Ok(())
+}
+
+impl<T: Transport> Client<T> {
+    /// Does the pedal hold a lock password? The value itself is dropped here. Read-only.
+    pub fn has_lock_password(&mut self) -> Result<bool> {
+        Ok(self
+            .read_value(LOCK_PASSWORD)?
+            .as_str()
+            .is_some_and(|p| !p.is_empty()))
+    }
+
+    /// Set or replace the lock password. Validated, sent, and never stored, returned or logged.
+    pub fn set_lock_password(&mut self, password: &str) -> Result<()> {
+        validate_lock_password(password)?;
+        self.write_lock_password(password)
+    }
+
+    /// Remove the lock password (an empty value, the node's default).
+    pub fn clear_lock_password(&mut self) -> Result<()> {
+        self.write_lock_password("")
+    }
+
+    fn write_lock_password(&mut self, password: &str) -> Result<()> {
+        let refused = || Error::Protocol("the pedal did not take the password change".into());
+        match self.write_unchecked(LOCK_PASSWORD, &Value::from(password)) {
+            Ok(v) if v.as_str() == Some(password) => Ok(()),
+            // Whatever the pedal answered could repeat the password, so it is not passed on.
+            Ok(_) | Err(Error::Protocol(_)) | Err(Error::Json(_)) => Err(refused()),
+            Err(e) => Err(e),
+        }
+    }
+}

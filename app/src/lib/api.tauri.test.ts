@@ -115,6 +115,14 @@ describe("other desktop calls", () => {
     invoke.mockResolvedValueOnce("CONNECTED");
     expect(await api.joinWifi("net", "password1")).toBe("CONNECTED");
     expect(invoke).toHaveBeenLastCalledWith("join_wifi", { ssid: "net", password: "password1" });
+    invoke.mockResolvedValueOnce(true);
+    expect(await api.setLockPassword("throwaway")).toBe(true);
+    expect(invoke).toHaveBeenLastCalledWith("set_lock_password", { password: "throwaway" });
+    invoke.mockResolvedValueOnce(false);
+    expect(await api.setLockPassword(null)).toBe(false);
+    expect(invoke).toHaveBeenLastCalledWith("set_lock_password", { password: null });
+    invoke.mockResolvedValueOnce(true);
+    expect(await api.hasLockPassword()).toBe(true);
     invoke.mockResolvedValueOnce("DISCONNECTED");
     expect(await api.wifiState()).toBe("DISCONNECTED");
     invoke.mockResolvedValueOnce(true);

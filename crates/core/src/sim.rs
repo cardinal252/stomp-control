@@ -1,7 +1,7 @@
 //! A simulated StompStation: speaks the real wire protocol from a captured tree.
 //! Used by every automated test so no hardware is needed.
 
-use crate::client::{Transport, WIFI_PASSWORD, WIFI_SSID, WIFI_STATE};
+use crate::client::{Transport, LOCK_PASSWORD, WIFI_PASSWORD, WIFI_SSID, WIFI_STATE};
 use crate::error::Result;
 use crate::frame::{split_lines, split_path_json, LINE_SEP};
 use crate::node::{Kind, Tree};
@@ -203,6 +203,11 @@ impl SimDevice {
             || crate::policy::is_controller_target(path)
         {
             // Simulated knob assignment (a guess, see `Client::assign_knob`): a link holds a path.
+            if let Some(v) = requested.filter(Value::is_string) {
+                self.tree.set_value(path, v);
+            }
+        } else if path == LOCK_PASSWORD {
+            // Stored as sent, like the fake pedal VoidX was captured against. The simulator never locks a session.
             if let Some(v) = requested.filter(Value::is_string) {
                 self.tree.set_value(path, v);
             }

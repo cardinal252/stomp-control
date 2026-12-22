@@ -6,11 +6,13 @@ use serde_json::Value;
 mod controllers;
 pub mod firmware_update;
 mod ir;
+mod lock;
 mod models;
 mod presets;
 mod wifi;
 
 pub use controllers::{ControllerLink, MidiMessage};
+pub use lock::{validate_lock_password, LOCK_PASSWORD, LOCK_PASSWORD_MAX};
 #[cfg(test)]
 use presets::delete_line;
 pub use presets::preset_names;

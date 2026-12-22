@@ -219,6 +219,7 @@ export const csEditor: Record<keyof typeof enEditor, string> = {
   "editor.need.tap": "tapovat tempo",
   "editor.need.undo": "použít Zpět",
   "editor.need.wifi": "měnit síť Wi-Fi",
+  "editor.need.pedalPassword": "měnit heslo pedálu",
   "editor.panel.band": "Pásmo {n}",
   "editor.panel.bandResets": "Obnovení pásem",
   "editor.panel.bands": "Pásma",

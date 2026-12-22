@@ -742,6 +742,53 @@ pub(crate) fn wifi_state_in(session: Option<&mut Session>) -> Result<String, Str
     s.client.wifi_state().map_err(|e| note_link(s, e))
 }
 
+/// Set the pedal's lock password, or remove it (`None`). Refused on a real pedal by `hardware_write_allowed`: this app
+/// cannot log in to a locked pedal yet. Editing must be on. Returns whether a password is set, never the value.
+pub(crate) fn set_lock_password_in(
+    session: Option<&mut Session>,
+    password: Option<&str>,
+) -> Result<bool, String> {
+    let s = session.ok_or("not connected")?;
+    hardware_write_allowed(
+        &s.source,
+        WriteKind::Value,
+        stomp_core::client::LOCK_PASSWORD,
+    )?;
+    require_editing(s)?;
+    match password {
+        Some(p) => s.client.set_lock_password(p),
+        None => s.client.clear_lock_password(),
+    }
+    .map_err(|e| note_link(s, e))?;
+    s.client.has_lock_password().map_err(|e| note_link(s, e))
+}
+
+#[tauri::command]
+pub async fn set_lock_password<R: Runtime>(
+    password: Option<String>,
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<bool, String> {
+    with_session(app, unit, move |s| {
+        set_lock_password_in(s, password.as_deref())
+    })
+    .await
+}
+
+/// Whether the pedal holds a lock password (never the value). Read-only.
+#[tauri::command]
+pub async fn has_lock_password<R: Runtime>(
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<bool, String> {
+    with_session(app, unit, has_lock_password_in).await
+}
+
+pub(crate) fn has_lock_password_in(session: Option<&mut Session>) -> Result<bool, String> {
+    let s = session.ok_or("not connected")?;
+    s.client.has_lock_password().map_err(|e| note_link(s, e))
+}
+
 /// One parameter of a `write_values` call.
 #[derive(serde::Deserialize, Debug, Clone)]
 pub struct WriteItem {

@@ -219,6 +219,7 @@ export const nlEditor: Record<keyof typeof enEditor, string> = {
   "editor.need.tap": "het tempo te tikken",
   "editor.need.undo": "ongedaan te maken",
   "editor.need.wifi": "het wifi-netwerk te wijzigen",
+  "editor.need.pedalPassword": "het pedaalwachtwoord te wijzigen",
   "editor.panel.band": "Band {n}",
   "editor.panel.bandResets": "Band resetten",
   "editor.panel.bands": "Banden",

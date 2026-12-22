@@ -13,6 +13,7 @@
   import MidiBridge from "./MidiBridge.svelte";
   import MidiTest from "./MidiTest.svelte";
   import WifiCard from "./WifiCard.svelte";
+  import LockPasswordCard from "./LockPasswordCard.svelte";
   import PortableBackup from "./PortableBackup.svelte";
   import { models } from "../lib/models.svelte";
   import { librarySheet } from "../lib/librarysheet.svelte";
@@ -23,7 +24,7 @@
   import Segmented from "./Segmented.svelte";
   import { updates } from "../lib/updates.svelte";
   import { firmware } from "../lib/firmware.svelte";
-  import { hardwareBlock } from "../lib/policy";
+  import { hardwareBlock, LOCK_PASSWORD } from "../lib/policy";
   import { inTauri } from "../lib/api";
   import { i18n, t, nativeName, LOCALES, type LocaleChoice, type MessageKey } from "../lib/i18n.svelte";
 
@@ -169,6 +170,7 @@
             <div class="row"><span class="lbl">{t("prefs.device.author")}</span><span class="val">{sys("_author")}</span></div>
           </div></div>
           <WifiCard />
+          {#if store.unconfirmedUi && store.tree?.get(LOCK_PASSWORD)}<LockPasswordCard />{/if}
           <div><h3>{t("prefs.device.backup")}</h3><div class="card">
             {#if store.backup}
               <div class="row" role="status" data-testid="backup-progress"><span class="lbl">{t("prefs.device.reading", { name: store.backup.name })}</span><span class="val">{t("prefs.device.progress", { done: store.backup.done + 1, total: store.backup.total })}</span></div>

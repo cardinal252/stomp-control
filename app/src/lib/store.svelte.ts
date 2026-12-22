@@ -86,7 +86,7 @@ const EDIT_PHRASE: Record<string, MessageKey> = {
   undo: "editor.need.undo", redo: "editor.need.redo", save: "editor.need.save", compare: "editor.need.compare",
   "switch this block": "editor.need.switchBlock", "recall effect templates": "editor.need.recallTemplates",
   "flatten the Global EQ": "editor.need.flattenGeq", "flatten the EQ": "editor.need.flattenEq",
-  "change the Wi-Fi network": "editor.need.wifi", "apply a preset": "editor.need.applyPreset",
+  "change the Wi-Fi network": "editor.need.wifi", "change the pedal password": "editor.need.pedalPassword", "apply a preset": "editor.need.applyPreset",
 };
 /** What a user is turning editing on for, in the current language: a known phrase, or "change X" / "reset X" for a control. */
 function editingPhrase(what: string): string {
