@@ -42,6 +42,11 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.2
+
+- **Unlock a locked pedal** from Settings > Device: enter the password to use a pedal that has one ([guide](docs/guide/limits.md)). Simulator only so far; not yet enabled on a real pedal.
+- A settings layout fix so the section list fits on narrow windows.
+
 ## New in 1.0.1
 
 - **Hands-free screens from MIDI:** a bridge rule can move between Live mode, the tuner and the editor without touching the screen ([guide](docs/guide/settings-midi.md)). Simulator only so far.

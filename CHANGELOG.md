@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 1.0.2 - 2026-12-22
+
+### Added
+- **Unlock a locked pedal** (Settings > Device): when a pedal has a password, the card now takes the password and unlocks it so the pedal can be used, finishing the lock support started in 1.0.1. Tested against the simulator only.
+
+### Fixed
+- **Settings: the section list fits on narrow screens.** Below 899 px the side list was a fixed 80 px and clipped the longer labels; it now flexes to fit.
+
+### Changed
+- Dependency updates (mdns-sd, if-addrs, and grouped Rust and UI minor and patch bumps).
+
+### Unverified
+- Unlocking a pedal is tested against the simulator only; on a real pedal it stays refused on every connection (USB, Wi-Fi, Bluetooth) by the same gate as setting the password, until it is confirmed on hardware.
+
 ## 1.0.1 - 2026-12-22
 
 ### Added
