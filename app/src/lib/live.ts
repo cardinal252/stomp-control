@@ -82,6 +82,24 @@ export function bankSwitches(tree: Tree, current: string) {
   };
 }
 
+/** The loaded preset's LED colour (`Preset Color`, `RRGGBB`). */
+export const PRESET_COLOR = "root\\app\\output\\pst\\color";
+
+/**
+ * The loaded preset's LED colour as `#rrggbb`, and whether text on it should be dark (a light colour such as yellow);
+ * null when the unit does not report one or reports black (the LED off), so the theme's accent is used instead.
+ */
+export function presetColor(tree: Tree): { bg: string; dark: boolean } | null {
+  const v = tree.get(PRESET_COLOR)?.value;
+  if (typeof v !== "string" || !/^[0-9a-f]{6}$/i.test(v) || /^0{6}$/.test(v)) return null;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(v.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  // White and black text read equally well at a relative luminance of about 0.18; above it, dark text reads better.
+  return { bg: `#${v.toLowerCase()}`, dark: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 };
+}
+
 /** The parameters a knob can drive: editable floats under `root\\app`, labelled "Block · Parameter", sorted. */
 export function assignableParams(tree: Tree): { path: string; label: string }[] {
   const out: { path: string; label: string }[] = [];

@@ -101,6 +101,9 @@ export const saveDevMode = (v: boolean) => set("stomp.dev", v ? "on" : "off");
 export type ChainView = "grid" | "faces";
 export const loadChainView = (): ChainView => (get("stomp.chainview") === "faces" ? "faces" : "grid");
 export const saveChainView = (v: ChainView) => set("stomp.chainview", v);
+/** Faces view zoom: the plate sizes the zoom buttons (and MIDI) step through, and where it starts (75 %). */
+export const FACES_ZOOM = [0.5, 0.625, 0.75, 0.875, 1, 1.25] as const;
+export const FACES_ZOOM_START = 2;
 
 /** MIDI bridge: the rules and the input ports switched off are remembered on this computer (never sent to the pedal). Every other port is listened on. */
 /** What a rule listens for. A missing kind means a control change (what every rule was before this existed).

@@ -101,6 +101,13 @@ pub const ACTIONS: &[&str] = &[
     "view:tuner",
     "view:notes",
     "view:next",
+    "view:chainGrid",
+    "view:chainFaces",
+    "view:chainToggle",
+    "view:facesPrev",
+    "view:facesNext",
+    "view:zoomIn",
+    "view:zoomOut",
 ];
 
 /// Whether a rule's target names an action (a setlist step, or a change of screen such as `view:live`) rather than

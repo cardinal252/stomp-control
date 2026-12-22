@@ -6,7 +6,7 @@ Screenshots are from the built-in demo (`pnpm dev`), which runs against the simu
 
 ## Live mode
 
-A full-screen view for use on stage, opened from the toolbar. It shows the current preset name in large type with its bank and letter, and the tempo. The previous / next arrows step through presets, and the A / B / C footswitch buttons switch to the presets on the current bank with a tap.
+A full-screen view for use on stage, opened from the toolbar. It shows the current preset name in large type with its bank and letter, and the tempo. The previous / next arrows step through presets, and the A / B / C footswitch buttons switch to the presets on the current bank with a tap. The lit button takes the preset's own LED colour (its *Preset Color*), as on the pedal, with dark lettering on a light colour; a unit that reports no colour, or black, uses the theme's accent. Only the loaded preset's colour is known, so the other two buttons stay grey.
 
 The four dials mirror the pedal's F1 to F4 encoders and refresh about five times a second (the four values are read in one message); by default they control the amp's Low, Mid, Treble and Gain. The row at the bottom shows the signal chain with each block's on / off state. Editing is locked while you are in Live mode so nothing can be changed by accident, and the screen is kept awake where the platform allows it. **Done** or Esc returns to the editor with your previous lock setting restored, and **Tuner** opens the tuner from here.
 

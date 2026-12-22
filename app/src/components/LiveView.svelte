@@ -3,7 +3,7 @@
   import { store } from "../lib/store.svelte";
   import { chainSlots, currentPreset, presetLabel, presetList, isBlockOn } from "../lib/model";
   import { blockName } from "../lib/blocks";
-  import { bankSwitches, liveKnobs } from "../lib/live";
+  import { bankSwitches, liveKnobs, presetColor } from "../lib/live";
   import { songName } from "../lib/library";
   import { getPref, setPref } from "../lib/prefs";
   import { inTauri } from "../lib/api";
@@ -13,6 +13,8 @@
 
   const cur = $derived.by(() => { void store.rev; return store.tree ? currentPreset(store.tree) : ""; });
   const idx = $derived.by(() => { void store.rev; return store.tree ? presetList(store.tree).find((p) => p.name === cur)?.index : undefined; });
+  /** The lit footswitch takes the preset's own LED colour, as on the pedal (the accent when none is reported). */
+  const led = $derived.by(() => { void store.rev; return store.tree ? presetColor(store.tree) : null; });
   const sw = $derived.by(() => { void store.rev; return store.tree ? bankSwitches(store.tree, cur) : { banked: true, bank: 0, letter: "", buttons: [] }; });
   const bpm = $derived.by(() => { void store.rev; const n = store.tree?.get("root\\app\\output\\tempo_bpm"); const v = Number(n?.value); return Number.isFinite(v) && n ? `${v.toFixed(1)} BPM` : ""; });
   const knobs = $derived.by(() => { void store.rev; return store.tree ? liveKnobs(store.tree) : []; });
@@ -141,7 +143,7 @@
 
     {#if bpm}<div class="tempo" data-testid="live-tempo">{bpm}</div>{/if}
 
-    {#if sw.banked}<section aria-label={t("editor.live.footswitches")} class="switches">
+    {#if sw.banked}<section aria-label={t("editor.live.footswitches")} class="switches" class:led-dark={led?.dark} style={led ? `--led: ${led.bg}` : undefined} data-led={led?.bg}>
       {#each sw.buttons as b (b.key)}
         {@const on = b.preset !== null && b.preset === cur}
         <button type="button" class="fs" class:on disabled={b.preset === null} aria-pressed={on} aria-label={b.preset ? `${b.key}: ${b.preset}` : t("editor.live.fsEmpty", { key: b.key })} data-testid="live-fs" onclick={() => b.preset && store.selectPreset(b.preset)}>
@@ -203,9 +205,10 @@
   .fs { width: min(330px, 30%); min-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px; border-radius: 20px; }
   .fs:disabled { opacity: 0.4; }
   .cap { width: 148px; height: 148px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; background: var(--color-surface); border: 3px solid var(--color-track); }
-  .fs.on .cap { background: var(--color-accent); border-color: var(--color-accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-accent) 30%, transparent); }
+  .fs.on .cap { background: var(--led, var(--color-accent)); border-color: var(--led, var(--color-accent)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--led, var(--color-accent)) 30%, transparent); }
   .letter { font-size: 44px; font-weight: 700; color: var(--muted); }
   .fs.on .letter { color: var(--color-white); }
+  .led-dark .fs.on .letter { color: var(--color-black); }
   .name { font-size: 24px; font-weight: 600; text-align: center; color: var(--muted); }
   .fs.on .name { color: var(--color-text); }
   .hint { font-size: 14px; color: var(--muted); min-height: 18px; }

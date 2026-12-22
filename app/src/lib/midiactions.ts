@@ -11,8 +11,11 @@ export const ACTION_KINDS = ["cc", "note", "program"] as const;
 
 /** Screen actions: they only change what the app shows on the pedal on screen, so nothing is written to a pedal.
  *  `liveToggle` goes into Live mode and back out; `next` cycles the editor, Live mode and the tuner; `notes` shows or
- *  hides the song's notes in Live mode. Stored as `view:<name>`, checked by `stomp_core::valid_action` too. */
-export const VIEW_ACTIONS = ["live", "main", "liveToggle", "tuner", "notes", "next"] as const;
+ *  hides the song's notes in Live mode. The chain ones go to the editor first: `chainGrid`, `chainFaces` and
+ *  `chainToggle` pick the chain's view; `facesPrev`/`facesNext` move the Faces strip one block and `zoomIn`/`zoomOut`
+ *  size its plates (from the grid, the first press only shows Faces). Stored as `view:<name>`, checked by
+ *  `stomp_core::valid_action` too. */
+export const VIEW_ACTIONS = ["live", "main", "liveToggle", "tuner", "notes", "next", "chainGrid", "chainFaces", "chainToggle", "facesPrev", "facesNext", "zoomIn", "zoomOut"] as const;
 export type ViewAction = (typeof VIEW_ACTIONS)[number];
 
 export const isActionTarget = (target: string) => target.startsWith("setlist:") || target.startsWith("view:");
