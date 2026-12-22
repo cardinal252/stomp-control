@@ -91,6 +91,28 @@ describe("Pedal password card (Settings, Device)", () => {
     expect(button("lock-save").disabled).toBe(true);
     expect(screen.getByTestId("lock-note").textContent).toContain("simulator only");
   });
+  it("offers to unlock a locked real pedal, while setting a password stays off", async () => {
+    vi.spyOn(api, "pedalLockState").mockResolvedValue("locked");
+    const unlock = vi.spyOn(api, "unlockPedal").mockResolvedValue(true);
+    render(App);
+    await fireEvent.click(screen.getByTestId("connect-demo"));
+    await screen.findByTestId("chain");
+    store.editing = true;
+    store.source = "usb"; // a real pedal
+    store.setDevMode(true);
+    await fireEvent.click(screen.getByTestId("open-settings"));
+    await screen.findByTestId("settings");
+    await fireEvent.click(within(screen.getByRole("navigation", { name: "Settings sections" })).getByText("Device"));
+    await screen.findByTestId("lock-card");
+    await waitFor(() => expect(status()).toBe("Locked"));
+    // Unlock is offered on hardware; setting a password stays off.
+    expect(screen.getByTestId("lock-unlock")).toBeTruthy();
+    expect(input("lock-password").disabled).toBe(true);
+    await fireEvent.input(input("lock-unlock-password"), { target: { value: "green room" } });
+    await fireEvent.click(button("lock-unlock"));
+    expect(unlock).toHaveBeenCalledWith("green room");
+    await waitFor(() => expect(screen.queryByTestId("lock-unlock")).toBeNull());
+  });
   it("shows a locked pedal as locked, offers to unlock it, and unlocks on the right password", async () => {
     vi.spyOn(api, "pedalLockState").mockResolvedValue("locked");
     const unlock = vi.spyOn(api, "unlockPedal").mockResolvedValue(true);

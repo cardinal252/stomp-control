@@ -831,8 +831,9 @@ pub(crate) fn wifi_state_in(session: Option<&mut Session>) -> Result<String, Str
     s.client.wifi_state().map_err(|e| note_link(s, e))
 }
 
-/// Set the pedal's lock password, or remove it (`None`). Refused on a real pedal by `hardware_write_allowed`: this app
-/// cannot log in to a locked pedal yet. Editing must be on. Returns whether a password is set, never the value.
+/// Set the pedal's lock password, or remove it (`None`). Refused on a real pedal by `hardware_write_allowed`
+/// (a `root\sys\pwd` write); unlocking a locked pedal is allowed separately (`unlock_pedal_in`). Editing must be
+/// on. Returns whether a password is set, never the value.
 pub(crate) fn set_lock_password_in(
     session: Option<&mut Session>,
     password: Option<&str>,
@@ -865,19 +866,17 @@ pub async fn set_lock_password<R: Runtime>(
 }
 
 /// Prove the pedal's lock password so a locked pedal can be used, then keep the session
-/// authenticated. Simulator-only for now (operating a locked pedal is not yet confirmed on real
-/// hardware — the same gate as setting the password; see docs/write-policy.md). Returns whether the
-/// pedal is now authenticated. The password is never stored, returned or logged.
+/// authenticated. Allowed on a real pedal (a login, not a settings write; `WriteKind::Unlock`),
+/// pending a controlled hardware test — see docs/write-policy.md. Needs the reply's challenge, which
+/// Bluetooth does not report, so it works over USB and Wi-Fi only. Setting or removing the password
+/// stays refused. Returns whether the pedal is now authenticated. The password is never stored,
+/// returned or logged.
 pub(crate) fn unlock_pedal_in(
     session: Option<&mut Session>,
     password: &str,
 ) -> Result<bool, String> {
     let s = session.ok_or("not connected")?;
-    hardware_write_allowed(
-        &s.source,
-        WriteKind::Value,
-        stomp_core::client::LOCK_PASSWORD,
-    )?;
+    hardware_write_allowed(&s.source, WriteKind::Unlock, "")?;
     s.client.unlock(password).map_err(|e| note_link(s, e))
 }
 

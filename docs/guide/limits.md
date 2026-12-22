@@ -27,7 +27,7 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 
 - Applying a snapshot, creating a preset from one, and importing a preset file.
 - The whole-setup backup and restore (behind Development features).
-- The pedal password (Settings > Device): in the demo and simulator the app can set, change, remove and now unlock a password; on a real pedal these all stay refused (the same gate) until a controlled test, so a locked real pedal cannot yet be unlocked from the app.
+- The pedal password (Settings > Device): on a real pedal the app can now unlock a locked pedal (over USB or Wi-Fi; Bluetooth does not report the needed challenge), enabled ahead of a controlled hardware test. Setting, changing and removing a password stay refused on a real pedal (simulator and demo only) until their own test.
 - Editing the CC and program numbers on Settings > MIDI (editable on screen; the app refuses the writes on a real pedal).
 - The MIDI test message (visible; sending is refused on a real pedal), the Settings > Chain actions (clear chain, load default: they only say "Not enabled yet." for now), assigning the Live knobs and the factory reset. **Development features** in Settings > About shows the last two on a real pedal's screen, but the pedal's own protections still refuse them.
 

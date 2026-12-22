@@ -64,6 +64,12 @@ pub enum WriteKind {
     /// 2026-12-07: the pedal answers one line per write, in order, and 2, 4, 8 and 16 writes in a frame took the time
     /// of one (about 21 ms), 17 took two frames; every value was put back (`stompctl latency-batch`).
     ValueBatch,
+    /// Proving a locked pedal's password (`Client::unlock`): a token handshake, not a write to `root\sys\pwd`, so it
+    /// cannot change the pedal's settings. Enabled on hardware by the project owner's decision (2026-12-22), to be
+    /// confirmed by a controlled test on a real pedal; SETTING or removing the password (`WriteKind::Value` on
+    /// [`crate::client::LOCK_PASSWORD`]) stays refused. Needs the reply's challenge, which Bluetooth does not report,
+    /// so it only works over USB and Wi-Fi.
+    Unlock,
 }
 
 /// The only `root\sys` nodes that may be written on a pedal: the Wi-Fi network name and password
@@ -144,6 +150,9 @@ pub fn hardware_write_allowed(source: &str, kind: WriteKind, path: &str) -> Resu
         WriteKind::FirmwareUpdate => refuse("installing firmware"),
         WriteKind::Action => refuse("settings actions"),
         WriteKind::ValueBatch => Ok(()),
+        // A login, not a settings write (see the variant's note). Enabled 2026-12-22, pending a controlled
+        // hardware test; setting or removing the password stays refused as `WriteKind::Value` below.
+        WriteKind::Unlock => Ok(()),
         WriteKind::Value => {
             if path == TUNER_ON || path == TUNER_REF || path.eq_ignore_ascii_case(HEADPHONES) {
                 Ok(())
@@ -191,6 +200,7 @@ mod tests {
             WriteKind::FirmwareUpdate,
             WriteKind::Action,
             WriteKind::ValueBatch,
+            WriteKind::Unlock,
         ] {
             assert!(hardware_write_allowed("sim", k, "").is_ok());
         }
@@ -238,6 +248,9 @@ mod tests {
             assert!(hardware_write_allowed(src, WriteKind::ValueBatch, "").is_ok());
             assert!(hardware_write_allowed(src, WriteKind::Model, "").is_ok());
             assert!(hardware_write_allowed(src, WriteKind::ModelUpload, "").is_ok());
+            // Unlocking a locked pedal is a login, enabled on hardware; setting/removing the
+            // password (`WriteKind::Value` on `root\sys\pwd`) stays refused, asserted below.
+            assert!(hardware_write_allowed(src, WriteKind::Unlock, "").is_ok());
             // renaming, deleting and reordering: confirmed on the amp, IR and drive lists
             for list in ["root\\nam_amp", "root\\ir_list", "root\\nam_drive"] {
                 assert!(hardware_write_allowed(src, WriteKind::ModelEdit, list).is_ok());
