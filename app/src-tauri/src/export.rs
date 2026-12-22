@@ -144,13 +144,36 @@ pub async fn save_export<R: Runtime>(
     #[cfg(not(desktop))]
     {
         let name = export_request(&file_name, &contents)?;
-        let dir = app
-            .path()
-            .download_dir()
-            .or_else(|_| app.path().document_dir())
-            .or_else(|_| app.path().app_data_dir())
-            .map_err(|e| e.to_string())?;
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        create_unique(&dir, &name, contents.as_bytes()).map(|p| Some(p.display().to_string()))
+        let p = app.path();
+        // iOS: the app's Documents folder, which the Files app shows ("On My iPad" > the app). Its "Downloads" is a
+        // made-up folder at the top of the sandbox that the app may not create. Android: the shared Downloads first.
+        let dirs = if cfg!(target_os = "ios") {
+            [p.document_dir(), p.app_data_dir(), p.download_dir()]
+        } else {
+            [p.download_dir(), p.document_dir(), p.app_data_dir()]
+        };
+        let dirs: Vec<_> = dirs.into_iter().filter_map(Result::ok).collect();
+        save_into_first(&dirs, &name, contents.as_bytes()).map(|p| Some(p.display().to_string()))
     }
+}
+
+/// Write the file into the first of `dirs` that can be created and written (never overwriting); the error names the
+/// last failure when none can.
+#[cfg_attr(desktop, allow(dead_code))]
+pub(crate) fn save_into_first(
+    dirs: &[std::path::PathBuf],
+    name: &str,
+    bytes: &[u8],
+) -> Result<std::path::PathBuf, String> {
+    let mut last = "There is no folder to save into.".to_string();
+    for dir in dirs {
+        match std::fs::create_dir_all(dir)
+            .map_err(|e| e.to_string())
+            .and_then(|()| create_unique(dir, name, bytes))
+        {
+            Ok(path) => return Ok(path),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
 }

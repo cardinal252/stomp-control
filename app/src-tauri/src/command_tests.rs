@@ -239,6 +239,21 @@ fn exports_are_checked_before_a_dialog_and_written_where_it_chose() {
 }
 
 #[test]
+fn a_phone_save_moves_on_when_a_folder_cannot_be_made() {
+    // The iPad's "Downloads" is a folder the app may not create; a file where a folder should be does the same here.
+    let tmp = tempfile::tempdir().unwrap();
+    let blocked = tmp.path().join("blocked");
+    std::fs::write(&blocked, b"not a folder").unwrap();
+    let docs = tmp.path().join("Documents");
+    let path =
+        save_into_first(&[blocked.join("Downloads"), docs.clone()], "r.json", b"{}").unwrap();
+    assert_eq!(path, docs.join("r.json"));
+    assert_eq!(std::fs::read(&path).unwrap(), b"{}");
+    assert!(save_into_first(&[blocked.join("Downloads")], "r.json", b"{}").is_err());
+    assert!(save_into_first(&[], "r.json", b"{}").is_err());
+}
+
+#[test]
 fn the_start_screen_list_has_usb_then_the_network_then_bluetooth() {
     let found = stomp_core::net::Found {
         name: "StompStation".into(),
