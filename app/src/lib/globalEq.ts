@@ -82,3 +82,7 @@ export const freqAt = (pos: number, lo: number, hi: number) => lo * Math.pow(hi 
 export const hasGain = (type: unknown) => type !== "LP" && type !== "HP";
 /** Slope in dB per octave from a value like "12dB/oct" (12 when unreadable). */
 export const slopeDb = (v: unknown) => { const n = parseInt(String(v), 10); return Number.isFinite(n) && n > 0 ? n : 12; };
+
+/** A bell's width in octaves between its half-gain points, for a Q (RBJ), and the Q for a width. */
+export const octavesOf = (q: number) => (2 / Math.LN2) * Math.asinh(1 / (2 * Math.max(0.01, q)));
+export const qOf = (octaves: number) => 1 / (2 * Math.sinh((Math.LN2 / 2) * Math.max(0.01, octaves)));
