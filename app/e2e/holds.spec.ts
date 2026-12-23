@@ -76,32 +76,40 @@ test("Add effect opens without focusing its search; typing searches", async ({ p
   await expect(search).toHaveValue("delay");
 });
 
-test("Live's Stomp view fits on the screen and Tap blocks switches a pedal", async ({ page }) => {
-  await page.getByTestId("live").click();
-  await page.getByTestId("live-stomp").click();
-  const first = page.getByTestId("stomp").first();
-  await expect(page.getByTestId("stomp").last()).toBeInViewport({ ratio: 1 });
-  await page.getByTestId("live-tap-blocks").click();
-  const was = await first.getAttribute("aria-pressed");
-  await first.click();
-  await expect(first).not.toHaveAttribute("aria-pressed", was!);
-});
+test.describe("Live's Stomp view", () => {
+  // The board paints a dozen detailed faceplates at once. WebKit on a CI runner (software rendering, two workers, video
+  // on) takes over 4 s for that, against about 0.2 s on a Mac, so these tests wait longer; what they check is the same.
+  test.use({ actionTimeout: 20_000 });
+  test.beforeEach(({ browserName }) => { test.slow(browserName === "webkit", "software rendering of the faceplates"); });
+  const patient = expect.configure({ timeout: 20_000 });
 
-test("Live's Stomp view: Choose leaves a pedal off the board in this preset only", async ({ page }) => {
-  await page.getByTestId("live").click();
-  await page.getByTestId("live-stomp").click();
-  const cards = page.getByTestId("stomp");
-  const all = await cards.count();
-  await page.getByTestId("stomp-choose").click();
-  await cards.first().click();
-  await expect(cards.first()).toHaveAttribute("aria-pressed", "false");
-  await page.getByTestId("stomp-choose").click();
-  await expect(cards).toHaveCount(all - 1);
-  const preset = page.getByTestId("live-preset"), name = await preset.textContent();
-  await page.getByTestId("live-next").click();
-  await expect(preset).not.toHaveText(name!);
-  await expect(page.locator('[data-testid="stomp"][data-path="root\\\\app\\\\gate"]')).toHaveCount(1);
-  await page.getByTestId("live-prev").click();
-  await expect(preset).toHaveText(name!);
-  await expect(cards).toHaveCount(all - 1);
+  test("fits on the screen and Tap blocks switches a pedal", async ({ page }) => {
+    await page.getByTestId("live").click();
+    await page.getByTestId("live-stomp").click();
+    const first = page.getByTestId("stomp").first();
+    await patient(page.getByTestId("stomp").last()).toBeInViewport({ ratio: 1 });
+    await page.getByTestId("live-tap-blocks").click();
+    const was = await first.getAttribute("aria-pressed");
+    await first.click();
+    await patient(first).not.toHaveAttribute("aria-pressed", was!);
+  });
+
+  test("Choose leaves a pedal off the board in this preset only", async ({ page }) => {
+    await page.getByTestId("live").click();
+    await page.getByTestId("live-stomp").click();
+    const cards = page.getByTestId("stomp");
+    const all = await cards.count();
+    await page.getByTestId("stomp-choose").click();
+    await cards.first().click();
+    await patient(cards.first()).toHaveAttribute("aria-pressed", "false");
+    await page.getByTestId("stomp-choose").click();
+    await patient(cards).toHaveCount(all - 1);
+    const preset = page.getByTestId("live-preset"), name = await preset.textContent();
+    await page.getByTestId("live-next").click();
+    await patient(preset).not.toHaveText(name!);
+    await patient(page.locator('[data-testid="stomp"][data-path="root\\\\app\\\\gate"]')).toHaveCount(1);
+    await page.getByTestId("live-prev").click();
+    await patient(preset).toHaveText(name!);
+    await patient(cards).toHaveCount(all - 1);
+  });
 });
