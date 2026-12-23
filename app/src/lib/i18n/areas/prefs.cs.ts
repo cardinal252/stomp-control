@@ -342,6 +342,8 @@ export const csPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.target.band": "{block} {name} Hz",
   "prefs.target.onOff": "zap/vyp",
   "prefs.target.owner": "{owner} {what}",
+  "prefs.target.groupGlobal": "Globální",
+  "prefs.target.groupPreset": "Preset",
   "prefs.target.presetController": "Preset {name}",
 };
 

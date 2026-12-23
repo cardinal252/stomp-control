@@ -1,5 +1,6 @@
 import { footswitchCount, isEditable, presetList, type Node, type Tree } from "./model";
 import { blockName } from "./blocks";
+import { linkTargets, type ParamTarget } from "./midimap";
 
 /**
  * F1-F4 are rotary encoders on the pedal. Measured on hardware: with nothing assigned for the preset
@@ -100,14 +101,7 @@ export function presetColor(tree: Tree): { bg: string; dark: boolean } | null {
   return { bg: `#${v.toLowerCase()}`, dark: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 };
 }
 
-/** The parameters a knob can drive: editable floats under `root\\app`, labelled "Block · Parameter", sorted. */
-export function assignableParams(tree: Tree): { path: string; label: string }[] {
-  const out: { path: string; label: string }[] = [];
-  for (const n of tree.nodes.values()) {
-    if (n.type !== "float" || !n.path.startsWith("root\\app\\") || !isEditable(n) || n.path.includes("\\_")) continue;
-    const parent = n.path.slice(0, n.path.lastIndexOf("\\"));
-    if (!tree.get(parent)) continue;
-    out.push({ path: n.path, label: `${blockName(tree, parent)} · ${n.desc}` });
-  }
-  return out.sort((a, b) => a.label.localeCompare(b.label));
+/** The parameters a knob can drive: the floats a MIDI controller can (same names, headings and order). */
+export function assignableParams(tree: Tree): ParamTarget[] {
+  return linkTargets(tree).filter((p) => tree.get(p.path)?.type === "float");
 }

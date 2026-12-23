@@ -341,5 +341,7 @@ export const enPrefs = {
   "prefs.target.band": "{block} {name} Hz",
   "prefs.target.onOff": "on/off",
   "prefs.target.owner": "{owner} {what}",
+  "prefs.target.groupGlobal": "Global",
+  "prefs.target.groupPreset": "Preset",
   "prefs.target.presetController": "Preset {name}",
 } as const;

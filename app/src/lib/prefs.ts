@@ -29,6 +29,10 @@ export const saveLastUnitHasWifi = (has: boolean) => set("stomp.lastUnitWifi", h
 export const loadSummaryShown = (): boolean => get("stomp.presetSummary") !== "hidden";
 export const saveSummaryShown = (on: boolean) => set("stomp.presetSummary", on ? "shown" : "hidden");
 
+/** The bottom bar shrunk to one row on small screens, to leave more room for the chain and the editor. */
+export const loadBarSmall = (): boolean => get("stomp.bottomBar") === "small";
+export const saveBarSmall = (on: boolean) => set("stomp.bottomBar", on ? "small" : "full");
+
 /** Live mode: tapping a chain block switches it on or off. Off unless the user turns it on. */
 export const loadLiveBlockToggle = (): boolean => get("stomp.liveBlockToggle") === "on";
 export const saveLiveBlockToggle = (on: boolean) => set("stomp.liveBlockToggle", on ? "on" : "off");

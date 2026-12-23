@@ -16,6 +16,8 @@ export const csChrome: Record<keyof typeof enChrome, string> = {
   "chrome.bar.demo": "Demo",
   "chrome.bar.demoTip": "Demo (simulátor)",
   "chrome.bar.tuner": "Ladička",
+  "chrome.bar.shrink": "Zmenšit lištu",
+  "chrome.bar.expand": "Zobrazit celou lištu",
   "chrome.bar.transportTip": "{label}: {state}. {detail}",
   "chrome.transport.state.active": "používá se",
   "chrome.transport.state.available": "dostupné",

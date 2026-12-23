@@ -16,6 +16,8 @@ export const deChrome: Record<keyof typeof enChrome, string> = {
   "chrome.bar.demo": "Demo",
   "chrome.bar.demoTip": "Demo (Simulator)",
   "chrome.bar.tuner": "Tuner",
+  "chrome.bar.shrink": "Leiste verkleinern",
+  "chrome.bar.expand": "Ganze Leiste zeigen",
   "chrome.bar.transportTip": "{label}: {state}. {detail}",
   "chrome.transport.state.active": "in Gebrauch",
   "chrome.transport.state.available": "verfügbar",

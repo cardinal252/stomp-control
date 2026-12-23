@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fx from "../../public/tree.json";
 import { Tree } from "./model";
-import { bridgeTargets, controllerForCc, controllers, linkTargets, midiMap, midiTargetName, presetSlotName } from "./midimap";
+import { bridgeTargets, controllerForCc, controllers, groupTargets, linkTargets, midiMap, midiTargetName, presetSlotName } from "./midimap";
 
 const tree = () => new Tree(fx.nodes as any);
 
@@ -37,11 +37,11 @@ describe("MIDI map edge cases", () => {
       ["root\\app\\mod\\fold\\depth", {}],
       ["root\\app\\mod\\other\\depth", {}],
     ]);
-    expect(midiTargetName(t, "root\\app\\mod\\fold\\rate")).toBe("Folder One Speed");
-    expect(midiTargetName(t, "root\\app\\mod\\fold\\depth")).toBe("Folder One depth");
-    expect(midiTargetName(t, "root\\app\\mod\\other\\depth")).toBe("Other depth");
-    expect(midiTargetName(t, "root\\app\\mod\\fold\\on_off")).toBe("Folder One on/off");
-    expect(midiTargetName(t, "root\\app\\mod\\gone\\max_level")).toBe("Gone Max level"); // neither node exists
+    expect(midiTargetName(t, "root\\app\\mod\\fold\\rate")).toBe("Mod · Folder One Speed");
+    expect(midiTargetName(t, "root\\app\\mod\\fold\\depth")).toBe("Mod · Folder One depth");
+    expect(midiTargetName(t, "root\\app\\mod\\other\\depth")).toBe("Mod · Other depth");
+    expect(midiTargetName(t, "root\\app\\mod\\fold\\on_off")).toBe("Mod · Folder One on/off");
+    expect(midiTargetName(t, "root\\app\\mod\\gone\\max_level")).toBe("Mod · Gone Max level"); // neither node exists
   });
   it("uses the node description, or the raw path, outside the app tree", () => {
     const t = tiny([["root\\x", { desc: "Ex" }]]);
@@ -84,14 +84,36 @@ describe("controllers", () => {
   it("names reverb, delay and EQ parameters and offers floats only", () => {
     const labels = linkTargets(tree()).map((x) => x.label);
     for (const l of ["Reverb Dry-Wet", "Delay Dry-Wet", "Delay Feedback"]) expect(labels, l).toContain(l);
-    expect(labels.filter((l) => /^EQ \d.*k? Hz$/.test(l) && !l.startsWith("EQ 2 "))).toHaveLength(8);
-    expect(labels.filter((l) => /^EQ 2 .* Hz$/.test(l))).toHaveLength(8);
+    expect(labels.filter((l) => /^Graphic EQ \d.*k? Hz$/.test(l) && !l.startsWith("Graphic EQ 2 "))).toHaveLength(8);
+    expect(labels.filter((l) => /^Graphic EQ 2 .* Hz$/.test(l))).toHaveLength(8);
     expect(labels).toContain("Delay 2 Feedback");
     expect(linkTargets(tree()).every((x) => !x.path.includes("\\_") && !/\\ctl\d/.test(x.path) && true)).toBe(true);
     expect(linkTargets(tree()).map((x) => x.label)).toContain("Noise Gate on/off");
   });
+  it("never gives two parameters the same name, and keeps the Global EQ apart from the EQ blocks", () => {
+    const all = bridgeTargets(tree());
+    const labels = all.map((x) => x.label);
+    expect(labels.filter((l, i) => labels.indexOf(l) !== i)).toEqual([]);
+    const at = (path: string) => all.find((x) => x.path === `root\\app\\${path}`);
+    expect(at("output\\global_eq\\eq_par\\band_0")).toMatchObject({ label: "Global EQ Band 1", group: "Global EQ" });
+    expect(at("parametric_eq\\eq_par\\band_0")).toMatchObject({ label: "Parametric EQ Band 1", group: "Parametric EQ" });
+    expect(at("eq\\on_off")).toMatchObject({ label: "Graphic EQ on/off", group: "Graphic EQ" });
+    expect(at("delay2\\dlytime\\rawdata")).toMatchObject({ label: "Delay 2 Time", group: "Delay 2" });
+    expect(at("mod_pre\\on_off")).toMatchObject({ label: "Mod Pre (Chorus) on/off", group: "Mod Pre (Chorus)" });
+    expect(at("exp\\wfolder\\pos")).toMatchObject({ label: "Wah Position", group: "Expression" });
+    expect(at("output\\pst\\level")).toMatchObject({ label: "Preset level", group: "Preset" });
+  });
+  it("lists Global, Global EQ and Preset before the blocks, each block's own switch first", () => {
+    const groups = groupTargets(bridgeTargets(tree()));
+    expect(groups.slice(0, 3).map((g) => g.group)).toEqual(["Global", "Global EQ", "Preset"]);
+    const names = groups.slice(3).map((g) => g.group);
+    expect(names).toEqual([...new Set(names)].sort((a, b) => a.localeCompare(b)));
+    const eq = groups.find((g) => g.group === "Graphic EQ")!.items.map((x) => x.label);
+    expect(eq[0]).toBe("Graphic EQ on/off");
+    expect(eq.indexOf("Graphic EQ 100 Hz")).toBeLessThan(eq.indexOf("Graphic EQ 1.60k Hz"));
+  });
   it("offers the global tuner switch to the live bridge only, and only when the pedal has it", () => {
-    expect(bridgeTargets(tree())[0]).toEqual({ path: "root\\settings\\tuner\\on_off", label: "Tuner on/off (global)" });
+    expect(bridgeTargets(tree())[0]).toEqual({ path: "root\\settings\\tuner\\on_off", label: "Tuner on/off (global)", group: "Global" });
     expect(linkTargets(tree()).some((x) => x.path.includes("tuner"))).toBe(false);
     expect(bridgeTargets(tree()).length).toBe(linkTargets(tree()).length + 1);
   });

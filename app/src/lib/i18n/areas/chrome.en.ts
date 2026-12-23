@@ -15,6 +15,8 @@ export const enChrome = {
   "chrome.bar.demo": "Demo",
   "chrome.bar.demoTip": "Demo (simulator)",
   "chrome.bar.tuner": "Tuner",
+  "chrome.bar.shrink": "Shrink the bar",
+  "chrome.bar.expand": "Show the full bar",
   "chrome.bar.transportTip": "{label}: {state}. {detail}",
   "chrome.transport.state.active": "in use",
   "chrome.transport.state.available": "available",

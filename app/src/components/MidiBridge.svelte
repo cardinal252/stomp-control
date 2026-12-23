@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { pedals, store } from "../lib/store.svelte";
   import { bluetoothMidiKind, bridgePorts, inTauri, openBluetoothMidi, type BluetoothMidi } from "../lib/api";
-  import { bridgeTargets } from "../lib/midimap";
+  import { bridgeTargets, groupTargets } from "../lib/midimap";
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
   import { BRIDGE_KINDS, DEFAULT_UNIT, isBridgeKind, type BridgeKind } from "../lib/prefs";
@@ -135,10 +135,14 @@
             <optgroup label={t("prefs.bridge.viewActions")}>
               {#each VIEW_ACTIONS as a (a)}<option value={`view:${a}`}>{t(`prefs.bridge.view.${a}`)}</option>{/each}
             </optgroup>
-            <optgroup label={t("prefs.bridge.parameters")}>
-              {#if r.target && !act && !view && !targets.some((x) => x.path === r.target)}<option value={r.target}>{label(targets, r.target)}</option>{/if}
-              {#each targets as p (p.path)}<option value={p.path}>{p.label}</option>{/each}
-            </optgroup>
+            {#if r.target && !act && !view && !targets.some((x) => x.path === r.target)}
+              <optgroup label={t("prefs.bridge.parameters")}><option value={r.target}>{label(targets, r.target)}</option></optgroup>
+            {/if}
+            {#each groupTargets(targets) as g (g.group)}
+              <optgroup label={g.group}>
+                {#each g.items as p (p.path)}<option value={p.path}>{p.label}</option>{/each}
+              </optgroup>
+            {/each}
           </select>
           {#if act}
             {#if act.n !== null}

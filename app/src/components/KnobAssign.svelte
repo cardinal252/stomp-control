@@ -1,9 +1,10 @@
 <script lang="ts">
   import { store } from "../lib/store.svelte";
   import { assignableParams, liveKnobs } from "../lib/live";
+  import { groupTargets } from "../lib/midimap";
   import { t } from "../lib/i18n.svelte";
   const knobs = $derived.by(() => { void store.rev; return store.tree ? liveKnobs(store.tree) : []; });
-  const params = $derived.by(() => { void store.rev; return store.tree ? assignableParams(store.tree) : []; });
+  const params = $derived.by(() => { void store.rev; return store.tree ? groupTargets(assignableParams(store.tree)) : []; });
   const canEdit = $derived(store.devMode && store.editing);
 </script>
 
@@ -17,7 +18,7 @@
           <select aria-label={t("prefs.knobs.aria", { n: k.n })} data-testid="knob-select" disabled={!canEdit} value={k.assigned ? k.node?.path : ""}
             onchange={(e) => store.assignKnob(k.n, e.currentTarget.value)}>
             <option value="">{k.assigned ? t("prefs.knobs.default") : k.node ? t("prefs.knobs.defaultNamed", { block: k.block, param: k.node.desc }) : t("prefs.knobs.defaultNone")}</option>
-            {#each params as p (p.path)}<option value={p.path}>{p.label}</option>{/each}
+            {#each params as g (g.group)}<optgroup label={g.group}>{#each g.items as p (p.path)}<option value={p.path}>{p.label}</option>{/each}</optgroup>{/each}
           </select>
         </div>
       {/each}

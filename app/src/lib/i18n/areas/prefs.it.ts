@@ -342,5 +342,7 @@ export const itPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.target.band": "{block} {name} Hz",
   "prefs.target.onOff": "on/off",
   "prefs.target.owner": "{owner} {what}",
+  "prefs.target.groupGlobal": "Globale",
+  "prefs.target.groupPreset": "Preset",
   "prefs.target.presetController": "Preset {name}",
 };
