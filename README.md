@@ -42,6 +42,13 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.5
+
+- **Faces view zooms properly on iPad:** a plate's lettering now scales with the plate, so labels no longer overlap and knobs stay on it ([guide](docs/guide/editing.md)). Checked on an iPad simulator, not yet on a real iPad.
+- Zooming in Faces view keeps the current block in the middle.
+- **Shrink the bottom bar** on a phone or a narrow window to one row with the tempo, Tap, the connection, the tuner and the padlock ([guide](docs/guide/editing.md)). Browser demo only so far.
+- **MIDI parameters are grouped by block and each has its own name**, so the Global EQ and paired blocks can be told apart; existing rules are unchanged ([guide](docs/guide/settings-midi.md)). Browser demo only so far.
+
 ## New in 1.0.4
 
 - **Stomp view in Live:** every block as a small pedal, lit when it is on and grey when it is bypassed. With **Tap blocks** on, a tap switches it ([guide](docs/guide/live-and-tuner.md)). Browser demo only so far.
