@@ -11,7 +11,13 @@
   let query = $state("");
   const shown = $derived(options.filter((o) => o.toLowerCase().includes(query.trim().toLowerCase())));
   let search = $state<HTMLInputElement>();
-  $effect(() => { if (open) search?.focus(); });
+  let pop = $state<HTMLElement>();
+  // The list itself takes the focus, not the search box: on a tablet that would bring up the on-screen keyboard over
+  // the list. Typing on a real keyboard still goes straight to the search.
+  $effect(() => { if (open) pop?.focus(); });
+  function typeToSearch(e: KeyboardEvent) {
+    if (e.target !== search && e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey) search?.focus();
+  }
   function close() { open = false; query = ""; }
   async function pick(name: string) {
     close();
@@ -29,7 +35,7 @@
 {#if open}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="backdrop" onclick={close}></div>
-  <div class="pop" role="dialog" aria-label={t("library.mrList", { name: node.desc })}>
+  <div class="pop" role="dialog" tabindex="-1" bind:this={pop} onkeydown={typeToSearch} aria-label={t("library.mrList", { name: node.desc })}>
     <div class="h">{node.desc}</div>
     <input type="search" placeholder={t("library.mrSearch")} aria-label={t("library.mrSearch")} bind:value={query} bind:this={search} />
     <div class="list" role="listbox" aria-label={node.desc}>
@@ -52,6 +58,7 @@
   .backdrop { position: fixed; inset: 0; z-index: 20; }
   .pop { position: fixed; z-index: 21; left: 50%; top: 14%; transform: translateX(-50%); width: min(380px, 94vw); padding: 12px; border-radius: 14px;
     background: var(--color-separator); border: 1px solid var(--color-track); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); }
+  .pop:focus { outline: none; }
   .h { font-size: 13px; font-weight: 600; margin: 0 2px 8px; }
   input { width: 100%; height: 36px; padding: 0 12px; border-radius: var(--radius-control); border: 0; background: var(--fill); color: var(--color-text); font: inherit; margin-bottom: 8px; }
   .list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; }

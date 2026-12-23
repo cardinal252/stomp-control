@@ -74,9 +74,13 @@ describe("Fader (EQ)", () => {
     const track = f.querySelector(".track") as HTMLElement;
     track.getBoundingClientRect = () => ({ top: 0, height: 280, left: 0, width: 40, right: 40, bottom: 280, x: 0, y: 0, toJSON() {} }) as DOMRect;
     const val = () => Number(f.getAttribute("aria-valuenow"));
+    const v0 = val();
     await ptr(f, "pointermove", { clientY: 10 }); // not dragging
     await ptr(f, "pointerdown", { clientY: 20 });
-    await waitFor(() => expect(val()).toBeGreaterThan(5));
+    expect(val()).toBe(v0); // pressed only: a hold must not move it
+    await ptr(f, "pointerup", { clientY: 20 });
+    await waitFor(() => expect(val()).toBeGreaterThan(5)); // a tap jumps when let go
+    await ptr(f, "pointerdown", { clientY: 20 });
     await ptr(f, "pointermove", { clientY: 260 });
     await waitFor(() => expect(val()).toBeLessThan(-5));
     await ptr(f, "pointerup");

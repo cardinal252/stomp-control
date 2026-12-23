@@ -10,7 +10,7 @@ Presets are listed on the left (search at the top) and the signal chain fills th
 
 Editing starts unlocked when you connect. The padlock at the bottom right locks it; while it is locked you can browse and look, but not change anything (the tuner still works, see [Live mode and the tuner](live-and-tuner.md#tuner)). Changes are written as you drag a control, and **Save** stores them in the preset on the pedal.
 
-The bar at the bottom shows the preset level and tempo and the connection. The volume, level and tempo numbers (including the master volume at the top) can each be edited in place: scroll the mouse wheel over it (hold Cmd or Ctrl for finer steps), or right-click it or press Enter to type a value (Up and Down step it, Cmd/Ctrl+Up and Down by a tenth, Enter keeps it, Esc cancels), and double-click it to reset it to its default. A big upward jump in output level is cut short and the app says so, and the tempo cannot be edited while an external MIDI clock drives it. The **USB**, **Wi-Fi** and **Bluetooth** icons show which connection is in use and whether the others were found, and clicking one switches to it. The demo shows them as "not checked". The tuning-fork icon beside the padlock opens the tuner.
+The bar at the bottom shows the preset level and tempo and the connection. The volume, level and tempo numbers (including the master volume at the top) can each be edited in place: scroll the mouse wheel over it (hold Cmd or Ctrl for finer steps), or right-click it, press and hold it, or press Enter to type a value (Up and Down step it, Cmd/Ctrl+Up and Down by a tenth, Enter keeps it, Esc cancels), and double-click it to reset it to its default. A big upward jump in output level is cut short and the app says so, and the tempo cannot be edited while an external MIDI clock drives it. The **USB**, **Wi-Fi** and **Bluetooth** icons show which connection is in use and whether the others were found, and clicking one switches to it. The demo shows them as "not checked". The tuning-fork icon beside the padlock opens the tuner.
 
 ![Bottom bar: preset level, tempo and the connection icons](../screenshots/bottom-bar.png)
 
@@ -19,6 +19,8 @@ The bar at the bottom shows the preset level and tempo and the connection. The v
 Parameters can be shown as dials, as above, as sliders, or on faceplates. Choose the control style on the Theme page in [Settings](settings-midi.md); it is kept on this computer only. Sliders:
 
 ![Desktop: preset list, signal chain and parameter sliders](../screenshots/main.png)
+
+**Typing a value.** Press and hold any dial, slider, fader or faceplate knob for half a second without moving, and its value opens for typing.
 
 **Faceplates** draw the amp and the effect blocks as the real thing: the Amp as a head and cab, the Compressor and other effects as pedals, the EQ as a graphic EQ with a slider per band, and so on. The knobs and sliders on them are the block's real parameters. Anything a faceplate doesn't draw (capture menus and the extra parameters) stays below it as dials. Faceplates print no numbers: double-click or right-click a knob or fader (or press Enter on it) to type its value while editing is on; with editing off the value shows for a moment, and hovering shows it.
 

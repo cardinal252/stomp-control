@@ -83,20 +83,36 @@
   }
 
   /**
-   * Clicking a block selects it (the editor opens at once). Clicking the selected block again closes the
+   * Clicking a block opens its parameters; a double-click only switches it on or off. Opening the editor from the
+   * full-screen chain shrinks and moves every tile, so there the open waits until the click cannot be the first half
+   * of a double-click (else the second half lands on another tile). With the editor already open nothing moves, so the
+   * selection changes at once, as it does from the keyboard. Clicking the selected block again closes the
    * editor, but only after a short wait: a second click or a double-click/double-tap within it cancels the
    * close, so toggling a block on or off never closes the editor.
    */
+  const OPEN_DELAY_MS = 300;
+  let opening: { path: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  function cancelOpen() { if (opening) clearTimeout(opening.timer); opening = null; }
+  onDestroy(cancelOpen);
   const CLOSE_DELAY_MS = 250;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
   function cancelClose() { clearTimeout(closeTimer); closeTimer = undefined; }
   // A pending close must not outlive the strip (it would close the next session's editor).
   onDestroy(cancelClose);
   const MASTER = "root\\app\\output";
-  function pick(path: string) {
+  function pick(path: string, e?: MouseEvent) {
     if (Date.now() - lastLift < 500) return; // the click that follows letting go of a lifted block
+    if (Date.now() - lastTouchToggle < 400) return; // the click that follows a double-tap
     if (closeTimer) { cancelClose(); return; } // the second click of a double-click
-    if (store.selected !== path) { store.select(path); return; }
+    const twice = opening?.path === path;
+    cancelOpen();
+    if (twice) return;
+    if (store.selected !== path) {
+      if (!e?.detail || store.selected !== null) { store.select(path); return; } // detail 0: a key press, not a pointer
+      const timer = setTimeout(() => { opening = null; if (slots.some((s) => s.path === path)) store.select(path); }, OPEN_DELAY_MS);
+      opening = { path, timer };
+      return;
+    }
     closeTimer = setTimeout(() => { closeTimer = undefined; store.closeEditor(); }, CLOSE_DELAY_MS);
   }
 
@@ -124,6 +140,7 @@
   const endDrag = () => { armed = false; dragFrom = null; over = null; overBlock = null; overLane = null; overWire = null; overBin = false; };
 
   function dragStart(e: DragEvent, i: number) {
+    cancelOpen();
     if (!store.requireEditing("rearrange effects")) return e.preventDefault();
     if (locked(i)) { store.notice = lockedMsg(); return e.preventDefault(); }
     if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); }
@@ -132,10 +149,11 @@
     dragFrom = i;
     setTimeout(() => { if (dragFrom === i) armed = true; }, 0);
   }
-  // A double-click (or a touch double-tap) on a tile toggles it; the first click only selects.
+  // A double-click (or a touch double-tap) on a tile toggles it.
   let lastTap = { slot: -1, at: 0 };
   let lastTouchToggle = 0;
   function toggleTile(i: number) {
+    cancelOpen();
     cancelClose();
     const p = slots[i]?.path;
     if (dragFrom !== null || !p) return;
@@ -241,6 +259,7 @@
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
   let menuOpenedAt = 0;
   function openMenu(x: number, y: number, slot: number) {
+    cancelOpen();
     cancelClose();
     menuOpenedAt = Date.now();
     menu = { x: Math.min(x, window.innerWidth - 200), y: Math.min(y, window.innerHeight - 190), slot };
@@ -396,7 +415,7 @@
           aria-pressed={store.selected === path} aria-label={n} aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Delete B Shift+Enter" title={t("editor.chain.blockTip")}
           draggable={store.editing && !locked(i)} ondragstart={(e) => dragStart(e, i)} ondragend={endDrag}
           oncontextmenu={(e) => ctxMenu(e, i)} onpointerdown={(e) => pressStart(e, i)} onpointercancel={pressEnd} onpointerleave={() => { if (!touch) pressEnd(); }}
-          onkeydown={(e) => key(e, i)} ondblclick={() => tileDblClick(i)} onpointerup={(e) => { pressEnd(); tilePointerUp(e, i); }} onclick={() => pick(path)}>
+          onkeydown={(e) => key(e, i)} ondblclick={() => tileDblClick(i)} onpointerup={(e) => { pressEnd(); tilePointerUp(e, i); }} onclick={(e) => pick(path, e)}>
           <span class="tile" style="width: {T}px; height: {T}px; border-radius: {Math.round(T * 0.26)}px">
             <svg width={Math.round(T * 0.42)} height={Math.round(T * 0.42)} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={blockIcon(n) ?? GENERIC_ICON} /></svg>
             <i class="led" class:on={state === true}></i>

@@ -25,9 +25,9 @@ const tiles = () => screen.getAllByTestId("picker-item") as HTMLButtonElement[];
 const key = (k: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key: k, ...init });
 
 describe("picker keyboard", () => {
-  it("focuses the search field; Down enters the grid; arrows move by one and by a row; edges clamp", async () => {
+  it("focuses the dialog, not the search field; Down enters the grid; arrows move by one and by a row; edges clamp", async () => {
     mount();
-    expect(document.activeElement).toBe(search());
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
     await key("ArrowDown");
     expect(document.activeElement).toBe(tiles()[0]);
     await key("ArrowLeft");
@@ -65,6 +65,13 @@ describe("picker keyboard", () => {
     await key("c", { altKey: true });
     await key("Enter");
     expect(document.activeElement).toBe(tiles()[0]);
+    await key("d");
+    expect(document.activeElement).toBe(search());
+  });
+  it("typing as soon as it opens goes to the search", async () => {
+    mount();
+    await key("d", { ctrlKey: true });
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
     await key("d");
     expect(document.activeElement).toBe(search());
   });

@@ -17,6 +17,7 @@ test.describe("chain tiles", () => {
   test("double-click toggles a block on and off without closing the editor", async ({ page }) => {
     const t = tiles(page).first();
     await t.click();
+    await expect(page.getByTestId("editor-dock")).toBeVisible();
     const before = await t.locator(".led").getAttribute("class");
     await t.dblclick();
     await expect(t.locator(".led")).not.toHaveClass(before!);

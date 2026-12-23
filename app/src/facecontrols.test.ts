@@ -123,7 +123,9 @@ describe("FaceFader", () => {
     await fireEvent.pointerUp(f, { pointerId: 1 });
     rect(f, 100);
     await fireEvent.pointerDown(f, { clientY: 35, pointerId: 1 });
+    await fireEvent.pointerUp(f, { clientY: 35, pointerId: 1 });
     await waitFor(() => expect(pos()).toBeCloseTo(0.75, 1));
+    await fireEvent.pointerDown(f, { clientY: 35, pointerId: 1 });
     await fireEvent.pointerMove(f, { clientY: -100, pointerId: 1 });
     await waitFor(() => expect(pos()).toBe(1));
     await fireEvent.pointerCancel(f, { pointerId: 1 });

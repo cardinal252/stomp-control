@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n.svelte";
   import Slider from "./Slider.svelte";
   import ValueEdit from "./ValueEdit.svelte";
+  let entry: ValueEdit | undefined = $state();
   const vol = $derived(store.tree?.get("root\\app\\output\\vol"));
   const tempo = $derived(store.tree?.get("root\\app\\output\\tempo_bpm"));
   const vtext = $derived.by(() => { void store.rev; return vol ? formatFloat(vol) : "–"; });
@@ -14,8 +15,8 @@
   <span class="tag">{t("chrome.master.tag")}</span>
   {#if vol}
     <span class="lbl">{t("chrome.master.volume")}</span>
-    <div class="ctl"><Slider node={vol} tone="neutral" label={t("chrome.bar.globalVolume")} /></div>
-    <span class="val"><ValueEdit node={vol} label={t("chrome.bar.globalVolume")} testid="master-volume" text={vtext} /></span>
+    <div class="ctl"><Slider node={vol} tone="neutral" onhold={() => entry?.begin()} label={t("chrome.bar.globalVolume")} /></div>
+    <span class="val"><ValueEdit bind:this={entry} node={vol} label={t("chrome.bar.globalVolume")} testid="master-volume" text={vtext} /></span>
   {/if}
   {#if tempo}
     <span class="lbl">{t("chrome.bar.tempo")}</span><span class="val t"><ValueEdit node={tempo} label={t("chrome.bar.globalTempo")} testid="master-tempo" text={ttext} /></span>

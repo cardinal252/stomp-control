@@ -8,6 +8,7 @@
   import { getPref, setPref } from "../lib/prefs";
   import { inTauri } from "../lib/api";
   import Dial from "./Dial.svelte";
+  import StompBoard from "./StompBoard.svelte";
   import PdfView from "./PdfView.svelte";
   import { t, tn } from "../lib/i18n.svelte";
 
@@ -39,6 +40,12 @@
   const SIZES = [16, 20, 24, 30, 38, 48, 60];
   let size = $state(Math.min(SIZES.length - 1, Math.max(0, Number(getPref("stomp.liveNotesSize")) || 2)));
   const bump = (d: number) => { size = Math.min(SIZES.length - 1, Math.max(0, size + d)); setPref("stomp.liveNotesSize", String(size)); };
+  /** The Stomp button: from the notes it goes to the board, otherwise it swaps the board and the controls. */
+  function toggleStomp() {
+    const on = notes || !store.liveStomp;
+    store.liveNotes = false;
+    store.setLiveStomp(on);
+  }
   let sheet: HTMLElement | undefined = $state();
   $effect(() => { void song?.at; if (sheet) sheet.scrollTop = 0; });
 
@@ -75,7 +82,7 @@
 <div class="live" data-testid="live-view">
   <header>
     <span class="status"><i></i>{t("editor.live.status", { name: store.name })}</span>
-    <span class="actions"><button type="button" class="pill-btn" aria-pressed={store.liveBlockToggle} data-testid="live-tap-blocks" onclick={() => store.setLiveBlockToggle(!store.liveBlockToggle)}>{t("editor.live.tapBlocks")}</button>{#if song}<button type="button" class="pill-btn" aria-pressed={notes} data-testid="live-notes-toggle" onclick={() => (store.liveNotes = !notes)}>{notes ? t("editor.live.controls") : t("editor.live.notes")}</button>{/if}<button type="button" class="pill-btn iconbtn" data-testid="live-tuner" aria-label={t("editor.live.tuner")} title={t("editor.live.tuner")} onclick={() => store.openTuner()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /></svg></button><button type="button" class="pill-btn primary" data-testid="live-done" onclick={() => store.exitLive()}>{t("editor.live.done")}</button></span>
+    <span class="actions"><button type="button" class="pill-btn" aria-pressed={store.liveBlockToggle} data-testid="live-tap-blocks" onclick={() => store.setLiveBlockToggle(!store.liveBlockToggle)}>{t("editor.live.tapBlocks")}</button><button type="button" class="pill-btn" aria-pressed={store.liveStomp && !notes} title={t("editor.live.stompTip")} data-testid="live-stomp" onclick={toggleStomp}>{t("editor.live.stomp")}</button>{#if song}<button type="button" class="pill-btn" aria-pressed={notes} data-testid="live-notes-toggle" onclick={() => (store.liveNotes = !notes)}>{notes ? t("editor.live.controls") : t("editor.live.notes")}</button>{/if}<button type="button" class="pill-btn iconbtn" data-testid="live-tuner" aria-label={t("editor.live.tuner")} title={t("editor.live.tuner")} onclick={() => store.openTuner()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /></svg></button><button type="button" class="pill-btn primary" data-testid="live-done" onclick={() => store.exitLive()}>{t("editor.live.done")}</button></span>
   </header>
   {#if midi}
     <div class="midi" role="group" aria-label={t("editor.live.midi")} data-testid="live-midi">
@@ -104,7 +111,7 @@
       <div class="sheet" bind:this={sheet} role="region" tabindex="0" aria-label={t("editor.live.notesRegion")} style:font-size="{SIZES[size]}px" data-testid="live-notes-text">{#if song.pdf}<PdfView id={song.pdf.id} name={song.pdf.name} />{#if song.note}<div class="pdfnote">{song.note}</div>{/if}{:else}{song.note || t("editor.live.noNotes")}{/if}</div>
     </main>
   {:else}
-  <main>
+  <main class:stompview={store.liveStomp}>
     <section aria-label={t("editor.live.activePreset")} class="preset">
       <div class="sub" data-testid="live-sub">{#if sw.banked}{@const bank = String(sw.bank + 1).padStart(2, "0")}{#if idx === undefined}{sw.letter ? t("editor.live.bankPreset", { bank, letter: sw.letter }) : t("editor.live.bank", { bank })}{:else}{sw.letter ? t("editor.live.bankPresetLabel", { bank, letter: sw.letter, label: presetLabel(idx) }) : t("editor.live.bankLabel", { bank, label: presetLabel(idx) })}{/if}{:else}{idx !== undefined ? t("editor.live.presetLabel", { label: presetLabel(idx, 1) }) : t("editor.live.presetBare")}{/if}</div>
       <div class="row">
@@ -118,6 +125,10 @@
       </div>
     </section>
 
+    {#if store.liveStomp}
+      {#if song?.title}<div class="sltitle songline" data-testid="live-stomp-song">{song.title}</div>{/if}
+      <StompBoard />
+    {:else}
     {#if store.setlists.lists.length}
       <label class="slpick" data-testid="live-sl-pick-wrap"><span>{t("editor.live.setlist")}</span>
         <select aria-label={t("editor.live.setlist")} data-testid="live-sl-pick" value={setlist?.id ?? ""} onchange={(e) => store.setActiveSetlist(e.currentTarget.value || null)}>
@@ -176,6 +187,7 @@
         {/if}
       {/each}
     </section>
+    {/if}
   </main>
   {/if}
 </div>
@@ -187,6 +199,8 @@
   .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
   .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-success); }
   .actions { display: flex; gap: 8px; }
+  .actions .pill-btn { white-space: nowrap; }
+  .actions [aria-pressed="true"] { background: var(--color-text-secondary); color: var(--color-bg); }
   .midi { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 20px; border-bottom: 1px solid var(--hairline); font-size: 13px; }
   .midi .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-track); }
   .midi .dot.on { background: var(--color-success); }
@@ -227,6 +241,11 @@
   .slmid { flex: 1; min-width: 0; text-align: center; }
   .sltitle { font-size: 26px; font-weight: 700; line-height: 1.15; }
   .slnote { flex: 1; text-align: center; font-size: 22px; font-weight: 600; min-height: 28px; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .stompview { padding: 14px 20px 16px; gap: 14px; }
+  .stompview h1 { font-size: clamp(26px, 3.6vw, 44px); }
+  .stompview .step { width: 52px; height: 52px; }
+  .stompview .row { margin-top: 0; }
+  .songline { text-align: center; }
   .notesview { gap: 14px; padding-top: 16px; }
   .nhead { flex: none; display: flex; align-items: center; gap: 12px; }
   .nhead .slhead { justify-content: center; font-size: 14px; }
@@ -247,6 +266,10 @@
   /* iPhone portrait: the A / B / C footswitches stay in one row (all three on screen at once), names under them wrap to two lines */
   @media (max-width: 599px) {
     header { padding: env(safe-area-inset-top) 12px 0; }
+    /* the buttons need the whole row: the connection keeps its dot only */
+    .status { font-size: 0; gap: 0; }
+    .actions { gap: 6px; }
+    .actions .pill-btn:not(.iconbtn) { padding: 0 10px; }
     main { padding: 16px 12px 12px; gap: 18px; }
     .row { gap: 10px; }
     .step { width: 52px; height: 52px; }

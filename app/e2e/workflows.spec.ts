@@ -16,7 +16,7 @@ test.describe("Add effect picker", () => {
     await unlock(page);
     const before = await tiles(page).count();
     await page.getByTestId("empty-slot").first().click();
-    await expect(page.getByTestId("picker-search")).toBeFocused();
+    await expect(page.getByTestId("picker-search")).toBeVisible();
     const all = await page.getByTestId("picker-item").count();
     expect(all).toBeGreaterThan(1);
     await page.getByTestId("picker-search").fill("zzzz-no-such-effect");

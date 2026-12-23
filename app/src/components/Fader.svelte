@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store } from "../lib/store.svelte";
   import ValueEdit from "./ValueEdit.svelte";
+  import { LongPress } from "../lib/longpress";
   import { isEditable, sliderPos, valueFromPos, type Node } from "../lib/model";
   let { node, tone = "accent" }: { node: Node; tone?: "accent" | "neutral" } = $props();
   const H = 280;
@@ -18,6 +19,9 @@
   const def = $derived(typeof node.meta.def === "number" ? node.meta.def : 0);
   let track: HTMLDivElement;
   let dragging = false;
+  let entry: ValueEdit | undefined = $state();
+  // The fader jumps to a tap when it is let go, not when it is pressed, so holding it to type leaves the level alone.
+  const press = new LongPress(() => { dragging = false; entry?.begin(); }, (e) => fromPointer(e));
 
   const set = (v: number) => store.setValue(node.path, Math.min(max, Math.max(min, Number(v.toFixed(2)))));
   const reset = () => { if (live) set(def); };
@@ -40,18 +44,18 @@
   function down(e: PointerEvent) {
     if (!live) return;
     dragging = true;
+    press.start(e);
     try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } catch { /* best-effort pointer capture; jsdom throws when no active pointer */ }
-    fromPointer(e);
   }
-  const move = (e: PointerEvent) => { if (dragging) fromPointer(e); };
+  const move = (e: PointerEvent) => { if (dragging && press.dragging) fromPointer(e); };
   const up = () => { dragging = false; };
 </script>
 
 <div class="fader" class:neutral={tone === "neutral"}>
-  <span class="val" class:zero={value === 0}><ValueEdit {node} label={node.desc} testid="fader-value" text={fmt(value)} /></span>
+  <span class="val" class:zero={value === 0}><ValueEdit bind:this={entry} {node} label={node.desc} testid="fader-value" text={fmt(value)} /></span>
   <div class="hit" role="slider" tabindex={live ? 0 : -1} aria-orientation="vertical" aria-label={node.desc} aria-valuemin={min} aria-valuemax={max}
     aria-valuenow={value} aria-valuetext={text} aria-disabled={!live} data-testid="fader" data-path={node.path}
-    onkeydown={onKey} ondblclick={reset} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+    onkeydown={onKey} ondblclick={reset} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} oncontextmenu={(e) => press.menu(e)}>
     <div class="track" bind:this={track} style:height="{H}px">
       <div class="rail"></div>
       <div class="zero"></div>
@@ -67,7 +71,7 @@
   .fader.neutral { --on: var(--color-text-secondary); }
   .val { font-size: 12px; font-variant-numeric: tabular-nums; }
   .val.zero { color: var(--muted); }
-  .hit { width: var(--size-touch); touch-action: none; cursor: ns-resize; border-radius: var(--radius-control); }
+  .hit { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; width: var(--size-touch); touch-action: none; cursor: ns-resize; border-radius: var(--radius-control); }
   .hit[aria-disabled="true"] { cursor: default; }
   .track { position: relative; width: 100%; }
   .rail { position: absolute; left: 20px; width: 4px; top: 0; bottom: 0; border-radius: 2px; background: var(--color-track); }

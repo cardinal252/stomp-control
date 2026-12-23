@@ -8,6 +8,7 @@
   import EnumControl from "./EnumControl.svelte";
   import ModelRow from "./ModelRow.svelte";
   let { node, label }: { node: Node; label?: string } = $props();
+  let entry: ValueEdit | undefined = $state();
   const text = $derived.by(() => { void store.rev; return node.value == null || node.value === "" ? "–" : String(node.value); });
   const shown = $derived.by(() => { void store.rev; return formatFloat(node); });
   const dial = $derived(node.type === "float" && store.controlStyle !== "sliders");
@@ -21,8 +22,8 @@
   <div class="prow" data-testid="param" data-path={node.path}>
     <span class="lbl">{label ?? node.desc}</span>
     {#if node.type === "float"}
-      <div class="ctl"><Slider {node} {label} /></div>
-      <span class="val"><ValueEdit {node} label={label ?? node.desc} testid="param-value" text={shown} /></span>
+      <div class="ctl"><Slider {node} {label} onhold={() => entry?.begin()} /></div>
+      <span class="val"><ValueEdit bind:this={entry} {node} label={label ?? node.desc} testid="param-value" text={shown} /></span>
     {:else if node.type === "enum"}
       <EnumControl {node} {label} />
     {:else if node.type === "action"}
