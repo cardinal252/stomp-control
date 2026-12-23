@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.4 - 2026-12-23
+
 ### Added
 - **Press and hold to type a value** ([guide](docs/guide/editing.md)): holding a dial, slider, fader, faceplate knob or a value for half a second without moving opens its typing box. The hold itself never changes the value.
 - **Stomp view in Live** ([guide](docs/guide/live-and-tuner.md)): the **Stomp** button swaps the controls for a board of small faceplates, lit when a block is on and dimmed when it is bypassed. With **Tap blocks** on, tapping one switches it.

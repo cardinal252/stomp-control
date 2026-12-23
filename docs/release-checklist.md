@@ -28,6 +28,8 @@ and the factory reset stay hidden: if those two show with Development features o
 ## Parameters and presets (allowed on hardware)
 - [ ] Turn a block on and off (double-click a tile, or `B`); the pedal follows
 - [ ] Move one dial or slider; the pedal follows and the value sticks after a refresh
+- [ ] New in 1.0.4, unverified: press and hold a dial, a slider and a fader for half a second: the typing box opens and the pedal's value does not change until Enter. On an iPad the on-screen keyboard comes up when the finger lifts
+- [ ] New in 1.0.4, unverified: a double-click on a grid tile only switches the block; a single click opens its parameters
 - [ ] Global volume and tempo change; Tap tempo sets a sensible BPM
 - [ ] Undo and redo after a few edits put the values back on the pedal (several values go out as one batched frame; undo, A/B and EQ resets have not been tried on a pedal)
 - [ ] Hide or minimise the window for a minute and bring it back: the values refresh and nothing is lost (the poll pauses while hidden)
@@ -80,6 +82,8 @@ and the factory reset stay hidden: if those two show with Development features o
 
 ## Live view
 - [ ] Enter Live: editing locks; F1-F4 dials show amp Low, Mid, Treble, Gain and follow the pedal's knobs (about 5 Hz)
+- [ ] New in 1.0.4, unverified: **Stomp** shows a card per block, lit or dimmed as on the pedal, and follows a block switched on the pedal; with **Tap blocks** on, a tap switches that block only. On an iPad, note how long the board takes to open
+- [ ] New in 1.0.4, unverified: **Choose** hides a block in this preset only; the choice is back after switching presets and after reconnecting, and choosing never switches a block on the pedal
 - [ ] Done / Esc leaves Live and restores the padlock as it was; with unsaved edits, switching preset warns "Unsaved edits will be lost"
 
 ## Bluetooth (repeat briefly)
