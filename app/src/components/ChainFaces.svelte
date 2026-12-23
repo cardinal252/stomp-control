@@ -73,6 +73,19 @@
     return { update: measure, destroy: () => { cancelAnimationFrame(raf); ro?.disconnect(); } };
   }
 
+  /**
+   * Draws a plate at the zoom size: the plate itself is scaled with a transform and its frame takes the scaled size.
+   * Not CSS `zoom`: WebKit on iPad leaves text at full size there, so the lettering and knobs run off the plate.
+   */
+  function scaled(frame: HTMLElement, z: number) {
+    const art = frame.firstElementChild as HTMLElement;
+    const measure = () => { frame.style.width = `${art.offsetWidth * z}px`; frame.style.height = `${art.offsetHeight * z}px`; };
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(art);
+    measure();
+    return { update: (next: number) => { z = next; measure(); }, destroy: () => ro?.disconnect() };
+  }
+
   // Zoom: plates are drawn at 75 % of their full size; the buttons (or ctrl + wheel, or MIDI) step through `FACES_ZOOM`.
   // The step is kept in the store, so a MIDI rule can zoom too.
   const zi = $derived(store.facesZoom);
@@ -117,6 +130,14 @@
     seenStep = s.seq;
     untrack(() => go(cur + s.by));
   });
+  // Zooming changes every column's width, so bring the current plate back to the middle.
+  let seenZoom = store.facesZoom;
+  $effect(() => {
+    if (zi === seenZoom) return;
+    seenZoom = zi;
+    const at = untrack(() => cur);
+    void tick().then(() => go(at, false));
+  });
   // Start on the selected block (or the first), and follow a selection made elsewhere.
   $effect(() => {
     const i = store.selected ? colOf(store.selected) : -1;
@@ -152,9 +173,9 @@
               <div class="col" data-plate={p.path}>
                 <div class="row">
                 {#if c.length > 1}<i class="stub" aria-hidden="true"></i>{/if}
-                <div class="art" style="zoom: var(--z)">
+                <div class="frame" use:scaled={scale}><div class="art">
                   <BlockFace face={f} power={p.shown} name={p.name} cat={p.cat} on={p.on === true} />
-                </div>
+                </div></div>
                 {#if c.length > 1}<i class="stub" aria-hidden="true"></i>{/if}
                 </div>
                 <div class="cap">
@@ -165,7 +186,7 @@
                 {#if d}
                   <div class="dual" data-testid="face-dual">
                     <div class="dualhead"><PowerSwitch path={d.power} on={d.on} name="Dual Amp" /><b>Dual Amp</b>{#if !d.on}<span>{t("editor.faces.off")}</span>{/if}</div>
-                    {#if d.on && d.second}<div class="art" style="zoom: var(--z)"><Faceplate face={d.second} power={d.power} on={true} testid="faceplate-2" /></div>{/if}
+                    {#if d.on && d.second}<div class="frame" use:scaled={scale}><div class="art"><Faceplate face={d.second} power={d.power} on={true} testid="faceplate-2" /></div></div>{/if}
                   </div>
                 {/if}
               </div>
@@ -216,6 +237,8 @@
   .bus.out { right: -20px; }
   .col { display: flex; flex-direction: column; align-items: center; gap: 12px; opacity: 0.6; transition: opacity 0.2s; }
   .slot.cur .col { opacity: 1; }
+  .frame { position: relative; flex: none; }
+  .art { position: absolute; top: 0; left: 0; width: max-content; transform: scale(var(--z)); transform-origin: 0 0; }
   .cap { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; align-items: center; font-size: 12px; color: var(--color-text-secondary); max-width: 300px; }
   /* "On" and "Bypassed" take the same room, so switching a block never changes its column's width */
   .state { display: inline-block; min-width: 8ch; text-align: center; }

@@ -9,6 +9,8 @@
 - **MIDI parameters are grouped by block** in the MIDI bridge, *Assign a CC to a parameter* and the Live knobs ([guide](docs/guide/settings-midi.md)): Global, Global EQ and Preset first, then each block.
 
 ### Fixed
+- **Faces view on iPad**: zooming now scales a plate's lettering along with the plate. Before, the text kept its full size, so labels overlapped and knobs ran off the edge.
+- Zooming in Faces view keeps the current block in the middle.
 - The **Global EQ**'s bands had the same names as the Parametric EQ block's in the MIDI lists, and so did many parameters of blocks that come in pairs (both delays, reverbs and mod engines). Every parameter now has its own name. Existing rules and assignments are unchanged: only the names were wrong.
 
 ### Unverified

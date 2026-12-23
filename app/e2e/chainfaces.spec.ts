@@ -42,3 +42,44 @@ test("zoom steps from 75 % and Open panel selects the block", async ({ page }) =
   await page.getByTestId("face-open").first().click();
   await expect(page.getByTestId("block-title")).toBeVisible();
 });
+
+test("zooming scales the whole plate, lettering included, and the strip makes room for it", async ({ page }) => {
+  await page.getByRole("button", { name: "Faces", exact: true }).click();
+  const plate = page.locator("[data-plate]").first();
+  // Ratios to the plate's width: they must not change with the zoom. `zoom` is not used, because iPad WebKit does not
+  // apply it to text (desktop engines do, so only its absence can be checked here).
+  const read = () => plate.evaluate((el) => {
+    const frame = el.querySelector(".frame")!, art = frame.firstElementChild as HTMLElement;
+    const f = frame.getBoundingClientRect(), a = art.getBoundingClientRect();
+    const words = [...art.querySelectorAll("*")].filter((e) => e.childElementCount === 0 && e.textContent?.trim());
+    return { width: a.width, frame: [f.width, f.height], art: [a.width, a.height], words: words.map((e) => e.getBoundingClientRect().width / a.width), zoom: getComputedStyle(art).zoom };
+  });
+  const at75 = await read();
+  await page.getByTestId("zoom-out").click();
+  await page.getByTestId("zoom-out").click();
+  await expect(page.getByTestId("zoom-level")).toHaveText("50%");
+  const at50 = await read();
+  expect(at50.width / at75.width).toBeCloseTo(0.5 / 0.75, 2);
+  expect(at50.words.length).toBeGreaterThan(0);
+  at50.words.forEach((w, i) => expect(w).toBeCloseTo(at75.words[i], 2));
+  for (const r of [at75, at50]) {
+    expect(r.zoom).toBe("1");
+    r.frame.forEach((v, i) => expect(v).toBeCloseTo(r.art[i], 0));
+  }
+});
+
+test("zooming keeps the current plate in the middle", async ({ page }) => {
+  await page.getByRole("button", { name: "Faces", exact: true }).click();
+  const strip = page.getByTestId("face-strip"), chip = page.getByTestId("face-chip").filter({ hasText: "Amp" });
+  await chip.click();
+  const offCentre = () => strip.evaluate((s) => {
+    const a = s.getBoundingClientRect(), b = s.querySelector(".slot.cur")!.getBoundingClientRect();
+    return Math.abs(a.left + a.width / 2 - (b.left + b.width / 2));
+  });
+  await expect.poll(offCentre).toBeLessThan(3);
+  for (const id of ["zoom-out", "zoom-out", "zoom-in", "zoom-in", "zoom-in", "zoom-in", "zoom-in"]) {
+    await page.getByTestId(id).click();
+    await expect.poll(offCentre).toBeLessThan(3);
+    await expect(chip).toHaveAttribute("aria-current", "true");
+  }
+});
