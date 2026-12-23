@@ -1,15 +1,30 @@
 <script lang="ts">
   import { store } from "../lib/store.svelte";
   import { formatFloat, isEditable, sliderPos, valueFromPos, type Node } from "../lib/model";
-  let { node, tone = "accent", label }: { node: Node; tone?: "accent" | "neutral"; label?: string } = $props();
+  import { LongPress } from "../lib/longpress";
+  let { node, tone = "accent", label, onhold }: { node: Node; tone?: "accent" | "neutral"; label?: string;
+    /** Pressed and held without a drag: open the value beside the slider for typing. */
+    onhold?: () => void } = $props();
   const pos = $derived.by(() => { void store.rev; return sliderPos(node); });
   const text = $derived.by(() => { void store.rev; return formatFloat(node); });
   const live = $derived(store.editing && isEditable(node));
-  const onInput = (e: Event) => store.setValue(node.path, valueFromPos(node, Number((e.currentTarget as HTMLInputElement).value)));
+  let el: HTMLInputElement;
+  const send = (p: number) => store.setValue(node.path, valueFromPos(node, p));
+  const undraw = () => { el.value = String(pos); };
+  // The browser moves the thumb to the pointer as soon as it is pressed. That move is kept back until the press is a
+  // tap or a drag, so a hold leaves the value alone.
+  let early: number | null = null;
+  const press = new LongPress(() => { early = null; undraw(); onhold?.(); }, () => { if (early !== null) send(early); early = null; });
+  function onInput() {
+    if (press.pending) early = Number(el.value);
+    else if (press.held) undraw();
+    else send(Number(el.value));
+  }
+  function down(e: PointerEvent) { early = null; if (live && onhold) press.start(e); }
 </script>
 
-<input class="slider" class:neutral={tone === "neutral"} type="range" min="0" max="1" step="0.005" value={pos}
-  style:--pct="{pos * 100}%" disabled={!live} oninput={onInput}
+<input bind:this={el} class="slider" class:neutral={tone === "neutral"} type="range" min="0" max="1" step="0.005" value={pos}
+  style:--pct="{pos * 100}%" disabled={!live} oninput={onInput} onpointerdown={down} onpointercancel={undraw} oncontextmenu={(e) => press.menu(e)}
   aria-label={label ?? node.desc} aria-valuetext={text} data-testid="slider" />
 
 <style>

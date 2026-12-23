@@ -22,11 +22,14 @@ test("double-tap toggles a block and keeps the editor open", async ({ page }) =>
   const blk = tiles(page).first();
   const c = await centre(blk);
   const led = await blk.locator(".led").getAttribute("class");
-  await t.doubleTap(c.x, c.y);
-  await expect(blk.locator(".led")).not.toHaveClass(led!);
+  await t.tap(c.x, c.y);
   await expect(page.getByTestId("editor-dock")).toBeVisible();
   await page.waitForTimeout(700);
-  const c2 = await centre(blk);
+  const c2 = await centre(blk); // opening the editor moved the tile
+  await t.doubleTap(c2.x, c2.y);
+  await expect(blk.locator(".led")).not.toHaveClass(led!);
+  await page.waitForTimeout(700); // longer than a pending close would take
+  await expect(page.getByTestId("editor-dock")).toBeVisible();
   await t.doubleTap(c2.x, c2.y);
   await expect(blk.locator(".led")).toHaveClass(led!);
 });

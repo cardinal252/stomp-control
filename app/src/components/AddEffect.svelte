@@ -50,7 +50,8 @@
 
   let dlg: HTMLDivElement;
   let search: HTMLInputElement;
-  onMount(() => search.focus());
+  // The dialog takes the focus, not the search box, so a tablet does not bring up its keyboard over the list.
+  onMount(() => dlg.focus());
 
   const title = $derived(replace ? tr("editor.add.replaceSlot", { n: slot + 1 }) : wire === undefined ? tr("editor.add.toSlot", { n: slot + 1 }) : wire === 0 ? tr("editor.add.atStart") : wire >= 14 ? tr("editor.add.atEnd") : tr("editor.add.after", { n: wire }));
   const blockCategoryOfKind = (kind: string) => PICKER_GROUPS.find((g) => g.labels.some((l) => PICKER.find((p) => p.label === l)?.desc === kind))?.cat ?? "misc";
@@ -70,24 +71,27 @@
     if (e.key === "Escape") { onclose(); return; }
     const t = tiles();
     const i = t.indexOf(document.activeElement as HTMLButtonElement);
+    const typed = e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== " ";
     const move = (k: number) => { e.preventDefault(); t[Math.max(0, Math.min(t.length - 1, k))]?.focus(); };
     if (i < 0) {
-      // in the search field (or a chip): Down goes to the first tile
-      if (e.key === "ArrowDown" && document.activeElement === search) move(0);
+      // the dialog itself or the search field: Down goes to the first tile
+      const el = document.activeElement;
+      if (e.key === "ArrowDown" && (el === search || el === dlg)) move(0);
+      else if (typed && el !== search) search.focus(); // type to search
       return;
     }
     if (e.key === "ArrowRight") move(i + 1);
     else if (e.key === "ArrowLeft") move(i - 1);
     else if (e.key === "ArrowDown") move(i + cols);
     else if (e.key === "ArrowUp") { if (i < cols) { e.preventDefault(); search.focus(); } else move(i - cols); }
-    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== " ") search.focus(); // type to search
+    else if (typed) search.focus(); // type to search
   }
 </script>
 
 <svelte:window onkeydown={keydown} />
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="backdrop" onclick={onclose}></div>
-<div class="dlg" class:narrow={viewport.narrow} role="dialog" aria-label={replace ? tr("editor.add.dialogReplace") : tr("editor.add.dialogAdd")} bind:this={dlg}>
+<div class="dlg" class:narrow={viewport.narrow} role="dialog" tabindex="-1" aria-label={replace ? tr("editor.add.dialogReplace") : tr("editor.add.dialogAdd")} bind:this={dlg}>
   <div class="h"><h2>{title}</h2>
     <button type="button" class="x" aria-label={tr("editor.add.close")} data-testid="picker-close" onclick={onclose}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
@@ -139,6 +143,7 @@
 </div>
 
 <style>
+  .dlg:focus { outline: none; }
   .backdrop { position: fixed; inset: 0; z-index: 20; }
   .dlg { position: fixed; z-index: 21; left: 50%; top: 10%; transform: translateX(-50%); width: min(740px, 94vw); max-height: 80vh; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px;
     background: var(--color-separator); border: 1px solid var(--color-track); box-shadow: var(--shadow-popover, 0 14px 40px rgba(0, 0, 0, 0.6)); }

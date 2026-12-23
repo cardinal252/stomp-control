@@ -30,15 +30,17 @@
     document.addEventListener("visibilitychange", back);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", back); };
   });
+  let volumeEntry: ValueEdit | undefined = $state();
+  let levelEntry: ValueEdit | undefined = $state();
   const compact = $derived(!viewport.roomy);
 </script>
 
 <footer data-testid="bottom-bar">
   {#if compact && volume}
-    <div class="lvl"><span class="lbl">{t("chrome.bar.globalVolume")}</span><div class="ctl"><Slider node={volume} tone="neutral" /></div><span class="val"><ValueEdit node={volume} label={t("chrome.bar.globalVolume")} testid="global-volume" text={fmt(volume)} /></span></div>
+    <div class="lvl"><span class="lbl">{t("chrome.bar.globalVolume")}</span><div class="ctl"><Slider node={volume} tone="neutral" onhold={() => volumeEntry?.begin()} /></div><span class="val"><ValueEdit bind:this={volumeEntry} node={volume} label={t("chrome.bar.globalVolume")} testid="global-volume" text={fmt(volume)} /></span></div>
   {/if}
   {#if level}
-    <div class="lvl"><span class="lbl">{t("chrome.bar.presetLevel")}</span><div class="ctl"><Slider node={level} tone="neutral" /></div><span class="val"><ValueEdit node={level} label={t("chrome.bar.presetLevel")} testid="preset-level" text={fmt(level)} /></span></div>
+    <div class="lvl"><span class="lbl">{t("chrome.bar.presetLevel")}</span><div class="ctl"><Slider node={level} tone="neutral" onhold={() => levelEntry?.begin()} /></div><span class="val"><ValueEdit bind:this={levelEntry} node={level} label={t("chrome.bar.presetLevel")} testid="preset-level" text={fmt(level)} /></span></div>
   {/if}
   {#if compact && gtempo}
     <div class="tempo"><span class="lbl">{t("chrome.bar.tempo")}</span><span class="val t"><ValueEdit node={gtempo} label={t("chrome.bar.globalTempo")} testid="tempo" text={bpm(gtempo)} /></span><button type="button" class="pill-btn" data-testid="tap" onclick={() => store.tapTempo()}>{t("chrome.bar.tap")}</button></div>

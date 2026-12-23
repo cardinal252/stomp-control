@@ -4,7 +4,9 @@
   import { isStatus, settingLabel, settingOption } from "../lib/settings";
   import Slider from "./Slider.svelte";
   import EnumControl from "./EnumControl.svelte";
+  import ValueEdit from "./ValueEdit.svelte";
   let { node }: { node: Node } = $props();
+  let entry: ValueEdit | undefined = $state();
   const text = $derived.by(() => {
     void store.rev;
     if (node.type === "float") {
@@ -26,8 +28,8 @@
   {#if isStatus(node)}
     <span class="val" data-testid="status-value">{text}</span>
   {:else if node.type === "float"}
-    <div class="ctl"><Slider {node} /></div>
-    <span class="val">{text}</span>
+    <div class="ctl"><Slider {node} onhold={() => entry?.begin()} /></div>
+    <span class="val"><ValueEdit bind:this={entry} {node} label={name} testid="setting-value" {text} /></span>
   {:else}
     <EnumControl {node} label={name} />
   {/if}

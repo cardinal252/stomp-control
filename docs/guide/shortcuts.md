@@ -24,7 +24,7 @@ Back to the [guide index](README.md). On macOS use Cmd where this page says Ctrl
 |---|---|
 | Cmd/Ctrl-click, or Shift-click a range, on a preset | Start selecting presets to export (or press **Select** above the list). |
 | Mouse wheel over a volume, level or tempo number | Change it. Hold Cmd/Ctrl for finer steps. |
-| Enter (or right-click) on one of those numbers | Type a value. Up/Down step it, Cmd/Ctrl+Up/Down by a tenth, Enter keeps it, Esc cancels. |
+| Enter (or right-click, or press and hold) on one of those numbers | Type a value. Up/Down step it, Cmd/Ctrl+Up/Down by a tenth, Enter keeps it, Esc cancels. |
 | Double-click one of those numbers | Reset it to its default. |
 | Right-click, or the Menu key, on a Global EQ or Parametric EQ band | Reset the band's gain, or the whole band. |
 

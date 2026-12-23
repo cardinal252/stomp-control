@@ -3,6 +3,7 @@
   // drag up or down, arrow keys, Home/End; display only while editing is off.
   import { store } from "../lib/store.svelte";
   import ValueEdit from "./ValueEdit.svelte";
+  import { LongPress } from "../lib/longpress";
   import { formatFloat, isEditable, sliderPos, valueFromPos, type Node } from "../lib/model";
   type Look = "gold" | "gloss" | "dome" | "pedal" | "knurl" | "fluted" | "white" | "boss" | "treadle";
   let { node, legend, look, nums = "none", wrap = 88, body = 60, ends, under = false, labels }: {
@@ -19,6 +20,7 @@
   const angle = $derived(Math.round(-135 + 270 * pos));
   const set = (p: number) => store.setValue(node.path, valueFromPos(node, Math.min(1, Math.max(0, p))));
   let drag: { y: number; p: number } | null = null;
+  const press = new LongPress(() => { drag = null; reveal(); });
 
   function onKey(e: KeyboardEvent) {
     if (!live) return;
@@ -30,11 +32,12 @@
   function down(e: PointerEvent) {
     if (!live || e.button > 0) return;
     drag = { y: e.clientY, p: pos };
+    press.start(e);
     try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } catch { /* best-effort pointer capture; jsdom throws when no active pointer */ }
   }
-  function move(e: PointerEvent) { if (drag) set(drag.p + (drag.y - e.clientY) / (look === "treadle" ? 120 : 160)); }
+  function move(e: PointerEvent) { if (drag && press.dragging) set(drag.p + (drag.y - e.clientY) / (look === "treadle" ? 120 : 160)); }
   const up = () => { drag = null; };
-  // No value on the plate: double-click or right-click (or Enter) opens the typing box while editing, else shows the value for a moment.
+  // No value on the plate: double-click, right-click or press and hold (or Enter) opens the typing box while editing, else shows the value for a moment.
   let peek = $state<"edit" | "show" | null>(null);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
   function reveal(e?: Event) {
@@ -60,7 +63,7 @@
   <div class="ctl {look}" role="slider" tabindex={live ? 0 : -1} aria-label={node.desc} aria-valuemin={0} aria-valuemax={1}
     aria-valuenow={Number(pos.toFixed(3))} aria-valuetext={text} aria-disabled={!live} data-testid={look === "treadle" ? "face-treadle" : "face-knob"}
     style="--wrap:{wrap}px;--body:{body}px;--r:{R}px;--a:{angle}deg;--p:{pos}"
-    title={text} oncontextmenu={reveal} ondblclick={reveal}
+    title={text} oncontextmenu={(e) => { if (!press.menu(e)) reveal(e); }} ondblclick={reveal}
     onkeydown={(e) => { if (e.key === "Enter") reveal(e); else onKey(e); }} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
     {#if look === "treadle"}
       <span class="pos">{legend}</span>
@@ -72,7 +75,7 @@
       <div class="knob"><div class="cap"></div><i class="ptr"></i></div>
     {/if}
   </div>
-  {#if look !== "treadle" && peek}
+  {#if peek === "edit" || (look !== "treadle" && peek)}
     <span class="val" class:edit={peek === "edit"}>
       {#if peek === "edit"}<ValueEdit {node} label={node.desc} testid="face-knob-value" {text} autostart onclose={() => (peek = null)} />{:else}<span data-testid="face-knob-peek">{text}</span>{/if}
     </span>
@@ -83,7 +86,7 @@
   .col { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .col.treadle { align-self: stretch; flex: 1; }
   .legend { font: 800 11px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0.14em; color: var(--face-ink); white-space: nowrap; }
-  .ctl { position: relative; width: var(--wrap); height: var(--wrap); border-radius: 50%; touch-action: none; cursor: ns-resize; }
+  .ctl { position: relative; width: var(--wrap); height: var(--wrap); border-radius: 50%; touch-action: none; cursor: ns-resize; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .ctl[aria-disabled="true"] { cursor: default; }
   .ctl:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-accent) 60%, transparent); outline-offset: 2px; }
   .mark { position: absolute; left: 50%; top: 50%; width: 2px; height: 4px; margin: calc(var(--r) * -1) 0 0 -1px; transform-origin: 1px var(--r); background: var(--face-ink); border-radius: 1px; }

@@ -2,11 +2,12 @@
   import { onMount } from "svelte";
   import { t } from "../lib/i18n.svelte";
   import { store } from "../lib/store.svelte";
+  import { LongPress, afterPress } from "../lib/longpress";
   import { formatFloat, isEditable, type Node } from "../lib/model";
   import { defaultOf, externalClockActive, fieldText, limitRise, parseEntry, precision, stepValue, WheelAccumulator } from "../lib/valueedit";
   /**
    * The displayed value of a master/preset volume, level or tempo, editable in place: wheel over it (Cmd/Ctrl = finer),
-   * right-click or Enter to type (Up/Down, Cmd+Up/Down for a tenth; Enter commits, Escape cancels), double-click to reset.
+   * right-click, press and hold, or Enter to type (Up/Down, Cmd+Up/Down for a tenth; Enter commits, Escape cancels), double-click to reset.
    */
   let { node, label, testid, text, autostart = false, onclose }: {
     node: Node; label: string; testid: string; text: string;
@@ -30,10 +31,15 @@
     if (note) store.notice = note;
     store.setValue(node.path, value);
   };
-  const begin = () => {
+  /** Open the typing box (also called by the control beside the value, when it is pressed and held). */
+  export function begin() {
+    if (editing) return;
     if (!allowed(`change ${label.toLowerCase()}`)) return;
     draft = fieldText(node); error = ""; editing = true;
-  };
+  }
+  // The pressed text stays in the page (hidden) until the finger lifts: a touch whose element is gone never reports its end.
+  let keep = $state(false);
+  const press = new LongPress(() => { begin(); if (editing) { keep = true; afterPress(() => (keep = false)); } });
   const onWheel = (e: WheelEvent) => {
     if (editing || e.deltaY === 0) return;
     e.preventDefault(); // only while the pointer is over the value itself
@@ -73,7 +79,7 @@
       error = "";
     }
   };
-  const focusOnMount = (el: HTMLInputElement) => { el.focus(); el.select(); };
+  const focusOnMount = (el: HTMLInputElement) => afterPress(() => { el.focus(); el.select(); });
 </script>
 
 {#if editing}
@@ -83,17 +89,20 @@
       aria-label={t("editor.ctl.valueOf", { label })} aria-invalid={error ? "true" : undefined} data-testid={`${testid}-input`} />
     {#if error}<span class="err" role="alert" data-testid={`${testid}-error`}>{error}</span>{/if}
   </span>
-{:else}
-  <span class="ve" role="spinbutton" tabindex="0" aria-label={t("editor.ctl.valueOf", { label })} aria-valuetext={text}
+{/if}
+{#if !editing || keep}
+  <span class="ve" hidden={editing} role="spinbutton" tabindex="0" aria-label={t("editor.ctl.valueOf", { label })} aria-valuetext={text}
     aria-valuenow={current()} aria-valuemin={Number(node.meta.min ?? 0)} aria-valuemax={Number(node.meta.max ?? 1)}
     title={t("editor.ctl.valueTip")}
-    data-testid={testid} onwheel={onWheel} oncontextmenu={(e) => { e.preventDefault(); begin(); }}
+    data-testid={testid} onwheel={onWheel} onpointerdown={(e) => press.start(e)} oncontextmenu={(e) => { if (press.menu(e)) return; e.preventDefault(); begin(); }}
     ondblclick={reset} onkeydown={onKey}>{text}</span>
 {/if}
 
 <style>
   /* A value and its unit stay on one line (WebKit sized this box a few px short and broke "50.0 %"). */
   .ve { white-space: nowrap; font-variant-numeric: tabular-nums; cursor: ns-resize; border-radius: 4px; padding: 2px 4px; margin: -2px -4px; }
+  .ve { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .ve[hidden] { display: none; }
   .ve:focus-visible { outline: 2px solid var(--color-accent); }
   .wrap { position: relative; display: inline-block; }
   .field { width: 60px; font: inherit; font-variant-numeric: tabular-nums; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--color-accent); background: var(--color-surface); color: inherit; }

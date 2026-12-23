@@ -2070,11 +2070,11 @@ describe("Add effect window", () => {
     await fireEvent.click(od);
     expect(screen.queryByRole("dialog")).not.toBeNull();
   });
-  it("opens with the search focused; Down moves onto the tiles, arrows move across them, Esc closes", async () => {
+  it("opens with the dialog focused, not the search; Down moves onto the tiles, arrows move across them, Esc closes", async () => {
     const dlg = await open();
     const search = within(dlg).getByTestId("picker-search");
-    expect(document.activeElement).toBe(search);
-    await fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(dlg);
+    await fireEvent.keyDown(dlg, { key: "ArrowDown" });
     const tiles = within(dlg).getAllByTestId("picker-item");
     expect(document.activeElement).toBe(tiles[0]);
     await fireEvent.keyDown(tiles[0], { key: "ArrowRight" });

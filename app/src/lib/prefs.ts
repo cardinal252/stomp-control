@@ -33,6 +33,10 @@ export const saveSummaryShown = (on: boolean) => set("stomp.presetSummary", on ?
 export const loadLiveBlockToggle = (): boolean => get("stomp.liveBlockToggle") === "on";
 export const saveLiveBlockToggle = (on: boolean) => set("stomp.liveBlockToggle", on ? "on" : "off");
 
+/** Live mode shows the Stomp board (small faceplates, lit or dimmed) instead of the controls. */
+export const loadLiveStomp = (): boolean => get("stomp.liveView") === "stomp";
+export const saveLiveStomp = (on: boolean) => set("stomp.liveView", on ? "stomp" : "controls");
+
 export type TunerStyle = "needle" | "strobe";
 export const loadTunerStyle = (): TunerStyle => (get("stomp.tunerStyle") === "strobe" ? "strobe" : "needle");
 export const saveTunerStyle = (v: TunerStyle) => set("stomp.tunerStyle", v);

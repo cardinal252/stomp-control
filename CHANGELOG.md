@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+- **Press and hold to type a value** ([guide](docs/guide/editing.md)): holding a dial, slider, fader, faceplate knob or a value for half a second without moving opens its typing box. The hold itself never changes the value.
+- **Stomp view in Live** ([guide](docs/guide/live-and-tuner.md)): the **Stomp** button swaps the controls for a board of small faceplates, lit when a block is on and dimmed when it is bypassed. With **Tap blocks** on, tapping one switches it.
+
+### Changed
+- **Double-clicking a block in the grid only switches it on or off**; a single click opens its parameters. With no editor open, the click waits 0.3 s to be sure it is not a double-click, because opening the editor moves the tiles.
+- A tap on an EQ fader or slider track takes effect when it is let go, not when it is pressed.
+
+### Fixed
+- Choosing a capture or IR in a block, or adding or replacing an effect, no longer brings up the on-screen keyboard. Tap the search box for it; on a real keyboard, just start typing.
+
+### Unverified
+- All of the above is checked in desktop browsers (Chromium and WebKit) with demo data only, not on an iPad, an Android device or a real pedal.
+
 ## 1.0.3 - 2026-12-22
 
 ### Added

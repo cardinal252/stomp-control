@@ -3,6 +3,7 @@
   // display only while editing is off.
   import { store } from "../lib/store.svelte";
   import ValueEdit from "./ValueEdit.svelte";
+  import { LongPress } from "../lib/longpress";
   import { formatFloat, isEditable, sliderPos, valueFromPos, type Node } from "../lib/model";
   let { node, legend, look = "chrome", lit = false }: {
     node: Node; legend: string;
@@ -16,6 +17,8 @@
   const set = (p: number) => store.setValue(node.path, valueFromPos(node, Math.min(1, Math.max(0, p))));
   let slot: HTMLElement | undefined = $state();
   let dragging = false;
+  // As on the plain fader, a tap moves the cap on release, so a hold (which opens the typing box) does not.
+  const press = new LongPress(() => { dragging = false; reveal(); }, (e) => fromPointer(e));
   const fromPointer = (e: PointerEvent) => {
     const r = slot!.getBoundingClientRect();
     if (r.height > 0) set(1 - (e.clientY - r.top) / r.height);
@@ -23,12 +26,12 @@
   function down(e: PointerEvent) {
     if (!live || e.button > 0) return;
     dragging = true;
+    press.start(e);
     try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); } catch { /* best-effort pointer capture; jsdom throws when no active pointer */ }
-    fromPointer(e);
   }
-  const move = (e: PointerEvent) => { if (dragging) fromPointer(e); };
+  const move = (e: PointerEvent) => { if (dragging && press.dragging) fromPointer(e); };
   const up = () => { dragging = false; };
-  // No value on the plate: double-click or right-click (or Enter) opens the typing box while editing, else shows the value for a moment.
+  // No value on the plate: double-click, right-click or press and hold (or Enter) opens the typing box while editing, else shows the value for a moment.
   let peek = $state<"edit" | "show" | null>(null);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
   function reveal(e?: Event) {
@@ -57,7 +60,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="slot" bind:this={slot} role="slider" tabindex={live ? 0 : -1} aria-label={node.desc} aria-orientation="vertical" aria-valuemin={0} aria-valuemax={1}
     aria-valuenow={Number(pos.toFixed(3))} aria-valuetext={text} aria-disabled={!live} data-testid="face-fader" style="--p:{pos}"
-    title={text} oncontextmenu={reveal} ondblclick={reveal}
+    title={text} oncontextmenu={(e) => { if (!press.menu(e)) reveal(e); }} ondblclick={reveal}
     onkeydown={onKey} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
     <i class="rail"></i><i class="mid"></i><i class="cap"></i>
   </div>
@@ -68,7 +71,7 @@
   .fader { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 38px; }
   .val { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; padding: 3px 7px; border-radius: 8px; background: rgba(0,0,0,.8); color: var(--amp-cream); font: 600 10px/1 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
   .legend { font: 700 9px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .06em; }
-  .slot { position: relative; width: 38px; height: 150px; cursor: ns-resize; touch-action: none; user-select: none; }
+  .slot { position: relative; width: 38px; height: 150px; cursor: ns-resize; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .slot[aria-disabled="true"] { cursor: default; }
   .slot:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-accent) 60%, transparent); outline-offset: 2px; border-radius: 4px; }
   .rail { position: absolute; left: 50%; top: 0; bottom: 0; width: 6px; margin-left: -3px; border-radius: 3px; background: linear-gradient(90deg, rgba(0,0,0,.7), rgba(0,0,0,.4)); box-shadow: 0 1px 0 rgba(255,255,255,.25); }
