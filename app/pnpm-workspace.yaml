@@ -1,0 +1,7 @@
+# pnpm 11 reads project settings from this file, not from .npmrc.
+# The Tauri iOS "Build Rust Code" Xcode phase runs `pnpm tauri ios xcode-script`.
+# Without this, pnpm's verify-deps-before-run check auto-reinstalls node_modules
+# inside the build phase and aborts with no TTY
+# (ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY). CI installs deps with
+# --frozen-lockfile, so the pre-run verification is redundant here.
+verifyDepsBeforeRun: false
