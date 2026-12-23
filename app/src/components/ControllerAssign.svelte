@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { store } from "../lib/store.svelte";
-  import { controllers, linkTargets } from "../lib/midimap";
+  import { controllers, groupTargets, linkTargets } from "../lib/midimap";
   import { t } from "../lib/i18n.svelte";
   const list = $derived.by(() => { void store.rev; return store.tree ? controllers(store.tree) : []; });
-  const targets = $derived.by(() => { void store.rev; return store.tree ? linkTargets(store.tree) : []; });
+  const targets = $derived.by(() => { void store.rev; return store.tree ? groupTargets(linkTargets(store.tree)) : []; });
   let ctl = $state("");
   let slot = $state(1);
   let cc = $state(40);
@@ -47,7 +47,7 @@
         <label class="num ed">CC <input type="number" min="32" max="127" bind:value={cc} aria-label={t("prefs.bridge.ccAria")} data-testid="ctl-cc" disabled={!canEdit} /></label>
         <select aria-label={t("prefs.bridge.parameter")} data-testid="ctl-target" disabled={!canEdit} bind:value={target}>
           <option value="">{t("prefs.assign.none")}</option>
-          {#each targets as p (p.path)}<option value={p.path}>{p.label}</option>{/each}
+          {#each targets as g (g.group)}<optgroup label={g.group}>{#each g.items as p (p.path)}<option value={p.path}>{p.label}</option>{/each}</optgroup>{/each}
         </select>
       </div>
       <div class="row">

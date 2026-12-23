@@ -3,6 +3,7 @@ const NARROW = "(max-width: 899px)";
 const WIDE = "(min-width: 1200px)";
 const ROOMY = "(min-width: 1360px)";
 const PHONE = "(max-width: 599px)";
+const SHORT = "(max-height: 500px)";
 
 class Viewport {
   narrow = $state(false);
@@ -11,6 +12,8 @@ class Viewport {
   roomy = $state(false);
   /** Phone width (iPhone portrait): only used to tighten spacing; tablets and desktops never match. */
   phone = $state(false);
+  /** Little height (a phone on its side, which can be wider than `narrow`). */
+  short = $state(false);
   constructor() {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const n = window.matchMedia(NARROW);
@@ -23,6 +26,9 @@ class Viewport {
     const p = window.matchMedia(PHONE);
     this.phone = p.matches;
     p.addEventListener?.("change", (e) => (this.phone = e.matches));
+    const s = window.matchMedia(SHORT);
+    this.short = s.matches;
+    s.addEventListener?.("change", (e) => (this.short = e.matches));
     n.addEventListener?.("change", (e) => (this.narrow = e.matches));
     w.addEventListener?.("change", (e) => (this.wide = e.matches));
   }

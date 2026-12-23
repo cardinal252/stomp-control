@@ -7,6 +7,7 @@
   import type { MessageKey } from "../lib/i18n.svelte";
   import { onMount } from "svelte";
   import { t } from "../lib/i18n.svelte";
+  import { loadBarSmall, saveBarSmall } from "../lib/prefs";
   import Slider from "./Slider.svelte";
   import ValueEdit from "./ValueEdit.svelte";
   import EditToggle from "./EditToggle.svelte";
@@ -33,13 +34,18 @@
   let volumeEntry: ValueEdit | undefined = $state();
   let levelEntry: ValueEdit | undefined = $state();
   const compact = $derived(!viewport.roomy);
+  // Small screens can shrink the bar to one row: tempo and Tap, the connection in use, Tuner and the lock.
+  const canShrink = $derived(compact && (viewport.narrow || viewport.short));
+  let small = $state(loadBarSmall());
+  const shrunk = $derived(canShrink && small);
+  function toggleSize() { small = !small; saveBarSmall(small); }
 </script>
 
-<footer data-testid="bottom-bar">
-  {#if compact && volume}
+<footer data-testid="bottom-bar" class:shrunk class:can-shrink={canShrink}>
+  {#if compact && volume && !shrunk}
     <div class="lvl"><span class="lbl">{t("chrome.bar.globalVolume")}</span><div class="ctl"><Slider node={volume} tone="neutral" onhold={() => volumeEntry?.begin()} /></div><span class="val"><ValueEdit bind:this={volumeEntry} node={volume} label={t("chrome.bar.globalVolume")} testid="global-volume" text={fmt(volume)} /></span></div>
   {/if}
-  {#if level}
+  {#if level && !shrunk}
     <div class="lvl"><span class="lbl">{t("chrome.bar.presetLevel")}</span><div class="ctl"><Slider node={level} tone="neutral" onhold={() => levelEntry?.begin()} /></div><span class="val"><ValueEdit bind:this={levelEntry} node={level} label={t("chrome.bar.presetLevel")} testid="preset-level" text={fmt(level)} /></span></div>
   {/if}
   {#if compact && gtempo}
@@ -50,7 +56,7 @@
   <span class="grow"></span>
   {#if store.source}
     <div class="src" class:sim={store.source === "sim"} role="group" aria-label={t("chrome.bar.connection")} data-testid="conn-icon" data-source={store.source}>
-      {#each infos as tr (tr.id)}
+      {#each shrunk ? infos.filter((i) => i.state === "active") : infos as tr (tr.id)}
         <button type="button" class="tr {tr.state}" data-testid={`transport-${tr.id}`} data-state={tr.state}
           aria-pressed={tr.state === "active"} aria-busy={store.switching === tr.id}
           aria-disabled={tr.state === "unsupported" || tr.state === "unavailable" || undefined}
@@ -71,7 +77,13 @@
       {#if store.source === "sim"}<span class="demo" title={t("chrome.bar.demoTip")}>{t("chrome.bar.demo")}</span>{/if}
     </div>
   {/if}
-  <div class="lock"><button type="button" class="tuner" data-testid="tuner" aria-label={t("chrome.bar.tuner")} title={t("chrome.bar.tuner")} onclick={() => store.openTuner()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /></svg></button><EditToggle /></div>
+  <div class="lock"><button type="button" class="tuner" data-testid="tuner" aria-label={t("chrome.bar.tuner")} title={t("chrome.bar.tuner")} onclick={() => store.openTuner()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /></svg></button><EditToggle />
+    {#if canShrink}
+      <button type="button" class="size" data-testid="bar-size" aria-expanded={!shrunk} aria-label={t(shrunk ? "chrome.bar.expand" : "chrome.bar.shrink")} title={t(shrunk ? "chrome.bar.expand" : "chrome.bar.shrink")} onclick={toggleSize}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={shrunk ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></svg>
+      </button>
+    {/if}
+  </div>
 </footer>
 
 <style>
@@ -88,7 +100,7 @@
   .tr.unavailable, .tr.unsupported { opacity: 0.55; text-decoration: line-through; text-decoration-thickness: 1px; }
   .tr:disabled { cursor: default; }
   /* Same size and look as the edit lock beside it */
-  .tuner { width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+  .tuner, .size { width: var(--size-touch); height: var(--size-touch); display: grid; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
   .tr[aria-busy="true"] { opacity: 1; }
   .demo { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--fill); }
   .lbl { color: var(--muted); white-space: nowrap; }
@@ -131,4 +143,15 @@
   @media (max-width: 389px) {
     .tr { min-width: 30px; padding: 0 3px; }
   }
+  /* The last row has no room for one more button on a phone, so the full bar keeps it beside the first slider. */
+  @media (max-width: 599px) {
+    footer { position: relative; }
+    footer.can-shrink:not(.shrunk) .size { position: absolute; top: 4px; right: 8px; }
+    footer.can-shrink:not(.shrunk) .lvl:first-child { padding-right: 36px; }
+  }
+  /* Shrunk: one row at every small size. */
+  footer.shrunk { flex-flow: row nowrap; align-items: center; gap: 0 8px; min-height: 0; padding: 0 16px; padding-bottom: env(safe-area-inset-bottom); }
+  footer.shrunk .tempo { min-height: 44px; }
+  footer.shrunk .tempo > .lbl { display: none; }
+  footer.shrunk .lock { align-self: center; gap: 4px; }
 </style>

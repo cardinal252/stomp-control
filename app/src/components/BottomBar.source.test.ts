@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { store } from "../lib/store.svelte";
+import { viewport } from "../lib/viewport.svelte";
 import BottomBar from "./BottomBar.svelte";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); store.looked = { found: [], checked: false, bluetooth: false }; store.supportedSources = ["usb", "ble", "wifi"]; });
@@ -69,4 +70,34 @@ describe("BottomBar transport controls", () => {
     screen.getByTestId("transport-usb").click();
     expect(sw).toHaveBeenCalledWith("usb");
   });
+});
+
+describe("BottomBar on small screens", () => {
+  afterEach(() => { viewport.narrow = false; viewport.short = false; localStorage.removeItem("stomp.bottomBar"); });
+  it("has no shrink button on a roomier screen, even when it was left small", () => {
+    localStorage.setItem("stomp.bottomBar", "small");
+    as("usb");
+    render(BottomBar);
+    expect(screen.queryByTestId("bar-size")).toBeNull();
+    expect(screen.getByTestId("transport-wifi")).toBeTruthy();
+  });
+  for (const size of ["narrow", "short"] as const) {
+    it(`shrinks to one row and back on a ${size} screen, and remembers it`, async () => {
+      viewport[size] = true;
+      as("usb");
+      const { unmount } = render(BottomBar);
+      const btn = () => screen.getByTestId("bar-size");
+      expect(btn().getAttribute("aria-expanded")).toBe("true");
+      await fireEvent.click(btn());
+      expect(btn().getAttribute("aria-expanded")).toBe("false");
+      expect(btn().getAttribute("aria-label")).toBe("Show the full bar");
+      expect(screen.queryByTestId("transport-wifi")).toBeNull(); // only the one in use stays
+      for (const id of ["transport-usb", "tuner", "edit-toggle"]) expect(screen.getByTestId(id), id).toBeTruthy();
+      unmount();
+      render(BottomBar);
+      expect(btn().getAttribute("aria-expanded")).toBe("false");
+      await fireEvent.click(btn());
+      expect(screen.getByTestId("transport-wifi")).toBeTruthy();
+    });
+  }
 });

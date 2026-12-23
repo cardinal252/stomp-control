@@ -33,6 +33,8 @@ There are two ways to control the pedal with MIDI, and the app helps with both.
 
 The page lists exactly what your pedal does with each number. To set up a controller, open **Settings > MIDI > Assign a CC to a parameter** (editing must be unlocked): choose the controller and the link (1 to 3), enter the CC (32 to 127), pick the parameter (reverb mix, delay mix, an EQ band, any level or on/off switch), set the min and max percentages and press **Assign**. A controller listens to one CC, so all its links share it. **Clear** removes a link.
 
+Parameters are listed under the block they belong to, with *Global*, *Global EQ* and *Preset* first. The **Global EQ** (on the output, for every preset) is separate from the **Graphic EQ** and **Parametric EQ** blocks in the chain. *Mod* and *Mod Pre* are the two mod engines, with the current mode in brackets.
+
 ![Assign a CC to a parameter: controller 1 moves Reverb Dry-Wet on CC 40](../screenshots/midi-assign-cc.png)
 
 Writing the controllers was confirmed over USB. MIDI is being tested on a real pedal now (December 2026), and this page will be updated with the results. Until then, what the pedal then does when it receives that CC has not been tested here. The app cannot send MIDI to the pedal's MIDI input itself; use your own MIDI interface or controller, with a cable or adapter that suits the 3.5 mm jack. Nothing here has been tried through that jack, and the pedal's settings have nothing for its MIDI output.

@@ -16,6 +16,8 @@ export const nlChrome: Record<keyof typeof enChrome, string> = {
   "chrome.bar.demo": "Demo",
   "chrome.bar.demoTip": "Demo (simulator)",
   "chrome.bar.tuner": "Tuner",
+  "chrome.bar.shrink": "Balk verkleinen",
+  "chrome.bar.expand": "Volledige balk tonen",
   "chrome.bar.transportTip": "{label}: {state}. {detail}",
   "chrome.transport.state.active": "in gebruik",
   "chrome.transport.state.available": "beschikbaar",

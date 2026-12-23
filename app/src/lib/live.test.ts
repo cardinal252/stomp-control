@@ -83,10 +83,10 @@ describe("bankSwitches", () => {
 });
 
 describe("assignableParams", () => {
-  it("lists editable floats under root\\app with a block label, sorted, no read-only ones", () => {
+  it("lists editable floats under root\\app with a block label, the same names and headings as the MIDI pickers, no read-only ones", () => {
     const p = assignableParams(full());
     expect(p.length).toBeGreaterThan(20);
-    expect(p.map((x) => x.label)).toEqual([...p.map((x) => x.label)].sort((a, b) => a.localeCompare(b)));
+    expect(p.find((x) => x.path === "root\\app\\output\\global_eq\\eq_par\\band_0")).toMatchObject({ label: "Global EQ Band 1", group: "Global EQ" });
     expect(p.find((x) => x.path === "root\\app\\gate\\threshold")?.label).toContain("Noise Gate");
     expect(p.every((x) => x.path.startsWith("root\\app\\") && !x.path.includes("\\_"))).toBe(true);
   });

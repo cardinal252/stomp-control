@@ -16,6 +16,8 @@ export const itChrome: Record<keyof typeof enChrome, string> = {
   "chrome.bar.demo": "Demo",
   "chrome.bar.demoTip": "Demo (simulatore)",
   "chrome.bar.tuner": "Accordatore",
+  "chrome.bar.shrink": "Riduci la barra",
+  "chrome.bar.expand": "Mostra la barra completa",
   "chrome.bar.transportTip": "{label}: {state}. {detail}",
   "chrome.transport.state.active": "in uso",
   "chrome.transport.state.available": "disponibile",

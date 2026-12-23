@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+- **Shrink the bottom bar on small screens** ([guide](docs/guide/editing.md)): on a phone or a narrow window, the arrow in the bar folds away the volume and level sliders and leaves one row with the tempo, Tap, the connection in use, the tuner and the padlock. The choice is kept on this device.
+
+### Changed
+- **MIDI parameters are grouped by block** in the MIDI bridge, *Assign a CC to a parameter* and the Live knobs ([guide](docs/guide/settings-midi.md)): Global, Global EQ and Preset first, then each block.
+
+### Fixed
+- The **Global EQ**'s bands had the same names as the Parametric EQ block's in the MIDI lists, and so did many parameters of blocks that come in pairs (both delays, reverbs and mod engines). Every parameter now has its own name. Existing rules and assignments are unchanged: only the names were wrong.
+
+### Unverified
+- Checked in a desktop browser with demo data only, not on an iPhone, an iPad, an Android device or a real pedal.
+
 ## 1.0.4 - 2026-12-23
 
 ### Added

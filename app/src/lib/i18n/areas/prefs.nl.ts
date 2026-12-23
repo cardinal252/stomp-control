@@ -342,5 +342,7 @@ export const nlPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.target.band": "{block} {name} Hz",
   "prefs.target.onOff": "aan/uit",
   "prefs.target.owner": "{owner} {what}",
+  "prefs.target.groupGlobal": "Globaal",
+  "prefs.target.groupPreset": "Preset",
   "prefs.target.presetController": "Preset {name}",
 };

@@ -12,6 +12,8 @@ Editing starts unlocked when you connect. The padlock at the bottom right locks 
 
 The bar at the bottom shows the preset level and tempo and the connection. The volume, level and tempo numbers (including the master volume at the top) can each be edited in place: scroll the mouse wheel over it (hold Cmd or Ctrl for finer steps), or right-click it, press and hold it, or press Enter to type a value (Up and Down step it, Cmd/Ctrl+Up and Down by a tenth, Enter keeps it, Esc cancels), and double-click it to reset it to its default. A big upward jump in output level is cut short and the app says so, and the tempo cannot be edited while an external MIDI clock drives it. The **USB**, **Wi-Fi** and **Bluetooth** icons show which connection is in use and whether the others were found, and clicking one switches to it. The demo shows them as "not checked". The tuning-fork icon beside the padlock opens the tuner.
 
+On a phone or a narrow window, the arrow in the bar shrinks it to one row (tempo, Tap, the connection in use, tuner and padlock) to leave more room for the chain; press it again for the volume and level sliders. The app remembers the choice on this device.
+
 ![Bottom bar: preset level, tempo and the connection icons](../screenshots/bottom-bar.png)
 
 ![Desktop with dial controls: the Amp block](../screenshots/dials.png)
