@@ -70,25 +70,37 @@ export class LongPress {
   release(e: PointerEvent, cancelled: boolean) {
     const from = this.#from;
     if (!from || e.pointerId !== from.pointerId) return;
-    clearTimeout(this.#timer);
     const tapped = this.#state === "pending" && !cancelled;
+    this.abandon();
+    if (tapped) this.#tap?.(from);
+  }
+  /** Forget the press without a tap or a hold. */
+  abandon() {
+    clearTimeout(this.#timer);
     this.#state = "idle";
     this.#from = null;
     presses.delete(this);
-    if (tapped) this.#tap?.(from);
   }
 }
 
 if (typeof window !== "undefined") {
-  const end = (cancelled: boolean) => (e: PointerEvent) => {
-    for (const p of [...presses]) p.release(e, cancelled);
+  const flush = () => {
     if (presses.size) return;
     const run = waiting;
     waiting = [];
     run.forEach((fn) => fn());
   };
+  const end = (cancelled: boolean) => (e: PointerEvent) => {
+    for (const p of [...presses]) p.release(e, cancelled);
+    flush();
+  };
   // On the window and before the controls' own handlers, so a release outside the control still ends the press.
-  window.addEventListener("pointerdown", () => { swallow = false; }, true);
+  window.addEventListener("pointerdown", (e) => {
+    swallow = false;
+    // A first finger (or the mouse) going down means nothing else is: a press still listed never had its end reported
+    // (its control went away under the finger), and would hold back every typing box from here on.
+    if (e.isPrimary) { for (const p of [...presses]) p.abandon(); flush(); }
+  }, true);
   window.addEventListener("pointermove", (e) => presses.forEach((p) => p.track(e)), true);
   window.addEventListener("pointerup", end(false), true);
   window.addEventListener("pointercancel", end(true), true);
