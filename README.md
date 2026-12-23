@@ -42,6 +42,14 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.4
+
+- **Stomp view in Live:** every block as a small pedal, lit when it is on and grey when it is bypassed. With **Tap blocks** on, a tap switches it ([guide](docs/guide/live-and-tuner.md)). Browser demo only so far.
+- **Choose which blocks each preset shows** on the Stomp board; the choice is kept on this computer ([guide](docs/guide/live-and-tuner.md)). Browser demo only so far.
+- **Press and hold to type a value** on any dial, slider, fader or faceplate knob ([guide](docs/guide/editing.md)). Not yet tried on an iPad or an Android device.
+- **Double-clicking a block in the grid only switches it**; a single click opens its parameters.
+- The model picker and Add effect no longer bring up the on-screen keyboard by themselves.
+
 ## New in 1.0.3
 
 - **Parametric Global EQ:** each band has its own colour and response under the combined curve, a bell's width drags on the graph, and the filter type is picked by its shape ([guide](docs/guide/editing.md#master-and-global-eq)). Browser demo only so far.
