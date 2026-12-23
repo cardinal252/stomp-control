@@ -10,7 +10,7 @@ import FaceFader from "./components/FaceFader.svelte";
 import FaceKnob from "./components/FaceKnob.svelte";
 import ModelRow from "./components/ModelRow.svelte";
 import Param from "./components/Param.svelte";
-import { HOLD_MS } from "./lib/longpress";
+import { HOLD_MS, LongPress, afterPress } from "./lib/longpress";
 import { store } from "./lib/store.svelte";
 
 const GAIN = "root\\app\\amp\\gain";
@@ -154,5 +154,21 @@ describe("model picker", () => {
     expect(document.activeElement).toBe(pop);
     await fireEvent.keyDown(pop, { key: "c" });
     expect(document.activeElement).toBe(search);
+  });
+});
+
+describe("a touch whose end is never reported", () => {
+  it("does not hold back the typing boxes opened after it", () => {
+    const ev = (type: string, id: number) => { const e = new MouseEvent(type, { bubbles: true }); Object.assign(e, { pointerId: id, pointerType: "touch", isPrimary: true }); return e as unknown as PointerEvent; };
+    new LongPress(() => {}).start(ev("pointerdown", 41)); // its control goes away: no pointerup follows
+    const ran = vi.fn();
+    afterPress(ran);
+    expect(ran).not.toHaveBeenCalled();
+    window.dispatchEvent(ev("pointerdown", 42)); // the next touch
+    expect(ran).toHaveBeenCalledOnce();
+    window.dispatchEvent(ev("pointerup", 42));
+    const next = vi.fn();
+    afterPress(next);
+    expect(next).toHaveBeenCalledOnce();
   });
 });
