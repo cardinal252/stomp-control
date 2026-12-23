@@ -30,6 +30,9 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Move one dial or slider; the pedal follows and the value sticks after a refresh
 - [ ] New in 1.0.4, unverified: press and hold a dial, a slider and a fader for half a second: the typing box opens and the pedal's value does not change until Enter. On an iPad the on-screen keyboard comes up when the finger lifts
 - [ ] New in 1.0.4, unverified: a double-click on a grid tile only switches the block; a single click opens its parameters
+- [ ] New in 1.0.5, unverified on a real iPad: in the chain's Faces view, zoom from 50 % to 125 %: lettering and knobs stay on their plates (try Noise Gate, Pickup Sim and an amp with Dual Amp on), the current block stays in the middle, and a knob still drags
+- [ ] New in 1.0.5, unverified: on a phone or a narrow window the arrow in the bottom bar shrinks it to one row and back; the tempo, Tap, tuner and padlock still work, and the choice is kept after a restart
+- [ ] New in 1.0.5, unverified: in the MIDI bridge, *Assign a CC to a parameter* and the Live knobs, parameters are listed under their block with distinct names (Global EQ against Parametric EQ, Delay against Delay 2), and rules made before the update still move the same parameter
 - [ ] Global volume and tempo change; Tap tempo sets a sensible BPM
 - [ ] Undo and redo after a few edits put the values back on the pedal (several values go out as one batched frame; undo, A/B and EQ resets have not been tried on a pedal)
 - [ ] Hide or minimise the window for a minute and bring it back: the values refresh and nothing is lost (the poll pauses while hidden)
