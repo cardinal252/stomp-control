@@ -228,7 +228,25 @@ jobs:
       - name: Build iPad app (signed IPA)
         if: steps.signing.outputs.enabled == 'true'
         working-directory: app
-        run: pnpm tauri ios build --export-method app-store-connect --ci
+        env:
+          # Tauri signs the iOS archive/export with the App Store Connect API key
+          # (`-allowProvisioningUpdates`), so it can fetch a distribution profile
+          # without an Apple ID signed in to Xcode. Without these three vars it
+          # falls back to automatic signing with no account, which fails with
+          # "No Accounts: Add a new account in Accounts settings."
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          if [[ -z "$APPLE_API_KEY" || -z "$APPLE_API_ISSUER" || -z "$APPLE_API_KEY_P8" ]]; then
+            echo "::error::App Store Connect API secrets (APPLE_API_KEY_ID/APPLE_API_ISSUER/APPLE_API_KEY_P8) are required to sign the iOS build on CI."
+            exit 1
+          fi
+          mkdir -p "$HOME/.private_keys"
+          key_path="$HOME/.private_keys/AuthKey_${APPLE_API_KEY}.p8"
+          printf '%s' "$APPLE_API_KEY_P8" > "$key_path"
+          export APPLE_API_KEY_PATH="$key_path"
+          pnpm tauri ios build --export-method app-store-connect --ci
 
       - name: Compile check for iOS (no signing secrets)
         if: steps.signing.outputs.enabled != 'true'
