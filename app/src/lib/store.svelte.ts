@@ -8,7 +8,7 @@ import type { ValueChange } from "./model";
 import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
-import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadLiveStomp, saveLiveStomp, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
+import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadLiveStomp, loadStompHidden, saveLiveStomp, saveStompHidden, type StompHidden, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
 import { hardwareBlock, WIFI_SETTINGS } from "./policy";
 import { t, type MessageKey } from "./i18n.svelte";
 import { bandResetChanges, type BandReset } from "./eqBand";
@@ -414,6 +414,7 @@ export class AppStore {
       this.dirty = false;
       this.#resetHistory();
       this.setlists = loadSetlistsFor(this.unitKey, snap.name);
+      this.stompHidden = loadStompHidden(setlistsKey(this.unitKey, snap.name));
       // A unit reached over Wi-Fi has Wi-Fi whatever its tree shows (an AMP Station, 2026-12-18 log).
       if (snap.source !== "sim") saveLastUnitHasWifi(snap.source === "wifi" || tree.get(WIFI_SETTINGS) !== undefined);
       this.editing = true;
@@ -576,6 +577,21 @@ export class AppStore {
   /** Live mode shows the Stomp board (each block as a small faceplate, lit or dimmed) instead of the controls. */
   liveStomp = $state(loadLiveStomp());
   setLiveStomp(on: boolean) { this.liveStomp = on; saveLiveStomp(on); }
+  /** Blocks left off the Stomp board, by preset. Only what is shown changes; nothing is written to the pedal. */
+  stompHidden = $state.raw<StompHidden>({});
+  /** The blocks left off the board in `preset`. */
+  stompHiddenIn(preset: string): string[] { return Object.hasOwn(this.stompHidden, preset) ? this.stompHidden[preset] : []; }
+  setStompShown(path: string, shown: boolean) {
+    if (!this.tree) return;
+    const preset = currentPreset(this.tree);
+    this.#setStompHidden(preset, [...this.stompHiddenIn(preset).filter((p) => p !== path), ...(shown ? [] : [path])]);
+  }
+  /** Replace one preset's choice; an empty one is dropped. */
+  #setStompHidden(preset: string, paths: string[]) {
+    const rest = Object.entries(this.stompHidden).filter(([name]) => name !== preset);
+    this.stompHidden = Object.fromEntries(paths.length ? [...rest, [preset, paths]] : rest);
+    saveStompHidden(setlistsKey(this.unitKey, this.name), this.stompHidden);
+  }
 
   /**
    * Run a screen action from a MIDI bridge rule (`view:live`, `view:next`…). Only what is shown changes; nothing is
@@ -1061,6 +1077,7 @@ export class AppStore {
     await this.#exclusive(async () => {
       try {
         this.#applyChanges(await this.#api.storePreset(clean, d.slot, !d.copyOf));
+        this.#setStompHidden(clean, d.copyOf ? this.stompHiddenIn(d.copyOf) : []); // a copy keeps its Stomp blocks
         this.dirty = false;
         this.#resetHistory();
         ok = true;
@@ -1163,6 +1180,7 @@ export class AppStore {
     await this.#exclusive(async () => {
       try {
         this.#applyChanges(await this.#api.deletePreset(d.slot));
+        this.#setStompHidden(d.name, []);
         ok = true;
         this.notice = t("editor.msg.deleted", { name: d.name });
       } catch (e) {

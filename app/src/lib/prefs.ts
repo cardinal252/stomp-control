@@ -37,6 +37,19 @@ export const saveLiveBlockToggle = (on: boolean) => set("stomp.liveBlockToggle",
 export const loadLiveStomp = (): boolean => get("stomp.liveView") === "stomp";
 export const saveLiveStomp = (on: boolean) => set("stomp.liveView", on ? "stomp" : "controls");
 
+/** Blocks (tree paths) left off the Stomp board, by preset name. The hidden ones are kept, so a block never seen before
+ * is shown. Kept per pedal, under the same key as its setlists (`setlistsKey`). */
+export type StompHidden = Record<string, string[]>;
+export function loadStompHidden(pedal: string): StompHidden {
+  try {
+    const v: unknown = JSON.parse(get(`stomp.stompHidden.${pedal}`) ?? "{}");
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).flatMap(([name, paths]) =>
+      Array.isArray(paths) ? [[name, paths.filter((p): p is string => typeof p === "string")]] : []));
+  } catch { return {}; }
+}
+export const saveStompHidden = (pedal: string, v: StompHidden) => set(`stomp.stompHidden.${pedal}`, JSON.stringify(v));
+
 export type TunerStyle = "needle" | "strobe";
 export const loadTunerStyle = (): TunerStyle => (get("stomp.tunerStyle") === "strobe" ? "strobe" : "needle");
 export const saveTunerStyle = (v: TunerStyle) => set("stomp.tunerStyle", v);

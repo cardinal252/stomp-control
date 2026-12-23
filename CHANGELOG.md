@@ -5,6 +5,7 @@
 ### Added
 - **Press and hold to type a value** ([guide](docs/guide/editing.md)): holding a dial, slider, fader, faceplate knob or a value for half a second without moving opens its typing box. The hold itself never changes the value.
 - **Stomp view in Live** ([guide](docs/guide/live-and-tuner.md)): the **Stomp** button swaps the controls for a board of small faceplates, lit when a block is on and dimmed when it is bypassed. With **Tap blocks** on, tapping one switches it.
+- **Choose the blocks on the Stomp board** ([guide](docs/guide/live-and-tuner.md)): **Choose** shows every block, and a tap shows or hides it. Each preset keeps its own choice on this computer; **Save as** copies it. Nothing is written to the pedal.
 
 ### Changed
 - **Double-clicking a block in the grid only switches it on or off**; a single click opens its parameters. With no editor open, the click waits 0.3 s to be sure it is not a double-click, because opening the editor moves the tiles.

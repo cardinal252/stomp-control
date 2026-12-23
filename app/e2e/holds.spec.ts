@@ -86,3 +86,22 @@ test("Live's Stomp view fits on the screen and Tap blocks switches a pedal", asy
   await first.click();
   await expect(first).not.toHaveAttribute("aria-pressed", was!);
 });
+
+test("Live's Stomp view: Choose leaves a pedal off the board in this preset only", async ({ page }) => {
+  await page.getByTestId("live").click();
+  await page.getByTestId("live-stomp").click();
+  const cards = page.getByTestId("stomp");
+  const all = await cards.count();
+  await page.getByTestId("stomp-choose").click();
+  await cards.first().click();
+  await expect(cards.first()).toHaveAttribute("aria-pressed", "false");
+  await page.getByTestId("stomp-choose").click();
+  await expect(cards).toHaveCount(all - 1);
+  const preset = page.getByTestId("live-preset"), name = await preset.textContent();
+  await page.getByTestId("live-next").click();
+  await expect(preset).not.toHaveText(name!);
+  await expect(page.locator('[data-testid="stomp"][data-path="root\\\\app\\\\gate"]')).toHaveCount(1);
+  await page.getByTestId("live-prev").click();
+  await expect(preset).toHaveText(name!);
+  await expect(cards).toHaveCount(all - 1);
+});
