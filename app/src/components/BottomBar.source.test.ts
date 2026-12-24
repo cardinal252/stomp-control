@@ -73,7 +73,7 @@ describe("BottomBar transport controls", () => {
 });
 
 describe("BottomBar on small screens", () => {
-  afterEach(() => { viewport.narrow = false; viewport.short = false; localStorage.removeItem("stomp.bottomBar"); });
+  afterEach(() => { viewport.narrow = false; viewport.short = false; viewport.phone = false; store.selected = null; localStorage.removeItem("stomp.bottomBar"); });
   it("has no shrink button on a roomier screen, even when it was left small", () => {
     localStorage.setItem("stomp.bottomBar", "small");
     as("usb");
@@ -81,9 +81,9 @@ describe("BottomBar on small screens", () => {
     expect(screen.queryByTestId("bar-size")).toBeNull();
     expect(screen.getByTestId("transport-wifi")).toBeTruthy();
   });
-  for (const size of ["narrow", "short"] as const) {
-    it(`shrinks to one row and back on a ${size} screen, and remembers it`, async () => {
-      viewport[size] = true;
+  {
+    it("shrinks to one row and back on a narrow screen, and remembers it", async () => {
+      viewport.narrow = true;
       as("usb");
       const { unmount } = render(BottomBar);
       const btn = () => screen.getByTestId("bar-size");
@@ -98,6 +98,24 @@ describe("BottomBar on small screens", () => {
       expect(btn().getAttribute("aria-expanded")).toBe("false");
       await fireEvent.click(btn());
       expect(screen.getByTestId("transport-wifi")).toBeTruthy();
+    });
+  }
+  for (const [what, set] of [
+    ["on a phone on its side", () => { viewport.short = true; }],
+    ["on a phone while a block is edited", () => { viewport.narrow = viewport.phone = true; store.selected = "root\\app\\gate"; }],
+  ] as const) {
+    it(`starts as one row ${what}; opening it there is not remembered`, async () => {
+      set();
+      as("usb");
+      const { unmount } = render(BottomBar);
+      const btn = () => screen.getByTestId("bar-size");
+      expect(btn().getAttribute("aria-expanded")).toBe("false");
+      await fireEvent.click(btn());
+      expect(btn().getAttribute("aria-expanded")).toBe("true");
+      expect(localStorage.getItem("stomp.bottomBar")).toBeNull();
+      unmount();
+      render(BottomBar);
+      expect(btn().getAttribute("aria-expanded")).toBe("false");
     });
   }
 });

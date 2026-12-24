@@ -2,7 +2,11 @@
   // Faces view of the chain: each block drawn as its faceplate, in signal order, in a sideways-scrolling strip
   // (the centred plate snaps in). A chip rail above works as a minimap. Parallel blocks stack in one column, like the grid;
   // scroll down to reach them. Plates are drawn at 75 % with zoom buttons. Design: design/ChainScroll.dc.html.
-  import { tick, untrack } from "svelte";
+  // On a phone the plates are pictures: a finger scrolls the chain and never turns a knob, and a tap opens the block.
+  // While a block is open there, only the chip rail stays above the editor, and a chip switches to its block.
+  import { tick, untrack, type Snippet } from "svelte";
+  import { viewport } from "../lib/viewport.svelte";
+  import { fromLeftEdge } from "../lib/swipe";
   import { FACES_ZOOM } from "../lib/prefs";
   import { store } from "../lib/store.svelte";
   import { chainSlots, isBlockOn } from "../lib/model";
@@ -13,6 +17,10 @@
   import BlockFace from "./BlockFace.svelte";
   import PowerSwitch from "./PowerSwitch.svelte";
   import { t } from "../lib/i18n.svelte";
+
+  /** On an upright phone the Grid / Faces choice shares a row with the zoom, so the chips get a whole row. */
+  let { viewPick }: { viewPick?: Snippet } = $props();
+  const compact = $derived(viewport.phone && store.selected !== null && store.editorHeight === null);
 
   interface Plate { slot: number; path: string; shown: string; name: string; on: boolean | null; cat: string; n: number }
   /** One column per chain item: a single block, or a parallel group stacked top to bottom. */
@@ -36,6 +44,8 @@
     }
     return out;
   });
+  /** The wire before a column, shorter by the 20 px a parallel stack brings on each side. */
+  const wire = (i: number) => (i > 0 ? 40 - (columns[i - 1].length > 1 ? 20 : 0) - (columns[i].length > 1 ? 20 : 0) : 0);
   const plates = $derived(columns.flat());
   const colOf = (path: string) => columns.findIndex((c) => c.some((p) => p.path === path));
 
@@ -92,6 +102,25 @@
   const scale = $derived(FACES_ZOOM[zi]);
   const zoom = (d: number) => store.zoomFaces(d);
   function onwheel(e: WheelEvent) { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); } }
+  /** Two fingers pinching step through the same sizes. A swipe from the left edge is for the presets, so the strip stays put. */
+  function pinch(node: HTMLElement) {
+    let from = 0, edge = false;
+    const gap = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const down = (e: TouchEvent) => { from = e.touches.length === 2 ? gap(e) : 0; edge = viewport.narrow && e.touches.length === 1 && fromLeftEdge(e.touches[0].clientX); };
+    const move = (e: TouchEvent) => {
+      if (edge && e.cancelable) e.preventDefault();
+      if (!from || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      const now = gap(e), by = now / from > 1.2 ? 1 : now / from < 1 / 1.2 ? -1 : 0;
+      if (by) { zoom(by); from = now; }
+    };
+    const end = () => { from = 0; };
+    node.addEventListener("touchstart", down, { passive: true });
+    node.addEventListener("touchmove", move, { passive: false });
+    node.addEventListener("touchend", end, { passive: true });
+    node.addEventListener("touchcancel", end, { passive: true });
+    return { destroy: () => { node.removeEventListener("touchstart", down); node.removeEventListener("touchmove", move); node.removeEventListener("touchend", end); node.removeEventListener("touchcancel", end); } };
+  }
   const face = (p: Plate) => { void store.rev; return store.tree ? faceFor(store.tree, p.shown, p.name) : null; };
 
   /** An amp with a Dual Amp: its switch, and (while on) the second plate, stacked under the first like the editor. */
@@ -106,6 +135,17 @@
     cur = n;
     list[n]?.scrollIntoView({ behavior: smooth && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto", inline: "center", block: "nearest" });
   }
+  let rail: HTMLDivElement | undefined = $state();
+  // The rail follows the chain: the current block's chip is kept in the middle.
+  $effect(() => {
+    const chip = columns[cur] && rail?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (chip && rail) rail.scrollTo?.({ left: chip.offsetLeft - (rail.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
+  });
+  function chip(p: Plate) {
+    if (viewport.handset && store.selected !== null) store.select(p.path);
+    else go(colOf(p.path));
+  }
+  const here = (p: Plate) => (compact ? store.selected === p.path : colOf(p.path) === cur);
   let timer: ReturnType<typeof setTimeout> | undefined;
   function onscroll() {
     clearTimeout(timer);
@@ -145,26 +185,35 @@
   });
 </script>
 
-<section class="faces" data-testid="chain-faces" aria-label={t("editor.faces.label")} style="--z: {scale}">
-  <div class="top">
-    <div class="rail" role="group" aria-label={t("editor.faces.rail")}>
-      {#each plates as p (p.path)}
-        <button type="button" class="chip" class:off={p.on === false} aria-current={colOf(p.path) === cur} style="--cat: var(--cat-{p.cat})" onclick={() => go(colOf(p.path))} data-testid="face-chip"><i></i><span>{p.name}</span></button>
-      {/each}
-    </div>
+{#snippet zoomer()}
     <div class="zoom" role="group" aria-label={t("editor.faces.zoom")}>
       <button type="button" aria-label={t("editor.faces.zoomOut")} disabled={zi === 0} onclick={() => zoom(-1)} data-testid="zoom-out">−</button>
       <output aria-live="polite" data-testid="zoom-level">{Math.round(scale * 100)}%</output>
       <button type="button" aria-label={t("editor.faces.zoomIn")} disabled={zi === FACES_ZOOM.length - 1} onclick={() => zoom(1)} data-testid="zoom-in">+</button>
     </div>
+{/snippet}
+{#snippet pic(p: Plate, f: ReturnType<typeof face>)}
+  <BlockFace face={f} power={p.shown} name={p.name} cat={p.cat} on={p.on === true} />
+{/snippet}
+
+<section class="faces" class:compact data-testid="chain-faces" aria-label={t("editor.faces.label")} style="--z: {scale}">
+  {#if viewPick && !compact}<div class="views">{@render zoomer()}<div class="pick">{@render viewPick()}</div></div>{/if}
+  <div class="top" class:beside={store.selected === null}>
+    <div class="rail" bind:this={rail} role="group" aria-label={t("editor.faces.rail")}>
+      {#each plates as p (p.path)}
+        <button type="button" class="chip" class:off={p.on === false} aria-current={here(p)} style="--cat: var(--cat-{p.cat})" onclick={() => chip(p)} data-testid="face-chip"><i></i><span>{p.name}</span></button>
+      {/each}
+    </div>
+    {#if !viewPick && !(viewport.short && store.selected !== null)}{@render zoomer()}{/if}
   </div>
+  {#if !compact}
   <div class="wrap">
     <button type="button" class="nav l" aria-label={t("editor.faces.prev")} disabled={cur <= 0} onclick={() => go(cur - 1)}>‹</button>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="strip" use:link={[scale, columns.map((c) => c.map((p) => p.path).join()).join("|")]} bind:this={strip} {onscroll} {onwheel} onkeydown={onkey} tabindex="0" role="group" aria-label={t("editor.faces.strip")} data-testid="face-strip">
+    <div class="strip" use:pinch use:link={[scale, columns.map((c) => c.map((p) => p.path).join()).join("|")]} bind:this={strip} {onscroll} {onwheel} onkeydown={onkey} tabindex="0" role="group" aria-label={t("editor.faces.strip")} data-testid="face-strip">
       {#each columns as c, i (c[0].path)}
-        <div class="slot" class:cur={i === cur} data-column={i}>
-          {#if i > 0}<span class="wire" style="width: {40 - (columns[i - 1].length > 1 ? 20 : 0) - (c.length > 1 ? 20 : 0)}px" aria-hidden="true"></span>{/if}
+        <div class="slot" class:cur={i === cur} data-column={i} style="scroll-margin-left: {-wire(i)}px"><!-- the plate is centred, not the plate and its wire -->
+          {#if i > 0}<span class="wire" style="width: {wire(i)}px" aria-hidden="true"></span>{/if}
           <div class="stack" class:parallel={c.length > 1} role={c.length > 1 ? "group" : undefined} aria-label={c.length > 1 ? t("editor.chain.parallelGroup", { names: c.map((p) => p.name).join(", ") }) : undefined}>
             {#if c.length > 1}<i class="bus in" aria-hidden="true"></i><i class="bus out" aria-hidden="true"></i><i class="bus l" aria-hidden="true"></i><i class="bus r" aria-hidden="true"></i>{/if}
             {#each c as p (p.path)}
@@ -173,12 +222,13 @@
               <div class="col" data-plate={p.path}>
                 <div class="row">
                 {#if c.length > 1}<i class="stub" aria-hidden="true"></i>{/if}
-                <div class="frame" use:scaled={scale}><div class="art">
-                  <BlockFace face={f} power={p.shown} name={p.name} cat={p.cat} on={p.on === true} />
-                </div></div>
+                <div class="frame" use:scaled={scale}><div class="art" inert={viewport.handset}>{@render pic(p, f)}</div>
+                  {#if viewport.handset}<button type="button" class="hit" aria-label="{t("editor.faces.open")}: {p.name}" data-testid="face-tap" onclick={() => store.select(p.path)}></button>{/if}
+                </div>
                 {#if c.length > 1}<i class="stub" aria-hidden="true"></i>{/if}
                 </div>
                 <div class="cap">
+                  {#if viewport.handset && p.on !== null}<PowerSwitch path={p.shown} on={p.on} name={p.name} />{/if}
                   <b>{p.n}. {p.name}</b>
                   <span class="state">{p.on === null ? "" : p.on ? t("editor.faces.on") : t("editor.faces.bypassed")}</span>
                   <button type="button" class="open" onclick={() => store.select(p.path)} data-testid="face-open">{t("editor.faces.open")}</button>
@@ -186,7 +236,7 @@
                 {#if d}
                   <div class="dual" data-testid="face-dual">
                     <div class="dualhead"><PowerSwitch path={d.power} on={d.on} name="Dual Amp" /><b>Dual Amp</b>{#if !d.on}<span>{t("editor.faces.off")}</span>{/if}</div>
-                    {#if d.on && d.second}<div class="frame" use:scaled={scale}><div class="art"><Faceplate face={d.second} power={d.power} on={true} testid="faceplate-2" /></div></div>{/if}
+                    {#if d.on && d.second}<div class="frame" use:scaled={scale}><div class="art" inert={viewport.handset}><Faceplate face={d.second} power={d.power} on={true} testid="faceplate-2" /></div></div>{/if}
                   </div>
                 {/if}
               </div>
@@ -197,6 +247,7 @@
     </div>
     <button type="button" class="nav r" aria-label={t("editor.faces.next")} disabled={cur >= columns.length - 1} onclick={() => go(cur + 1)}>›</button>
   </div>
+  {/if}
 </section>
 
 <style>
@@ -214,7 +265,7 @@
   .chip.off span { color: var(--color-text-tertiary); }
   .chip[aria-current="true"] { border-color: var(--color-accent); }
   .wrap { position: relative; flex: 1; min-height: 0; display: flex; }
-  .strip { flex: 1; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 24px 0 16px; }
+  .strip { touch-action: pan-x pan-y; flex: 1; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 24px 0 16px; }
   .strip::-webkit-scrollbar { display: none; }
   .strip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
   .slot { flex: none; display: flex; align-items: flex-start; scroll-snap-align: center; }
@@ -239,6 +290,11 @@
   .slot.cur .col { opacity: 1; }
   .frame { position: relative; flex: none; }
   .art { position: absolute; top: 0; left: 0; width: max-content; transform: scale(var(--z)); transform-origin: 0 0; }
+  .hit { position: absolute; inset: 0; border-radius: 12px; -webkit-touch-callout: none; }
+  .hit:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-accent) 50%, transparent); outline-offset: 2px; }
+  .views { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 16px 0; }
+  .views .pick { width: 180px; }
+  .faces.compact { flex: none; }
   .cap { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; align-items: center; font-size: 12px; color: var(--color-text-secondary); max-width: 300px; }
   /* "On" and "Bypassed" take the same room, so switching a block never changes its column's width */
   .state { display: inline-block; min-width: 8ch; text-align: center; }
@@ -254,6 +310,20 @@
   .nav:disabled { opacity: 0.3; }
   .nav.l { left: 12px; }
   .nav.r { right: 12px; }
-  @media (max-width: 760px) { .nav { display: none; } }
+  /* phones: whole names, on chips a thumb can hit */
+  @media (max-width: 599px), (max-height: 500px) {
+    .rail { scrollbar-width: none; position: relative; }
+    .rail::-webkit-scrollbar { display: none; }
+    .chip { flex: none; font-size: 14px; padding: 0 14px; }
+    .chip.off span { color: var(--color-text-secondary); }
+    .cap { font-size: 14px; max-width: none; }
+    .open { min-height: 44px; }
+  }
+  @media (max-width: 599px) { .top { padding: 0; } .rail { padding: 0 16px 6px; } .strip { padding-top: 12px; } }
+  @media (max-width: 760px), (max-height: 500px) { .nav { display: none; } }
+  @media (max-height: 500px) {
+    .top.beside { padding-right: 188px; }
+    .strip { padding-top: 8px; }
+  }
   @media (prefers-reduced-motion: reduce) { .col { transition: none; } }
 </style>

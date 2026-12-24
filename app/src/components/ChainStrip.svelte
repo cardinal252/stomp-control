@@ -31,7 +31,7 @@
     return link === PARALLEL_LINK ? "p" : link === DEFAULT_LINK ? "s" : null;
   };
   const groupLabel = (g: number[]) => t("editor.chain.parallelGroup", { names: g.map((i) => (slots[i]?.path ? name(slots[i].path) : "")).filter(Boolean).join(", ") });
-  const perLine = $derived(viewport.wide ? 6 : viewport.narrow ? 3 : 4);
+  const perLine = $derived(viewport.short ? (full ? 6 : 3) : viewport.wide ? 6 : viewport.narrow ? 3 : 4);
   const lines = $derived.by(() => {
     const out: { slots: number[] }[][] = [];
     for (let i = 0; i < items.length; i += perLine) out.push(items.slice(i, i + perLine));
@@ -67,14 +67,21 @@
     if (items.length) { const at = place(items.length - 1); out.push({ k: 14, ...at }); }
     return out;
   });
-  const T = $derived(full ? 80 : 56);
-  const rowH = $derived(full ? 150 : 106);
-  const GR = $derived(full ? 52 : 40);
+  // A phone has less height: smaller tiles and tighter rows keep more of the chain on screen.
+  const T = $derived(viewport.short ? 56 : full ? (viewport.phone ? 72 : 80) : 56);
+  const rowH = $derived(viewport.handset ? T + 44 : full ? 150 : 106);
+  const GR = $derived(viewport.handset ? 28 : full ? 52 : 40);
   const MID = $derived(Math.round(GR / 2));
   const pad = $derived(Math.round((rowH - (T + 6 + 34)) / 2));
   /** The open Parallel slot is a tile under a block (label area and below): the last line needs that much room under its row. */
   const slotRoom = $derived(Math.max(0, pad + 2 * T + 22 - rowH) + 4);
   const cy = $derived(pad + Math.round(T / 2)); // the wire runs through the middle of the tiles
+  // On a phone the open editor leaves the chain about one row: keep the chosen block's row in it.
+  let strip: HTMLElement | undefined = $state();
+  $effect(() => {
+    if (!store.selected || !viewport.handset) return;
+    void tick().then(() => strip?.querySelector('[aria-pressed="true"]:is([data-testid="chain-slot"], [data-testid="pill-out"])')?.scrollIntoView?.({ block: "center", inline: "nearest" }));
+  });
   let wirePicker = $state<number | null>(null);
   const wireLabel = (k: number) => (k === 0 ? t("editor.chain.addStart") : k === 14 ? t("editor.chain.addEnd") : t("editor.chain.insertAfter", { n: k }));
   function openWire(k: number) {
@@ -391,7 +398,7 @@
   }
 </script>
 
-<section aria-label={t("editor.chain.label")} class="chain" data-testid="chain">
+<section aria-label={t("editor.chain.label")} class="chain" data-testid="chain" bind:this={strip}>
   <div class="cap">
     <span>{t("editor.chain.label")}</span>
     {#if fixedOrder}<span class="special fixed" data-testid="fixed-chain" title={t("editor.chain.fixedTip")}>{t("editor.chain.fixed")}</span>{/if}
@@ -431,7 +438,7 @@
   <div class="scrollx">
     {#if chain}
       <div class="grid" role="group" aria-label={t("editor.chain.flow")} data-lines={lines.length}
-        style="--tile: {T}px; padding-bottom: {slotRoom}px; grid-template-columns: 44px repeat({perLine}, minmax(0, 1fr)) 44px; grid-template-rows: {rowPlan.rows.map((h) => h + 'px').join(' ')}; min-width: {perLine * (viewport.phone ? 80 : 120) + 88}px; --cy: {cy}px; --pad: {pad}px; --row: {rowH}px; --mid: {MID}px; --gr: {GR}px">
+        style="--tile: {T}px; padding-bottom: {slotRoom}px; grid-template-columns: 44px repeat({perLine}, minmax(0, 1fr)) 44px; grid-template-rows: {rowPlan.rows.map((h) => h + 'px').join(' ')}; min-width: {perLine * (viewport.handset ? 80 : 120) + 88}px; --cy: {cy}px; --pad: {pad}px; --row: {rowH}px; --mid: {MID}px; --gr: {GR}px">
         <!-- the wire loops round between lines -->
         {#each lines as _, k (k)}
           <div class="w s" style="grid-column: {k === 0 ? 1 : 2} / {k === lines.length - 1 ? outCol : RC}; grid-row: {rowPlan.start[k]}"></div>
@@ -584,5 +591,6 @@
   .trash { transition: background 0.1s, transform 0.1s; }
   .trash.hot { background: var(--color-danger); color: var(--color-white); border-style: solid; transform: scale(1.06); }
   .trash { margin-left: auto; padding: 0 14px; height: 32px; border-radius: var(--radius-tile); border: 1.5px dashed var(--color-danger); background: color-mix(in srgb, var(--color-danger) 12%, transparent); color: var(--color-danger); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 500; }
-  @media (max-width: 899px) { .chain { padding: 16px 16px 0; } }
+  @media (max-width: 899px), (max-height: 500px) { .chain { padding: 16px 16px 0; } }
+  @media (max-height: 500px) { .chain { padding-top: 6px; } }
 </style>

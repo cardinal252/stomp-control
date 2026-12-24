@@ -12,7 +12,11 @@ Editing starts unlocked when you connect. The padlock at the bottom right locks 
 
 The bar at the bottom shows the preset level and tempo and the connection. The volume, level and tempo numbers (including the master volume at the top) can each be edited in place: scroll the mouse wheel over it (hold Cmd or Ctrl for finer steps), or right-click it, press and hold it, or press Enter to type a value (Up and Down step it, Cmd/Ctrl+Up and Down by a tenth, Enter keeps it, Esc cancels), and double-click it to reset it to its default. A big upward jump in output level is cut short and the app says so, and the tempo cannot be edited while an external MIDI clock drives it. The **USB**, **Wi-Fi** and **Bluetooth** icons show which connection is in use and whether the others were found, and clicking one switches to it. The demo shows them as "not checked". The tuning-fork icon beside the padlock opens the tuner.
 
-On a phone or a narrow window, the arrow in the bar shrinks it to one row (tempo, Tap, the connection in use, tuner and padlock) to leave more room for the chain; press it again for the volume and level sliders. The app remembers the choice on this device.
+On a phone or a narrow window, the arrow in the bar shrinks it to one row (tempo, Tap, the connection in use, tuner and padlock) to leave more room for the chain; press it again for the volume and level sliders. The app remembers the choice on this device. On a phone the bar shrinks by itself while a block is open and when the phone is on its side; the same arrow opens it.
+
+On a phone, the menu at the top right holds the Library, Settings, your pedals and Disconnect. The setlist and the pedal in use are lit there. Turn the phone on its side to see the chain and the open block next to each other.
+
+On a touch screen, swipe in from the left edge for the presets (swipe left to put them away), and swipe up on the bottom bar for the global volume and preset level (down folds them). Start on the bar itself: the very bottom edge belongs to the phone. These work on phones and narrow windows, and the presets swipe works in Live on every screen size.
 
 ![Bottom bar: preset level, tempo and the connection icons](../screenshots/bottom-bar.png)
 
@@ -64,7 +68,7 @@ A block can run alongside the next one instead of after it: right-click it and c
 
 ![Parallel routing: Chorus and Overdrive in two lanes](../screenshots/parallel.png)
 
-**Faces view.** The Grid / Faces toggle above the chain swaps the tiles for each block's faceplate in a strip you scroll sideways, in signal order, at 75 % with zoom (50 % to 125 %; the current block stays in the middle). Parallel blocks stack in one column and scroll down.
+**Faces view.** The Grid / Faces toggle above the chain swaps the tiles for each block's faceplate in a strip you scroll sideways, in signal order, at 75 % with zoom (50 % to 125 %; the current block stays in the middle). Parallel blocks stack in one column and scroll down. On a touch screen you can also pinch to zoom. On a phone the plates are pictures: slide a finger anywhere to move along the chain, tap a plate to open the block, and use the switch under it to turn it on or off.
 
 | Faces | Parallel in Faces |
 |---|---|

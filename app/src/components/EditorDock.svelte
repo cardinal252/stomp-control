@@ -1,15 +1,22 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { store } from "../lib/store.svelte";
+  import { viewport } from "../lib/viewport.svelte";
   import BlockPanel from "./BlockPanel.svelte";
   import { t } from "../lib/i18n.svelte";
 
 
   let dock: HTMLDivElement | undefined = $state();
   const MIN = 160;
-  /** Room kept above the dock when expanded: the app header, so the editor is "near full screen". */
+  /** Room kept above the dock when expanded, so the editor is "near full screen". */
   const TOP_ROOM = 96;
-  const maxH = () => Math.max(MIN, (typeof window === "undefined" ? 900 : window.innerHeight) - TOP_ROOM);
+  /** The same inside the dock's own container: the top edge of the chain, the gap and the dock's bottom margin (the CSS max-height). */
+  const EDGE = 48;
+  /** The tallest the dock can be: what its container has, between the header and the bottom bar. Any taller and its last controls would be cut off. */
+  const maxH = () => {
+    const room = dock?.parentElement?.clientHeight ?? 0;
+    return Math.max(MIN, room > 0 ? room - EDGE : (typeof window === "undefined" ? 900 : window.innerHeight) - TOP_ROOM);
+  };
   const clamp = (h: number) => Math.max(MIN, Math.min(h, maxH()));
   const expanded = $derived(store.editorHeight !== null && store.editorHeight >= maxH() - 4);
   /** Toggle between near full screen and the default (shared) layout. */
@@ -54,7 +61,7 @@
 <svelte:window onkeydown={(e) => { esc(e); void open(e); }} />
 
 {#if store.selected !== null}
-  <div class="dock" bind:this={dock} data-testid="editor-dock" style={store.editorHeight === null ? "" : `flex: none; height: ${store.editorHeight}px`}>
+  <div class="dock" bind:this={dock} data-testid="editor-dock" class:auto={store.editorHeight === null} style={store.editorHeight === null || viewport.short ? "" : `flex: none; height: ${store.editorHeight}px`}>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div class="grab" role="separator" aria-orientation="horizontal" aria-label={t("chrome.dock.resize")} tabindex="0" data-testid="editor-grabber"
       onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keyResize} ondblclick={toggleExpand}><i></i></div>
@@ -69,11 +76,29 @@
 {/if}
 
 <style>
-  .dock { position: relative; flex: 1; min-height: 240px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--color-sidebar); border: 1px solid var(--color-separator); border-radius: 14px; margin: 0 28px 12px; overflow: hidden; }
+  .dock { position: relative; flex: 1; min-height: 160px; max-height: calc(100% - 48px); flex-shrink: 0; display: flex; flex-direction: column; background: var(--color-sidebar); border: 1px solid var(--color-separator); border-radius: 14px; margin: 0 28px 12px; overflow: hidden; }
+  .dock.auto { min-height: 240px; }
   .x { position: absolute; top: 10px; right: 12px; z-index: 2; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--muted); }
   .expand { right: 52px; }
   .grab { flex: none; height: 18px; display: grid; place-items: center; cursor: ns-resize; touch-action: none; }
   .grab i { width: 36px; height: 5px; border-radius: 3px; background: var(--color-track); }
   .grab:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-accent) 40%, transparent); }
-  @media (max-width: 899px) { .dock { margin: 0 16px 12px; } }
+  /* small screens: the grabber and the two buttons get a bar of their own, so they never cover the block's controls */
+  @media (max-width: 899px), (max-height: 500px) {
+    .dock { margin: 0 16px 12px; }
+    .grab { height: 44px; }
+    .x { top: 4px; right: 8px; width: 36px; height: 36px; }
+    .expand { right: 52px; }
+  }
+  /* phone portrait: the editor gets most of the room; the chain keeps the row with the chosen block */
+  @media (max-width: 599px) {
+    .dock { margin: 0 8px 8px; }
+    .dock.auto { min-height: 68%; }
+  }
+  /* phone on its side: the editor is beside the chain at full height, so there is nothing to resize */
+  @media (max-height: 500px) {
+    .dock, .dock.auto { flex: 1 1 0; min-width: 0; min-height: 0; max-height: none; margin: 6px 8px 6px 0; }
+    .grab { display: none; }
+    .expand { display: none; }
+  }
 </style>

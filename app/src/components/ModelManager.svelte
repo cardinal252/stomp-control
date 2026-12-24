@@ -1,5 +1,6 @@
 <script lang="ts">
   import { store } from "../lib/store.svelte";
+  import { viewport } from "../lib/viewport.svelte";
   import { models } from "../lib/models.svelte";
   import { creatorName, fmtBytes, formatLabel, gearLabel, licenseLabel, openLibraryFolder, openUrl, usable, type LibraryItem, type T3kTone } from "../lib/tone3000";
   import type { ListTab } from "../lib/tone3000";
@@ -44,6 +45,11 @@
   });
   /** The pedal slot a dragged file is over. */
   let over = $state("");
+  // Phones show one list at a time, and a row's tools only once its "..." is pressed, so the name has room.
+  const hs = $derived(viewport.handset);
+  let pane = $state<"pedal" | "library">("pedal");
+  let tools = $state("");
+  const shows = (p: "pedal" | "library") => !hs || pane === p;
   let useTarget = $state<Record<string, string>>({});
   const targetFor = (list: string) => (pickers[list] ?? []).find((x) => x.path === useTarget[list]) ?? (pickers[list] ?? [])[0];
   const user = $derived(models.status?.user);
@@ -61,6 +67,10 @@
 </script>
 
 <svelte:window onkeydown={(e) => { if (models.open && e.key === "Escape") { e.preventDefault(); models.detail ? models.back() : models.close(); } }} />
+
+{#snippet more(key: string, name: string)}
+  <button type="button" class="pill-btn ico dots" aria-expanded={tools === key} aria-label={t("editor.live.stompMenu", { name })} data-testid="mm-more-tools" onclick={() => { tools = tools === key ? "" : key; models.confirmPedalDelete = null; models.confirmDelete = null; }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg></button>
+{/snippet}
 
 {#if models.open}
   <div class="mm" data-testid="models-sheet">
@@ -177,10 +187,10 @@
           {@const missing = (void store.rev, presetsWithMissing(store.tree, listPath))}
           <div class="bar">
             <input type="search" class="libfilter grow" placeholder={t("library.mm.filterPlaceholder")} aria-label={t("library.mm.filterLabel")} data-testid="mm-filter" bind:value={models.filter} />
-            <button type="button" class="pill-btn" data-testid="mm-import" disabled={models.importing} onclick={() => models.importFiles()}>{models.importing ? t("library.mm.importing") : t("library.mm.import")}</button>
-            <button type="button" class="pill-btn" data-testid="mm-openfolder" onclick={() => openLibraryFolder().catch(fail)}>{t("library.mm.openFolder")}</button>
+            {#if shows("library")}<button type="button" class="pill-btn" data-testid="mm-import" disabled={models.importing} onclick={() => models.importFiles()}>{models.importing ? t("library.mm.importing") : t("library.mm.import")}</button>
+            <button type="button" class="pill-btn" data-testid="mm-openfolder" onclick={() => openLibraryFolder().catch(fail)}>{t("library.mm.openFolder")}</button>{/if}
           </div>
-          <p class="muted small libdir" data-testid="mm-libdir" title={models.status?.libraryDir ?? ""}>{models.status?.libraryDir ?? ""}</p>
+          {#if shows("library")}<p class="muted small libdir" data-testid="mm-libdir" title={models.status?.libraryDir ?? ""}>{models.status?.libraryDir ?? ""}</p>{/if}
           {#if models.importNote}<p class="muted small" role="status" data-testid="mm-import-note">{models.importNote}</p>{/if}
           <div class="tabs kinds" role="tablist" aria-label={t("library.mm.title")}>
             {#each pedal as pk, pi (pk.label)}
@@ -188,9 +198,17 @@
               <button type="button" role="tab" aria-selected={kind === id} class:on={kind === id} data-testid="mm-kind-{id}" onclick={() => models.setKind(id)}>{pk.label} <span class="muted small">{pk.used.length}/{pk.slots.length || "–"}</span></button>
             {/each}
           </div>
-          <p class="muted small" data-testid="mm-pedal-note">{t("library.mm.pedalNote")}</p>
+          {#if hs}
+            <div class="tabs panes" role="tablist" aria-label={t("library.mm.title")}>
+              {#each [["pedal", t("library.mm.tabPedal")], ["library", t("library.mm.tabLibrary")]] as const as [id, l] (id)}
+                <button type="button" role="tab" aria-selected={pane === id} class:on={pane === id} data-testid="mm-show-{id}" onclick={() => { pane = id; tools = ""; }}>{l}</button>
+              {/each}
+            </div>
+          {:else}
+            <p class="muted small" data-testid="mm-pedal-note">{t("library.mm.pedalNote")}</p>
+          {/if}
           <div class="split">
-            <section class="pane" data-testid="mm-pane-library" aria-label={t("library.mm.tabLibrary")}>
+            {#if shows("library")}<section class="pane" data-testid="mm-pane-library" aria-label={t("library.mm.tabLibrary")}>
               <div class="sechead">
                 <h3>{t("library.mm.tabLibrary")} <span class="muted small">{files.length}</span></h3>
                 {#if models.selected.length}<button type="button" class="pill-btn" data-testid="mm-move-selected" onclick={() => models.startMove(models.selected.filter((id) => files.some((f) => f.id === id)))}>{t("library.mm.moveSelected", { n: models.selected.length })}</button>{/if}
@@ -256,16 +274,19 @@
                     </div>
                     {/if}
                   </div>
+                  {#if hs}{@render more(i.id, models.displayName(i))}{/if}
+                  {#if !hs || tools === i.id}
                   <button type="button" class="pill-btn ico" aria-pressed={models.infoId === i.id} title={t("library.mm.info")} aria-label={t("library.mm.infoName", { name: i.file })} data-testid="mm-info-toggle" onclick={() => { models.infoId = models.infoId === i.id ? null : i.id; }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></svg></button>
                   {#if store.tree}
-                    <button type="button" class="pill-btn ico" disabled={!!sendBlock[i.kind]} title={sendBlock[i.kind] ?? t("library.mm.sendToPedal")} aria-label={t("library.mm.sendToPedal")} data-testid="mm-send" onclick={() => models.startSend(i, listPath)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+                    <button type="button" class="pill-btn ico" disabled={!!sendBlock[i.kind]} title={sendBlock[i.kind] ?? t("library.mm.sendToPedal")} aria-label={t("library.mm.sendToPedal")} data-testid="mm-send" onclick={() => models.startSend(i, listPath)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>{#if hs}{t("library.mm.sendToPedal")}{/if}</button>
                   {/if}
-                  <button type="button" class="pill-btn ico" title={t("library.mm.moveFile")} aria-label={t("library.mm.moveFileName", { name: i.file })} data-testid="mm-move" onclick={() => models.startMove([i.id])}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></button>
+                  <button type="button" class="pill-btn ico" title={t("library.mm.moveFile")} aria-label={t("library.mm.moveFileName", { name: i.file })} data-testid="mm-move" onclick={() => models.startMove([i.id])}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>{#if hs}{t("library.mm.moveFile")}{/if}</button>
                   {#if models.confirmDelete === i.id}
                     <button type="button" class="pill-btn danger" data-testid="mm-delete-yes" onclick={() => models.remove(i.id)}>{t("library.delete")}</button>
                     <button type="button" class="pill-btn" data-testid="mm-delete-no" onclick={() => { models.confirmDelete = null; }}>{t("library.keep")}</button>
                   {:else}
-                    <button type="button" class="pill-btn ico" data-testid="mm-delete" title={t("library.delete")} aria-label={t("library.deleteName", { name: i.file })} onclick={() => { models.confirmDelete = i.id; }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
+                    <button type="button" class="pill-btn ico" data-testid="mm-delete" title={t("library.delete")} aria-label={t("library.deleteName", { name: i.file })} onclick={() => { models.confirmDelete = i.id; }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>{#if hs}{t("library.delete")}{/if}</button>
+                  {/if}
                   {/if}
                   {#if models.send && models.send.id === i.id}
                     {@const d = models.send}
@@ -290,8 +311,8 @@
                   <li class="muted">{t("library.mm.none")}</li>
                 {/each}
               </ul>
-            </section>
-            <section class="pane" data-testid="mm-pane-pedal" aria-label={t("library.mm.tabPedal")}>
+            </section>{/if}
+            {#if shows("pedal")}<section class="pane" data-testid="mm-pane-pedal" aria-label={t("library.mm.tabPedal")}>
               <div class="sechead"><h3>{p.label} <span class="muted small" data-testid="mm-slots">{t("library.mm.slotsUsed", { used: p.used.length, total: p.slots.length })}</span></h3></div>
               {#if p.slots.length}<div class="cap" role="progressbar" aria-label={p.label} aria-valuemin="0" aria-valuemax={p.slots.length} aria-valuenow={p.used.length} data-testid="mm-cap"><div class:full={p.used.length >= p.slots.length} style:width="{Math.round((100 * p.used.length) / p.slots.length)}%"></div></div>{/if}
               {#if missing?.length}
@@ -318,7 +339,7 @@
                       ondragover={(e) => { if ((!n && models.dragId) || (models.pedalDrag && models.pedalDrag.list === listPath)) { e.preventDefault(); over = key; } }}
                       ondragleave={() => { if (over === key) over = ""; }}
                       ondrop={(e) => { e.preventDefault(); over = ""; if (models.pedalDrag) models.dropPedal(listPath, k); else models.dropOnSlot(listPath, k); }}>
-                      {#if n}<span class="grip" aria-hidden="true" title={editBlock ?? t("library.mm.dragToMove")}>⠿</span>{/if}
+                      {#if n && !hs}<span class="grip" aria-hidden="true" title={editBlock ?? t("library.mm.dragToMove")}>⠿</span>{/if}
                       <span class="no" title={t("library.mm.slot")}>{k + 1}</span>
                       {#if n}
                         {@const uses = (void store.rev, presetsUsing(store.tree, listPath, n))}
@@ -334,11 +355,11 @@
                           <span class="muted small ask" data-testid="mm-pedal-delete-ask">{uses?.length ? tn("library.mm.pedalDeleteUsed", uses.length, { name: n, list: presetUseList(uses) }) : t("library.mm.pedalDeleteAsk", { name: n })}</span>
                           <button type="button" class="pill-btn danger" disabled={models.pedalBusy} data-testid="mm-pedal-delete-yes" onclick={() => models.deleteOnPedal(listPath, k)}>{t("library.delete")}</button>
                           <button type="button" class="pill-btn" data-testid="mm-pedal-delete-no" onclick={() => { models.confirmPedalDelete = null; }}>{t("library.keep")}</button>
-                        {:else}
+                        {:else if !hs || tools === key}
                         <span class="rowtools">
-                          <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.mm.rename")} aria-label={t("library.mm.rename")} data-testid="mm-pedal-rename" onclick={() => models.startRename(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg></button>
-                          {#if kind !== "ir"}<button type="button" class="pill-btn ico sm" disabled={!store.tree || models.pedalBusy} title={t("library.mm.download")} aria-label={t("library.mm.download")} data-testid="mm-pedal-download" onclick={() => models.copyFromPedal(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg></button>{/if}
-                          <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.mm.pedalDelete")} aria-label={t("library.mm.pedalDelete")} data-testid="mm-pedal-delete" onclick={() => { models.rename = null; models.confirmPedalDelete = key; }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
+                          <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.mm.rename")} aria-label={t("library.mm.rename")} data-testid="mm-pedal-rename" onclick={() => models.startRename(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>{#if hs}{t("library.mm.rename")}{/if}</button>
+                          {#if kind !== "ir"}<button type="button" class="pill-btn ico sm" disabled={!store.tree || models.pedalBusy} title={t("library.mm.download")} aria-label={t("library.mm.download")} data-testid="mm-pedal-download" onclick={() => models.copyFromPedal(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>{#if hs}{t("library.mm.download")}{/if}</button>{/if}
+                          <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.mm.pedalDelete")} aria-label={t("library.mm.pedalDelete")} data-testid="mm-pedal-delete" onclick={() => { models.rename = null; models.confirmPedalDelete = key; }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>{#if hs}{t("library.delete")}{/if}</button>
                         </span>
                         {/if}
                         {/if}
@@ -348,12 +369,13 @@
                             <button type="button" class="inuse changed" data-testid="mm-inuse" disabled={!store.editing} title={t("library.mm.revertTip", { name: was })} onclick={() => store.selectModel(tg.path, was)}>{t("library.mm.revert")}</button>
                           {:else}<span class="inuse same" data-testid="mm-inuse">{t("library.mm.inUse")}</span>{/if}
                         {:else if tg}<button type="button" data-testid="mm-use" disabled={!store.editing} title={hardwareBlock(store.source, "model", tg.path) ?? ""} onclick={() => store.selectModel(tg.path, n)}>{t("library.mm.use")}</button>{/if}
+                        {#if hs}{@render more(key, n)}{/if}
                       {:else}<span class="nm muted">{models.dragId && over === key ? t("library.mm.dropHere") : t("library.mm.emptySlot")}</span>{/if}
                     </li>
                   {/if}
                 {:else}<li class="muted">{store.tree ? t("library.mm.emptySlot") : t("library.mm.notConnected")}</li>{/each}
               </ul>
-            </section>
+            </section>{/if}
           </div>
           <p class="foot" data-testid="mm-libfoot">{t("library.mm.libFoot")}</p>
         {/if}
@@ -457,6 +479,7 @@
   .slots.table .inuse.same { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 16%, transparent); }
   .slots.table .inuse.changed { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 18%, transparent); }
   .slots.table button:not(.inuse) { min-height: 30px; padding: 0 12px; border-radius: var(--radius-control); background: var(--fill); color: var(--color-text); }
+  .slots.table button.danger:not(.inuse) { background: var(--color-danger); color: var(--color-white); }
   .slots.table button:disabled { opacity: 0.45; }
   .usein { margin: 4px 0 6px; }
   .danger { background: var(--color-danger); color: var(--color-white); }
@@ -479,4 +502,31 @@
   .tagin { height: 28px; flex: 1 1 160px; min-width: 120px; border-radius: var(--radius-control); border: 0; background: var(--fill); color: var(--color-text); font: inherit; font-size: 12px; padding: 0 8px; }
   .dup .chk { display: flex; align-items: center; gap: 6px; color: var(--color-text); }
   .foot { margin-top: 22px; color: var(--muted); font-size: 12px; }
+  /* Phones, either way up: the name takes the row with Use and "..."; the tools open on a line of their own below. */
+  @media (max-width: 599px), (max-height: 500px) {
+    .split { grid-template-columns: minmax(0, 1fr); }
+    .panes { padding: 3px; border-radius: var(--radius-control); background: var(--fill); }
+    .panes button { flex: 1; min-height: 40px; }
+    .panes button.on { background: var(--color-track); }
+    input[type="search"], input[type="text"], select { height: 44px; font-size: 16px; } /* under 16 px iOS zooms the page when one is focused */
+    .bar { flex-wrap: wrap; }
+    .bar .libfilter { flex: 1 1 100%; height: 44px; }
+    .bar .pill-btn { flex: 1; min-height: 44px; }
+    .usein select { width: 100%; }
+    .slots.table { font-size: 15px; }
+    .slots.table li { flex-wrap: wrap; gap: 6px 8px; min-height: 52px; padding: 4px 0; }
+    .slots.table .no { width: 22px; font-size: 13px; }
+    .slots.table .nm { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+    .slots.table button:not(.inuse), .slots.table .inuse { min-height: 44px; min-width: 60px; gap: 6px; }
+    .slots.table .dots, .files .dots { min-width: 44px; min-height: 44px; padding: 0; background: transparent; }
+    .dots[aria-expanded="true"] { background: var(--fill); }
+    .slots.table .rowtools, .slots.table .ask { order: 1; flex: 1 0 100%; margin: 0; }
+    .rowtools button { flex: 1; height: 44px; }
+    .slots.table .ask ~ [data-testid^="mm-pedal-delete"] { order: 2; flex: 1; }
+    .slots.table li.renaming .renamein { flex: 1 0 calc(100% - 40px); }
+    .files li { gap: 8px; }
+    .files .fn { flex: 1 1 calc(100% - 100px); }
+    .files .name { white-space: normal; overflow-wrap: anywhere; }
+    .files li > .pill-btn:not(.dots) { flex: 1 1 auto; min-height: 44px; gap: 6px; white-space: nowrap; }
+  }
 </style>

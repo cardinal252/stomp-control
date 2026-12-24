@@ -134,8 +134,20 @@
     .cols:has(:global([data-testid="fader-row"])) > :global(*) { grid-column: 2; }
     .cols:has(:global([data-testid="fader-row"])) > :global([data-testid="fader-row"]) { grid-column: 1; grid-row: 1 / span 20; }
   }
-  @media (max-width: 899px) {
+  @media (max-width: 899px), (max-height: 500px) {
     .panel { padding: 12px 16px; }
     h2 { font-size: 24px; }
+    /* the expand and close buttons have their own bar above */
+    .title { padding-right: 0; }
+    h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .title > :global(.wrap) { margin-left: auto; }
+  }
+  @media (max-width: 599px) { .panel { padding-top: 0; } }
+  /* on its side there is no bar: only Close floats, beside the title */
+  @media (max-height: 500px) {
+    .panel { padding: 8px 12px; gap: 10px; }
+    .title { padding-right: 44px; }
+    h2 { font-size: 20px; }
+    .inset.grid { grid-template-columns: repeat(2, 1fr); }
   }
 </style>

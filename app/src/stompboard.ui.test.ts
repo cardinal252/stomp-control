@@ -1,4 +1,4 @@
-// Live's Stomp view: a picture per block, lit or dimmed, that switches blocks only when Tap blocks is on.
+// Live's Stomp view: a picture per block, lit or dimmed, that switches it on a tap and hides it from a hold.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
@@ -18,10 +18,9 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(fx))));
   await store.connect("sim");
   store.setLiveStomp(false);
-  store.setLiveBlockToggle(false);
   store.enterLive();
 });
-afterEach(async () => { cleanup(); store.setLiveStomp(false); store.setLiveBlockToggle(false); await store.disconnect(); vi.unstubAllGlobals(); localStorage.clear(); });
+afterEach(async () => { cleanup(); store.setLiveStomp(false); await store.disconnect(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 it("swaps the controls for one card per block, and remembers it", async () => {
   render(LiveView);
@@ -36,7 +35,7 @@ it("swaps the controls for one card per block, and remembers it", async () => {
   expect(screen.getAllByTestId("live-knob").length).toBeGreaterThan(0);
 });
 
-it("lights what is on, follows the pedal, and switches a block only with Tap blocks on", async () => {
+it("lights what is on, follows the pedal, and a tap switches a block", async () => {
   store.setLiveStomp(true);
   render(LiveView);
   const amp = () => screen.getAllByTestId("stomp").find((s) => s.dataset.path === "root\\app\\amp")!;
@@ -46,9 +45,6 @@ it("lights what is on, follows the pedal, and switches a block only with Tap blo
   await tick();
   expect(lit()).toBe(false);
   expect(amp().textContent).toContain("Bypassed");
-  await fireEvent.click(amp());
-  expect(lit()).toBe(false);
-  await fireEvent.click(screen.getByTestId("live-tap-blocks"));
   expect(amp().getAttribute("aria-pressed")).toBe("false");
   await fireEvent.click(amp());
   await waitFor(() => expect(lit()).toBe(true));
@@ -57,7 +53,6 @@ it("lights what is on, follows the pedal, and switches a block only with Tap blo
 
 it("leaves out the blocks not chosen, remembers them, and switches nothing while choosing", async () => {
   store.setLiveStomp(true);
-  store.setLiveBlockToggle(true);
   const { unmount } = render(LiveView);
   const amp = () => screen.queryAllByTestId("stomp").find((s) => s.dataset.path === "root\\app\\amp");
   const all = screen.getAllByTestId("stomp").length;
@@ -141,4 +136,33 @@ it("goes from the notes to the board", async () => {
   expect(screen.queryByTestId("stomp-board")).toBeNull();
   await fireEvent.click(screen.getByTestId("live-stomp"));
   expect(screen.getByTestId("stomp-board")).toBeTruthy();
+});
+
+it("holding a block opens a menu that hides it in this preset, and does not switch it", async () => {
+  store.setLiveStomp(true);
+  render(LiveView);
+  const amp = () => screen.queryAllByTestId("stomp").find((s) => s.dataset.path === AMP);
+  const power = store.tree!.get(`${AMP}\\on_off`)!, before = power.value;
+  vi.useFakeTimers();
+  try {
+    await fireEvent.pointerDown(amp()!, { clientX: 50, clientY: 50, pointerId: 1, button: 0, isPrimary: true });
+    vi.advanceTimersByTime(700);
+  } finally { vi.useRealTimers(); }
+  await tick();
+  await fireEvent.pointerUp(amp()!, { pointerId: 1 });
+  await fireEvent.click(amp()!);
+  expect(power.value).toBe(before);
+  await fireEvent.click(screen.getByTestId("stomp-hide"));
+  expect(screen.queryByTestId("stomp-menu")).toBeNull();
+  expect(amp()).toBeUndefined();
+  expect(loadStompHidden(pedal())).toEqual({ [here()]: [AMP] });
+});
+
+it("Esc closes the block's menu and stays in Live", async () => {
+  store.setLiveStomp(true);
+  render(LiveView);
+  await fireEvent.contextMenu(screen.getAllByTestId("stomp")[0], { clientX: 50, clientY: 50 });
+  await fireEvent.keyDown(screen.getByTestId("stomp-menu"), { key: "Escape" });
+  expect(screen.queryByTestId("stomp-menu")).toBeNull();
+  expect(store.view).toBe("live");
 });

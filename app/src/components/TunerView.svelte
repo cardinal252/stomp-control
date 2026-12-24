@@ -118,7 +118,7 @@
 
 <style>
   .tuner { height: 100%; display: flex; flex-direction: column; background: var(--color-bg); }
-  header { flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; padding: env(safe-area-inset-top) 16px 0; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
+  header { flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; padding: env(safe-area-inset-top) max(16px, var(--safe-right)) 0 max(16px, var(--safe-left)); background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
   /* The sides shrink first (a phone), so the Needle/Strobe choice in the middle keeps room for both words */
   .side { width: 380px; flex: 0 1 380px; min-width: 0; } .side.end { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
   .mid { flex: 1 0 180px; display: flex; justify-content: center; } .mid :global(*) { max-width: 220px; }
@@ -144,4 +144,13 @@
   .refv { width: 80px; text-align: center; font-variant-numeric: tabular-nums; }
   .meter { flex: 1; height: 8px; border-radius: 4px; background: var(--color-track); overflow: hidden; } .meter div { height: 100%; background: var(--color-success); }
   .lv { width: 60px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* phone on its side: a smaller dial, with the frequency and the settings beside it, so it all fits without scrolling */
+  @media (max-height: 500px) {
+    main { display: grid; grid-template-columns: auto minmax(0, 380px); grid-template-rows: auto auto; align-content: center; justify-content: center; align-items: center; gap: 12px 20px; padding: 8px max(16px, var(--safe-right)) max(8px, env(safe-area-inset-bottom)) max(16px, var(--safe-left)); }
+    .stage, .strobe { grid-column: 1; grid-row: 1 / span 2; max-width: none; zoom: 0.48; }
+    .freq { grid-column: 2; grid-row: 1; justify-content: center; }
+    .card { grid-column: 2; grid-row: 2; width: auto; }
+    .r { min-height: 48px; gap: 10px; }
+    .lw { width: 90px; }
+  }
 </style>

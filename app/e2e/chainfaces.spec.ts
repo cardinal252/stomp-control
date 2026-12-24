@@ -73,7 +73,7 @@ test("zooming keeps the current plate in the middle", async ({ page }) => {
   const strip = page.getByTestId("face-strip"), chip = page.getByTestId("face-chip").filter({ hasText: "Amp" });
   await chip.click();
   const offCentre = () => strip.evaluate((s) => {
-    const a = s.getBoundingClientRect(), b = s.querySelector(".slot.cur")!.getBoundingClientRect();
+    const a = s.getBoundingClientRect(), b = s.querySelector(".slot.cur .stack")!.getBoundingClientRect();
     return Math.abs(a.left + a.width / 2 - (b.left + b.width / 2));
   });
   await expect.poll(offCentre).toBeLessThan(3);

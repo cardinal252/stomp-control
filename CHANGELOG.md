@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### Added
+- **A menu on phones** ([guide](docs/guide/editing.md)): Library, Settings, your pedals and Disconnect moved from the crowded top row into a menu with words, and the buttons left are bigger.
+- **A layout for phones on their side**: the chain and the open block sit side by side, the bottom bar is one row, Live fits the preset, all three footswitches and the F1 to F4 knobs, and the tuner fits on one screen.
+- **Swipes on phones and narrow windows** ([guide](docs/guide/editing.md)): from the left edge for the presets (to the left puts them away), and up from the bottom bar for the global volume and preset level (down folds them).
+- **Hold a block in Live's Stomp view** for a menu to hide it in this preset ([guide](docs/guide/live-and-tuner.md)).
+- Faces view: pinch to zoom on a touch screen.
+
+### Changed
+- **Live: tapping a block always switches it**, in the chain row and in the Stomp view. The **Tap blocks** button is gone, and so is its setting: be aware that a tap on a block in Live now changes the pedal.
+- **Captures and IRs on phones**: whole names, one list at a time (*On the pedal* or *My library*), and rename, download and delete behind a "…" button on each row. Reordering by dragging is not offered there.
+- **Faces view on phones**: the block names have a row of their own, a finger on a plate scrolls the chain instead of turning a knob, and a tap opens the block. With a block open, the names stay above the editor to change block.
+- **Live and Stomp keep the main screen's header** ([guide](docs/guide/live-and-tuner.md)), with the Live button lit; press it again to leave (it replaces **Done**). The presets, the library and Settings can be opened from Live. **Controls**, **Stomp**, **Notes** and the tuner are in a row under the header. On a phone the preset is named in the header only, larger.
+- The phone menu lights up the setlist and the pedal in use, and the presets button lights up while its drawer is open.
+- On a phone, an open block gets most of the screen, the bottom bar shrinks while it is open, the chain's rows are closer together, and the preset summary starts folded.
+
+### Fixed
+- The volume and level sliders in the bottom bar shrank to nothing with the presets list open in windows 1200 to 1359 px wide (an 11-inch iPad Pro on its side).
+- iPad upright: the preset name was left of the middle of the screen.
+- With the editor expanded, a block's last controls were hidden behind the bottom bar and could not be reached.
+- The editor's Expand button covered **Templates** on a phone, and both corner buttons covered controls while scrolling.
+- The presets drawer on phones and narrow windows started too low and cut across the Grid / Faces choice.
+- The presets drawer on phones and narrow windows could only be closed with the button that opened it. A tap beside it, or Esc, now closes it too.
+- iPad: a white strip showed along the bottom when the app opened, until the iPad was rotated.
+- iPhone, iPad and Android no longer open with "USB serial is not available on this platform".
+- The Dynamic Island no longer covers buttons when a phone is on its side, and the top of the screen is no longer left empty there. The iOS app now uses the scene lifecycle, without which iOS 27 reports the wrong safe areas.
+
+### Unverified
+- The phone changes: checked in an iPhone simulator and desktop browsers with the demo only, not on a real iPhone, iPad or Android device, or with a real pedal. Switching a block from Live has never been tried on a real pedal.
+
 ## 1.0.5 - 2026-12-23
 
 ### Added

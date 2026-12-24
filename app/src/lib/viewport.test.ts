@@ -9,7 +9,7 @@ function fakeMatchMedia(initial: Record<string, boolean>, withListeners = true) 
   }));
   return { mm, fire: (q: string, matches: boolean) => lists.get(q)!({ matches }) };
 }
-const NARROW = "(max-width: 899px)", WIDE = "(min-width: 1200px)";
+const NARROW = "(max-width: 899px), (max-height: 500px)", PHONE = "(max-width: 599px)", SHORT = "(max-height: 500px)", WIDE = "(min-width: 1200px)";
 
 async function load() {
   vi.resetModules();
@@ -28,6 +28,17 @@ describe("viewport", () => {
     f.fire(WIDE, true);
     expect(v.narrow).toBe(false);
     expect(v.wide).toBe(true);
+  });
+
+  it("counts a phone as a handset either way up", async () => {
+    const f = fakeMatchMedia({ [PHONE]: true });
+    vi.stubGlobal("matchMedia", f.mm);
+    const v = await load();
+    expect(v.handset).toBe(true);
+    f.fire(PHONE, false);
+    expect(v.handset).toBe(false);
+    f.fire(SHORT, true);
+    expect(v.handset).toBe(true);
   });
 
   it("stays at defaults without matchMedia", async () => {

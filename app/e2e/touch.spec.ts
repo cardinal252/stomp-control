@@ -103,16 +103,19 @@ test("sidebar: opens and picking a preset works by touch", async ({ page, viewpo
 test("Live mode: tap the step arrows and footswitch buttons", async ({ page }) => {
   await page.getByTestId("live").tap();
   await expect(page.getByTestId("live-view")).toBeVisible();
-  const name = await page.getByTestId("live-preset").innerText();
-  await page.getByTestId("live-next").tap();
-  await expect(page.getByTestId("live-preset")).not.toHaveText(name);
+  const named = page.getByTestId("current-preset").locator(".name");
+  const name = await named.innerText();
+  await page.locator("header").getByLabel("Next preset").tap();
+  await expect(named).not.toHaveText(name);
   await page.getByTestId("live-fs").nth(2).tap();
-  await page.getByTestId("live-done").tap();
+  await page.getByTestId("live").tap();
   await expect(page.getByTestId("live-view")).toBeHidden();
 });
 
 test("controls meet the minimum touch target size", async ({ page }) => {
-  for (const id of ["sidebar-toggle", "live", "open-settings"]) {
+  // on a phone Settings is in the header menu
+  const phone = await page.getByTestId("header-menu").isVisible();
+  for (const id of ["sidebar-toggle", "live", phone ? "header-menu" : "open-settings"]) {
     const b = (await page.getByTestId(id).boundingBox())!;
     expect(Math.min(b.width, b.height), `${id} touch target`).toBeGreaterThanOrEqual(36);
   }

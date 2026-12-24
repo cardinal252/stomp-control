@@ -51,7 +51,7 @@ Building from source, running the tests and the command-line tool are covered in
 
 ## New in 1.0.4
 
-- **Stomp view in Live:** every block as a small pedal, lit when it is on and grey when it is bypassed. With **Tap blocks** on, a tap switches it ([guide](docs/guide/live-and-tuner.md)). Browser demo only so far.
+- **Stomp view in Live:** every block as a small pedal, lit when it is on and grey when it is bypassed. A tap switches it, and holding it opens a menu to hide it in this preset ([guide](docs/guide/live-and-tuner.md)). Browser demo only so far.
 - **Choose which blocks each preset shows** on the Stomp board; the choice is kept on this computer ([guide](docs/guide/live-and-tuner.md)). Browser demo only so far.
 - **Press and hold to type a value** on any dial, slider, fader or faceplate knob ([guide](docs/guide/editing.md)). Not yet tried on an iPad or an Android device.
 - **Double-clicking a block in the grid only switches it**; a single click opens its parameters.
@@ -177,7 +177,7 @@ First App Store release (iPhone and iPad, free).
 - **Known issue:** the app can miss changes made on the pedal (fixed in 0.9.6).
 - **Level meters** (top bar on a wide window): input and output peaks with a short peak hold. Read-only; which meter is which channel is not yet checked on a pedal.
 - **Command palette** (Ctrl/Cmd+K): find actions, blocks and presets by typing; write actions are greyed with the reason while editing is locked.
-- **Live: tap blocks** (Live header, off by default): tap a block in the chain to switch it on or off while the rest of Live stays locked.
+- **Live: tap blocks**: tap a block in the chain to switch it on or off while the rest of Live stays locked. Not yet tried on a real pedal.
 - **Headphones** (Settings > Input and output): Stereo or Mono / L; writing it to a pedal was tried once over USB, what Mono / L sounds like is unchecked.
 - **Wi-Fi network name**: the Wi-Fi card shows the network the pedal has stored.
 - **Preset summary** under the preset list: volume, tempo, footswitch LED colour and which blocks are on for the loaded preset.

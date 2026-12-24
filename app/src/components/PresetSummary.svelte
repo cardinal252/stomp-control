@@ -2,11 +2,12 @@
   // What the loaded preset holds, under the preset list: volume, tempo, the footswitch LED colour and which
   // blocks are on. Read-only; the colour is shown, never written (write-policy.md).
   import { store } from "../lib/store.svelte";
+  import { viewport } from "../lib/viewport.svelte";
   import { chainSlots, currentPreset, formatFloat, isBlockOn } from "../lib/model";
   import { blockName } from "../lib/blocks";
   import { t } from "../lib/i18n.svelte";
   import { loadSummaryShown, saveSummaryShown } from "../lib/prefs";
-  let shown = $state(loadSummaryShown());
+  let shown = $state(loadSummaryShown(!viewport.handset));
   const setShown = (on: boolean) => { shown = on; saveSummaryShown(on); };
   const PST = "root\\app\\output\\pst";
   const info = $derived.by(() => {

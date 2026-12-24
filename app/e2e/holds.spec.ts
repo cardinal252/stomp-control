@@ -83,12 +83,11 @@ test.describe("Live's Stomp view", () => {
   test.beforeEach(({ browserName }) => { test.slow(browserName === "webkit", "software rendering of the faceplates"); });
   const patient = expect.configure({ timeout: 20_000 });
 
-  test("fits on the screen and Tap blocks switches a pedal", async ({ page }) => {
+  test("fits on the screen and a tap switches a pedal", async ({ page }) => {
     await page.getByTestId("live").click();
     await page.getByTestId("live-stomp").click();
     const first = page.getByTestId("stomp").first();
     await patient(page.getByTestId("stomp").last()).toBeInViewport({ ratio: 1 });
-    await page.getByTestId("live-tap-blocks").click();
     const was = await first.getAttribute("aria-pressed");
     await first.click();
     await patient(first).not.toHaveAttribute("aria-pressed", was!);

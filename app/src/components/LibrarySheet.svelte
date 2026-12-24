@@ -346,6 +346,10 @@ import { t, tn } from "../lib/i18n.svelte";
   .pdf { font-size: 12px; opacity: 0.8; white-space: nowrap; }
   /* iPhone portrait: the sheet fills the screen inside the safe area (clear of the Dynamic Island and the home
      indicator); the close button stays on the title row and the tabs get a row of their own that scrolls sideways. */
+  @media (max-height: 500px) {
+    .scrim { padding: env(safe-area-inset-top) max(8px, var(--safe-right)) env(safe-area-inset-bottom) max(8px, var(--safe-left)); }
+    .sheet { width: 100%; height: 100%; }
+  }
   @media (max-width: 599px) {
     .scrim { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
     .sheet, .sheet.wide { width: 100%; height: 100%; }

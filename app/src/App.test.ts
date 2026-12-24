@@ -98,6 +98,7 @@ describe("connect screen", () => {
   });
   describe("scan on open (desktop app)", () => {
     const calls: [string, any][] = [];
+    let sources: string[] | null = null; // null: an app that cannot say, taken as every source
     const install = (scanResult: unknown[], bluetoothByDefault = false) => {
       calls.length = 0;
       (window as any).__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
@@ -106,6 +107,7 @@ describe("connect screen", () => {
           calls.push([cmd, args]);
           if (cmd === "scan") return scanResult;
           if (cmd === "bluetooth_default") return bluetoothByDefault;
+          if (cmd === "available_sources") return sources;
           if (cmd === "connect") throw new Error("no pedal in tests");
           return null;
         },
@@ -113,7 +115,21 @@ describe("connect screen", () => {
         metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
       };
     };
-    afterEach(() => { cleanup(); delete (window as any).__TAURI_INTERNALS__; });
+    // The USB attempt made at start may still be closing: let it end before the runtime goes away.
+    afterEach(async () => { cleanup(); await waitFor(() => expect(store.status).not.toBe("connecting")); await new Promise((r) => setTimeout(r, 0)); delete (window as any).__TAURI_INTERNALS__; });
+    it("does not try USB, or show an error about it, where there is no USB (iPhone, iPad, Android)", async () => {
+      install([]);
+      sources = ["ble", "wifi", "sim"];
+      try {
+        store.error = "";
+        render(App);
+        await screen.findByTestId("found-empty");
+        await new Promise((r) => setTimeout(r, 20));
+        expect(calls.some(([c]) => c === "available_sources")).toBe(true);
+        expect(calls.some(([c]) => c === "connect")).toBe(false);
+        expect(screen.queryByRole("alert")).toBeNull();
+      } finally { sources = null; }
+    });
     it("lists what it finds, with a Connect button that connects the way it was found", async () => {
       install([
         { source: "usb", name: "StompStation PRO", address: "/dev/cu.usbmodem2101" },
@@ -135,6 +151,7 @@ describe("connect screen", () => {
       install([]);
       render(App);
       await screen.findByTestId("found-empty");
+      await waitFor(() => expect((screen.getByTestId("rescan") as HTMLButtonElement).disabled).toBe(false)); // the USB attempt has ended
       calls.length = 0;
       await fireEvent.click(screen.getByTestId("rescan"));
       await waitFor(() => expect(calls.filter(([c]) => c === "scan")).toHaveLength(1));
@@ -1091,6 +1108,16 @@ describe("chain view", () => {
     // the grabber's double-click does the same
     await fireEvent.dblClick(screen.getByTestId("editor-grabber"));
     expect(store.editorHeight).toBe(window.innerHeight - 96);
+  });
+  it("never grows the editor past its container, so its last controls stay above the bottom bar", async () => {
+    await editing();
+    await fireEvent.click(tileAt(0)!);
+    const btn = await screen.findByTestId("expand-editor");
+    const box = screen.getByTestId("editor-dock").parentElement!;
+    Object.defineProperty(box, "clientHeight", { configurable: true, value: 500 });
+    await fireEvent.click(btn);
+    expect(store.editorHeight).toBe(500 - 48);
+    expect(screen.getByTestId("expand-editor").getAttribute("aria-label")).toBe("Restore editor size");
   });
   it("the x button (Close editor) closes the editor and clears the selection", async () => {
     await editing();
@@ -2110,15 +2137,19 @@ describe("Live mode", () => {
     expect(store.view).toBe("live");
     expect(store.editing).toBe(false);
   });
-  it("entering locks editing and shows the live screen; Done and Esc restore the padlock the user had", async () => {
+  it("entering locks editing and shows the live screen under the same header; the lit Live button and Esc leave it and restore the padlock the user had", async () => {
     await openDemo();
     expect(store.editing).toBe(true);
     await fireEvent.click(screen.getByLabelText("Live mode"));
     await live();
     expect(store.editing).toBe(false);
-    expect(screen.queryByTestId("sidebar-toggle")).toBeNull();
+    expect(document.querySelectorAll("header")).toHaveLength(1);
+    expect(screen.getByTestId("current-preset")).toBeTruthy();
+    const button = screen.getByTestId("live");
+    expect(button.classList.contains("lit")).toBe(true);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByTestId("editor-dock")).toBeNull();
-    await fireEvent.click(screen.getByTestId("live-done"));
+    await fireEvent.click(button);
     await screen.findByTestId("chain");
     expect(store.editing).toBe(true);
     // locked before entering stays locked after Esc
@@ -2130,6 +2161,86 @@ describe("Live mode", () => {
     await screen.findByTestId("chain");
     expect(store.editing).toBe(false);
     store.setEditing(true);
+  });
+  it("greys out what the editing lock refuses, even with unsaved edits", async () => {
+    await openDemo();
+    store.setValue("root\\app\\amp\\gain", 1);
+    await waitFor(() => expect((screen.getByTestId("undo") as HTMLButtonElement).disabled).toBe(false));
+    store.enterLive();
+    await live();
+    for (const id of ["undo", "redo", "compare", "save"]) expect((screen.getByTestId(id) as HTMLButtonElement).disabled, id).toBe(true);
+    store.exitLive();
+    await tick();
+    expect((screen.getByTestId("undo") as HTMLButtonElement).disabled).toBe(false);
+  });
+  it("the presets open over Live, closed at first; Esc closes them and stays in Live", async () => {
+    await openDemo();
+    store.enterLive();
+    await live();
+    const list = () => screen.getByTestId("preset-list");
+    expect(list().classList.contains("closed")).toBe(true);
+    await fireEvent.click(screen.getByTestId("sidebar-toggle"));
+    expect(list().classList.contains("closed")).toBe(false);
+    expect(list().classList.contains("drawer")).toBe(true);
+    const step = vi.spyOn(store, "stepPreset");
+    await fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(step).not.toHaveBeenCalled();
+    step.mockRestore();
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(list().classList.contains("closed")).toBe(true);
+    expect(store.view).toBe("live");
+    store.exitLive();
+  });
+  it("with the library open over Live, Esc closes the library and not Live", async () => {
+    await openDemo();
+    store.enterLive();
+    await live();
+    await fireEvent.click(screen.getByTestId("open-library"));
+    await screen.findByRole("dialog");
+    await fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(store.view).toBe("live");
+    store.exitLive();
+  });
+  it("Settings opened from Live have the user's own padlock, and closing them goes back to Live, locked", async () => {
+    await openDemo();
+    store.enterLive();
+    await live();
+    await fireEvent.click(screen.getByTestId("open-settings"));
+    await screen.findByTestId("settings-done");
+    expect(store.editing).toBe(true);
+    await fireEvent.click(screen.getByTestId("settings-done"));
+    await live();
+    expect(store.editing).toBe(false);
+    store.exitLive();
+    expect(store.editing).toBe(true);
+    // and from the editor they go back to the editor; a MIDI rule for the main screen never ends up in Live
+    store.openSettings();
+    store.closeSettings();
+    expect(store.view).toBe("main");
+    store.enterLive();
+    store.openSettings();
+    await store.runViewAction("view:main");
+    expect(store.view).toBe("main");
+    expect(store.editing).toBe(true);
+  });
+  it("the header's arrows step the setlist in Live, and the presets in the editor", async () => {
+    await openDemo();
+    const preset = vi.spyOn(store, "stepPreset").mockResolvedValue(undefined as never);
+    const song = vi.spyOn(store, "stepSetlist").mockResolvedValue(undefined as never);
+    const id = store.createSetlist("Gig");
+    store.setActiveSetlist(id);
+    await fireEvent.click(within(document.querySelector("header")!).getByLabelText("Next preset"));
+    expect(preset).toHaveBeenCalledWith(1);
+    store.enterLive();
+    await live();
+    await fireEvent.click(within(document.querySelector("header")!).getByLabelText("Next preset"));
+    expect(song).toHaveBeenCalledWith(1);
+    expect(preset).toHaveBeenCalledTimes(1);
+    store.setActiveSetlist(null);
+    store.exitLive();
+    preset.mockRestore();
+    song.mockRestore();
   });
   it("shows the preset with its bank, and the three footswitches of the bank select presets (the current one highlighted)", async () => {
     await openDemo();
