@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.6 - 2026-12-24
 
 ### Added
 - **A menu on phones** ([guide](docs/guide/editing.md)): Library, Settings, your pedals and Disconnect moved from the crowded top row into a menu with words, and the buttons left are bigger.
