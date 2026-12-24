@@ -166,3 +166,26 @@ it("Esc closes the block's menu and stays in Live", async () => {
   expect(screen.queryByTestId("stomp-menu")).toBeNull();
   expect(store.view).toBe("live");
 });
+
+it("the block's menu closes on a tap beside it, a right-click or a resize, and can open Choose", async () => {
+  store.setLiveStomp(true);
+  render(LiveView);
+  const open = async () => { await fireEvent.contextMenu(screen.getAllByTestId("stomp")[0]); return screen.getByTestId("stomp-menu"); };
+  const beside = (menu: HTMLElement) => menu.previousElementSibling as HTMLElement;
+  // the click that ends a hold comes straight after it opens: that one does not close it
+  await fireEvent.click(beside(await open()));
+  expect(screen.queryByTestId("stomp-menu")).not.toBeNull();
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+  await fireEvent.click(beside(screen.getByTestId("stomp-menu")));
+  now.mockRestore();
+  expect(screen.queryByTestId("stomp-menu")).toBeNull();
+  await fireEvent.contextMenu(beside(await open()));
+  expect(screen.queryByTestId("stomp-menu")).toBeNull();
+  await open();
+  await fireEvent(window, new Event("resize"));
+  expect(screen.queryByTestId("stomp-menu")).toBeNull();
+  await open();
+  await fireEvent.click(screen.getByTestId("stomp-menu-choose"));
+  expect(screen.queryByTestId("stomp-menu")).toBeNull();
+  expect(screen.getAllByTestId("stomp").every((s) => s.classList.contains("pick"))).toBe(true);
+});
