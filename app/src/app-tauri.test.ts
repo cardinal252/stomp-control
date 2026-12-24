@@ -19,7 +19,7 @@ describe("App in the desktop shell", () => {
     const { default: App } = await import("./App.svelte");
     const connect = vi.spyOn(store, "connect").mockResolvedValue(undefined as never);
     render(App);
-    expect(connect).toHaveBeenCalledWith("usb");
+    await waitFor(() => expect(connect).toHaveBeenCalledWith("usb"));
     await waitFor(() => expect(close.handler).toBeDefined());
 
     const e = { preventDefault: vi.fn() };

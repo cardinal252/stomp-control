@@ -19,7 +19,7 @@ Right-click a preset in the list (or long-press it on a touch screen) for its me
 
 | Preset menu | Save as |
 |---|---|
-| ![Preset menu: switch, save as, delete](../screenshots/preset-menu.png) | ![Save as: name the copy](../screenshots/preset-saveas.png) |
+| ![Preset menu: switch, export, save as, delete](../screenshots/preset-menu.png) | ![Save as: name the copy](../screenshots/preset-saveas.png) |
 | **Delete** | **Unsaved changes** |
 | ![Delete confirmation](../screenshots/preset-delete.png) | ![Save, discard or cancel when switching presets](../screenshots/preset-unsaved.png) |
 

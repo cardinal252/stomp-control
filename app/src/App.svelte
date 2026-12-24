@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { pedals, store } from "./lib/store.svelte";
-  import { inTauri } from "./lib/api";
+  import { availableSources, inTauri } from "./lib/api";
   import ConnectScreen from "./components/ConnectScreen.svelte";
   import UpdateBanner from "./components/UpdateBanner.svelte";
   import Header from "./components/Header.svelte";
@@ -23,14 +23,25 @@
   import { librarySheet } from "./lib/librarysheet.svelte";
   import { models } from "./lib/models.svelte";
   import { updates } from "./lib/updates.svelte";
+  import { viewport } from "./lib/viewport.svelte";
+  import { fromLeftEdge, swipe, type SwipeDirection } from "./lib/swipe";
+
+  const live = $derived(store.view === "live");
+  /** On narrow screens, and in Live, the presets drawer is pulled in from the left edge, and pushed back from anywhere. */
+  function swiped(d: SwipeDirection, from: { x: number }) {
+    if (!viewport.narrow && !live) return;
+    if (d === "right" && !store.drawerOpen && fromLeftEdge(from.x)) store.drawerOpen = true;
+    else if (d === "left" && store.drawerOpen) store.drawerOpen = false;
+  }
 
   onMount(() => {
-    // Desktop app: try the pedal straight away; the connect screen shows if it is not there.
-    if (inTauri()) void store.connect("usb");
+    let gone = false;
+    // Try the pedal straight away over USB; the connect screen shows if it is not there. Phones and tablets have no
+    // USB here, so they go to the connect screen, unless the user has already started connecting another way.
+    if (inTauri()) void availableSources().then((s) => { if (!gone && s.includes("usb") && store.status === "idle") void store.connect("usb"); });
     if (inTauri() && updates.auto) void updates.check(true);
     // Closing the window with unsaved edits asks first (desktop app), or lets the browser warn.
     let unlisten: (() => void) | undefined;
-    let gone = false;
     if (inTauri()) {
       void import("@tauri-apps/api/window").then(async ({ getCurrentWindow }) => {
         if (gone || !inTauri()) return; // unmounted (or the runtime went away) while the module loaded
@@ -65,12 +76,6 @@
 {#if store.status === "connected" && store.tree && store.view === "tuner"}
   <TunerView />
   <WriteError />
-{:else if store.status === "connected" && store.tree && store.view === "live"}
-  <LiveView />
-  <WriteError />
-  <UnsavedDialog />
-  <NameDialog />
-  <DeleteDialog />
 {:else if store.status === "connected" && store.tree && store.view === "settings"}
   <SettingsView />
   <WriteError />
@@ -79,17 +84,21 @@
   <DeleteDialog />
 {:else if store.status === "connected" && store.tree}
   <div class="shell">
-    <UpdateBanner />
+    {#if !live}<UpdateBanner />{/if}
     <Header />
-    <div class="body">
+    <div class="body" use:swipe={{ onswipe: swiped }}>
       <PresetList />
+      {#if live}
+        <LiveView />
+      {:else}
       <main>
         <div class="scroll">
-          <ChainView />
+          <div class="chainbox"><ChainView /></div>
           <EditorDock />
         </div>
         <BottomBar />
       </main>
+      {/if}
     </div>
   </div>
   <WriteError />
@@ -108,4 +117,11 @@
   .body { flex: 1; display: flex; min-height: 0; position: relative; }
   main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .scroll { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 20px; overflow: hidden; }
+  .chainbox { display: contents; }
+  @media (max-width: 599px) { .scroll { gap: 10px; } }
+  /* a phone on its side: the chain and the editor sit side by side */
+  @media (max-height: 500px) {
+    .scroll { flex-direction: row; gap: 8px; padding-inline: var(--safe-left) var(--safe-right); }
+    .chainbox { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; }
+  }
 </style>

@@ -6,7 +6,7 @@ Screenshots are from the built-in demo (`pnpm dev`), which runs against the simu
 
 ## Settings
 
-The gear in the toolbar opens the pedal's global settings, grouped by page: Input and output, Controllers, MIDI, Tuner, Chain, Device, Theme and About, plus a **Captures and IRs…** entry that opens the [Captures and IRs](models-irs.md) sheet. They are written to the pedal like any other parameter and need editing unlocked. The Chain page (clear chain, load default, factory reset) is shown only in the demo and simulator, or on a real pedal when **Development features** is on, and the pedal's own protections still refuse those actions.
+The gear in the toolbar (on a phone, **Settings** in the menu at the top right) opens the pedal's global settings, grouped by page: Input and output, Controllers, MIDI, Tuner, Chain, Device, Theme and About, plus a **Captures and IRs…** entry that opens the [Captures and IRs](models-irs.md) sheet. They are written to the pedal like any other parameter and need editing unlocked. The Chain page (clear chain, load default, factory reset) is shown only in the demo and simulator, or on a real pedal when **Development features** is on, and the pedal's own protections still refuse those actions.
 
 | Input and output | Controllers |
 |---|---|

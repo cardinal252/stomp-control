@@ -168,7 +168,7 @@
 <style>
   .back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
   .pedal-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 16px; }
-  .wrap { height: 100%; display: grid; place-items: center; padding: 24px; position: relative; }
+  .wrap { height: 100%; display: grid; place-items: safe center center; overflow-y: auto; padding: max(24px, env(safe-area-inset-top)) max(24px, var(--safe-right)) max(24px, env(safe-area-inset-bottom)) max(24px, var(--safe-left)); position: relative; }
   .card { width: min(480px, 100%); background: var(--color-surface); border-radius: var(--radius-group); padding: 28px; }
   h1 { margin: 0 0 12px; font-size: 22px; }
   h2 { margin: 0; font-size: 15px; font-weight: 600; }

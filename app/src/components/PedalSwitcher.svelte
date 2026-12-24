@@ -1,12 +1,13 @@
 <script lang="ts">
   // The pedals menu: which pedal is on screen, switching to another, removing one, adding one. With a single pedal
-  // it is just the add button.
+  // it is just the add button. `inline` draws the same rows inside another menu (the phone header's), which `onclose` closes.
   import { pedals, store, MAX_PEDALS } from "../lib/store.svelte";
   import { t } from "../lib/i18n.svelte";
   type Pedal = (typeof pedals.list)[number];
+  let { inline = false, onclose }: { inline?: boolean; onclose?: () => void } = $props();
   let open = $state(false);
   const several = $derived(pedals.list.length > 1);
-  const close = () => (open = false);
+  const close = () => { open = false; onclose?.(); };
   function pick(p: Pedal) { close(); pedals.activate(p.unit); }
   function add() { close(); pedals.add(); }
   async function remove(p: Pedal) {
@@ -16,6 +17,27 @@
 </script>
 
 <svelte:window onkeydown={(e) => { if (open && e.key === "Escape") close(); }} />
+{#snippet rows()}
+  {#if several}
+    {#each pedals.list as p (p.unit)}
+      <div class="row" class:current={p === store} data-testid="pedal-row">
+        <button type="button" class="item" role="menuitemradio" aria-checked={p === store} data-testid="pedal-pick" onclick={() => pick(p)}>
+          <span class="dot" class:on={!!p.tree} aria-hidden="true"></span>
+          <span class="label">{pedals.label(p)}</span>
+          <span class="state">{p.tree ? t("chrome.pedals.connected") : t("chrome.pedals.notConnected")}</span>
+        </button>
+        <button type="button" class="x" aria-label={t("chrome.pedals.remove", { pedal: pedals.label(p) })} title={t("chrome.pedals.remove", { pedal: pedals.label(p) })} data-testid="pedal-remove" onclick={() => remove(p)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+        </button>
+      </div>
+    {/each}
+    <div class="sep" role="separator"></div>
+  {/if}
+  <button type="button" class="item add" role="menuitem" data-testid="pedal-add" disabled={!pedals.canAdd} onclick={add}>
+    <span aria-hidden="true">＋</span> {pedals.canAdd ? t("chrome.pedals.add") : t("chrome.pedals.max", { n: MAX_PEDALS })}
+  </button>
+{/snippet}
+{#if inline}{@render rows()}{:else}
 <div class="pedals" data-testid="pedal-switcher">
   {#if several}
     <button type="button" class="menu-btn" aria-haspopup="menu" aria-expanded={open} aria-label={t("chrome.pedals.menu", { pedal: pedals.label(store) })} data-testid="pedal-menu" onclick={() => (open = !open)}>
@@ -27,22 +49,7 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="backdrop" onclick={close}></div>
       <div class="pop" role="menu" aria-label={t("chrome.pedals.choose")} data-testid="pedal-pop">
-        {#each pedals.list as p (p.unit)}
-          <div class="row" class:current={p === store} data-testid="pedal-row">
-            <button type="button" class="item" role="menuitemradio" aria-checked={p === store} data-testid="pedal-pick" onclick={() => pick(p)}>
-              <span class="dot" class:on={!!p.tree} aria-hidden="true"></span>
-              <span class="label">{pedals.label(p)}</span>
-              <span class="state">{p.tree ? t("chrome.pedals.connected") : t("chrome.pedals.notConnected")}</span>
-            </button>
-            <button type="button" class="x" aria-label={t("chrome.pedals.remove", { pedal: pedals.label(p) })} title={t("chrome.pedals.remove", { pedal: pedals.label(p) })} data-testid="pedal-remove" onclick={() => remove(p)}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
-            </button>
-          </div>
-        {/each}
-        <div class="sep" role="separator"></div>
-        <button type="button" class="item add" role="menuitem" data-testid="pedal-add" disabled={!pedals.canAdd} onclick={add}>
-          <span aria-hidden="true">＋</span> {pedals.canAdd ? t("chrome.pedals.add") : t("chrome.pedals.max", { n: MAX_PEDALS })}
-        </button>
+        {@render rows()}
       </div>
     {/if}
   {:else}
@@ -51,6 +58,7 @@
     </button>
   {/if}
 </div>
+{/if}
 
 <style>
   .pedals { position: relative; display: flex; align-items: center; flex: none; }

@@ -38,6 +38,7 @@ const base: Record<BaseKey, string> = {
   "header.saveTipClean": "Opslaan (geen niet-opgeslagen wijzigingen)",
   "header.saveTipSim": "Opslaan kan voorlopig alleen in de simulator",
   "header.disconnect": "Verbinding verbreken",
+  "header.menu": "Menu",
 
   "source.usb": "USB",
   "source.ble": "Bluetooth",

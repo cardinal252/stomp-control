@@ -353,7 +353,7 @@
 
 <style>
   .settings { height: 100%; display: flex; flex-direction: column; position: relative; background: var(--color-bg); }
-  header { flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; padding: env(safe-area-inset-top) 16px 0; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
+  header { flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; padding: env(safe-area-inset-top) max(16px, var(--safe-right)) 0 max(16px, var(--safe-left)); background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
   .side { width: 240px; } .side.end { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
   .ttl { flex: 1; text-align: center; font-size: 15px; font-weight: 600; }
   .body { flex: 1; display: flex; min-height: 0; }
@@ -443,5 +443,10 @@
     main { padding: 16px 12px; }
     .side { width: auto; }
     .seg { max-width: 70%; }
+  }
+  /* phone on its side: keep clear of the Dynamic Island and the home bar */
+  @media (max-height: 500px) {
+    nav { width: calc(190px + var(--safe-left)); padding-left: max(8px, var(--safe-left)); }
+    main { padding-right: max(16px, var(--safe-right)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   }
 </style>

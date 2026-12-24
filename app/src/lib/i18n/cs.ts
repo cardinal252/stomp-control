@@ -40,6 +40,7 @@ const base: Record<BaseKey, string> = {
   "header.saveTipClean": "Uložit (žádné neuložené změny)",
   "header.saveTipSim": "Ukládání je zatím dostupné jen v simulátoru",
   "header.disconnect": "Odpojit",
+  "header.menu": "Nabídka",
 
   "source.usb": "USB",
   "source.ble": "Bluetooth",

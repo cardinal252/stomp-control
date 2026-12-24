@@ -40,6 +40,7 @@ const base = {
   "header.saveTipClean": "Save (no unsaved changes)",
   "header.saveTipSim": "Saving is only available in the simulator for now",
   "header.disconnect": "Disconnect",
+  "header.menu": "Menu",
 
   "source.usb": "USB",
   "source.ble": "Bluetooth",

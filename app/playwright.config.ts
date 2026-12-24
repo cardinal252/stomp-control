@@ -27,7 +27,7 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testIgnore: /touch\.spec\.ts/,
+      testIgnore: /(touch|phone)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 810 }, video: { mode: "on", size: { width: 1440, height: 810 } } },
     },
     {
@@ -38,7 +38,7 @@ export default defineConfig({
     },
     {
       name: "phone-touch",
-      testMatch: /touch\.spec\.ts/,
+      testMatch: /(touch|phone)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, video: { mode: "on", size: { width: 390, height: 844 } } },
     },
     {

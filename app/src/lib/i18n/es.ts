@@ -38,6 +38,7 @@ const base: Record<BaseKey, string> = {
   "header.saveTipClean": "Guardar (no hay cambios sin guardar)",
   "header.saveTipSim": "Por ahora, guardar solo está disponible en el simulador",
   "header.disconnect": "Desconectar",
+  "header.menu": "Menú",
 
   "source.usb": "USB",
   "source.ble": "Bluetooth",

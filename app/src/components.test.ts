@@ -552,7 +552,7 @@ describe("AddEffect picker", () => {
 });
 
 describe("Live and Tuner", () => {
-  it("steps presets, footswitch buttons, knobs, Done and Esc; tuner opens from Live", async () => {
+  it("steps presets, footswitch buttons, knobs, the Live button and Esc; tuner opens from Live", async () => {
     await openDemo();
     await fireEvent.click(screen.getByTestId("live"));
     await screen.findByTestId("live-view");
@@ -570,7 +570,7 @@ describe("Live and Tuner", () => {
     await fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("live-view")).toBeNull());
     await fireEvent.click(screen.getByTestId("live"));
-    await fireEvent.click(screen.getByTestId("live-done"));
+    await fireEvent.click(screen.getByTestId("live"));
   });
   it("tuner shows a reading and its reference", async () => {
     await openDemo();

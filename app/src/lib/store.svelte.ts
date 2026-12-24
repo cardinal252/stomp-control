@@ -8,7 +8,7 @@ import type { ValueChange } from "./model";
 import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
-import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveBlockToggle, saveLiveBlockToggle, loadLiveStomp, loadStompHidden, saveLiveStomp, saveStompHidden, type StompHidden, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
+import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveStomp, loadStompHidden, saveLiveStomp, saveStompHidden, type StompHidden, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
 import { hardwareBlock, WIFI_SETTINGS } from "./policy";
 import { t, type MessageKey } from "./i18n.svelte";
 import { bandResetChanges, type BandReset } from "./eqBand";
@@ -570,8 +570,10 @@ export class AppStore {
   tunerSample(s: TunerSample, now = performance.now()) { this.#tl.tunerSample(s, now); }
   setTunerStyle(v: TunerStyle) { this.#tl.setTunerStyle(v); }
   closeTuner() { this.#tl.closeTuner(); }
-  enterLive() { if (this.view !== "live") this.liveNotes = false; this.#tl.enterLive(); }
-  exitLive() { this.liveNotes = false; this.#tl.exitLive(); }
+  enterLive() { if (this.view !== "live") this.liveNotes = this.drawerOpen = false; this.#tl.enterLive(); }
+  exitLive() { this.liveNotes = this.drawerOpen = false; this.#tl.exitLive(); }
+  /** A preset step as the screen means it: through the setlist in Live while one is active, else through the presets. */
+  step(dir: -1 | 1) { return this.view === "live" && this.activeSetlist ? this.stepSetlist(dir) : this.stepPreset(dir); }
   /** Live mode shows the song's notes full screen instead of the controls (only when there is a song to show). */
   liveNotes = $state(false);
   /** Live mode shows the Stomp board (each block as a small faceplate, lit or dimmed) instead of the controls. */
@@ -602,7 +604,7 @@ export class AppStore {
     const a = parseViewAction(target);
     if (!a || this.prompt || !this.tree) return;
     const inLive = this.view === "live" || (this.view === "tuner" && this.#tl.tunerFromLive);
-    const toMain = () => { if (this.view === "tuner") this.closeTuner(); if (this.view === "live") this.exitLive(); if (this.view === "settings") this.closeSettings(); };
+    const toMain = () => { if (this.view === "tuner") this.closeTuner(); if (this.view === "settings") this.closeSettings(); if (this.view === "live") this.exitLive(); };
     const toLive = () => { if (this.view === "tuner") this.closeTuner(); if (this.view === "settings") this.closeSettings(); this.enterLive(); };
     switch (a) {
       case "main": return toMain();
@@ -633,8 +635,18 @@ export class AppStore {
       }
     }
   }
-  openSettings() { this.view = "settings"; }
-  closeSettings() { this.view = "main"; }
+  /** Settings opened from Live leave it first, so the padlock is the user's own there; closing them goes back to Live, locked. */
+  #settingsFromLive = false;
+  openSettings() {
+    this.#settingsFromLive = this.view === "live";
+    this.exitLive();
+    this.view = "settings";
+  }
+  closeSettings() {
+    this.view = "main";
+    if (this.#settingsFromLive) this.enterLive();
+    this.#settingsFromLive = false;
+  }
 
   /**
    * Device actions (Clear Chain, Load Default Chain, Factory reset). Not enabled yet in the simulator
@@ -960,13 +972,11 @@ export class AppStore {
    * Turn a chain block on or off, the same write as the editor's power switch (so the same editing
    * gate and hardware rules). Fixed slots can be toggled: only their position is fixed.
    */
-  /** Live mode only, and only when the user turned it on: tap a chain block to switch it on or off. The one write Live lets through while editing is locked. */
-  liveBlockToggle = $state(loadLiveBlockToggle());
-  setLiveBlockToggle(on: boolean) { this.liveBlockToggle = on; saveLiveBlockToggle(on); }
+  /** Live mode only: tap a chain block to switch it on or off. The one write Live lets through while editing is locked. */
   #liveExempt: string | null = null;
   toggleLiveBlock(path: string) {
     const tree = this.tree;
-    if (!tree || this.view !== "live" || !this.liveBlockToggle) return;
+    if (!tree || this.view !== "live") return;
     const target = effectiveBlock(tree, path);
     const on = isBlockOn(tree, target);
     if (on === null) return;

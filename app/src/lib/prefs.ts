@@ -25,17 +25,13 @@ export const saveSidebar = (device: string, open: boolean) => set(`stomp.sidebar
 export const loadLastUnitHasWifi = (): boolean => get("stomp.lastUnitWifi") !== "none";
 export const saveLastUnitHasWifi = (has: boolean) => set("stomp.lastUnitWifi", has ? "yes" : "none");
 
-/** The preset summary under the preset list can be dismissed; the choice is remembered. Defaults to shown. */
-export const loadSummaryShown = (): boolean => get("stomp.presetSummary") !== "hidden";
+/** The preset summary under the preset list can be dismissed; the choice is remembered. Until then `fallback` (folded on a phone, where it would leave room for only a few presets). */
+export const loadSummaryShown = (fallback = true): boolean => { const v = get("stomp.presetSummary"); return v === "shown" || (v !== "hidden" && fallback); };
 export const saveSummaryShown = (on: boolean) => set("stomp.presetSummary", on ? "shown" : "hidden");
 
 /** The bottom bar shrunk to one row on small screens, to leave more room for the chain and the editor. */
 export const loadBarSmall = (): boolean => get("stomp.bottomBar") === "small";
 export const saveBarSmall = (on: boolean) => set("stomp.bottomBar", on ? "small" : "full");
-
-/** Live mode: tapping a chain block switches it on or off. Off unless the user turns it on. */
-export const loadLiveBlockToggle = (): boolean => get("stomp.liveBlockToggle") === "on";
-export const saveLiveBlockToggle = (on: boolean) => set("stomp.liveBlockToggle", on ? "on" : "off");
 
 /** Live mode shows the Stomp board (small faceplates, lit or dimmed) instead of the controls. */
 export const loadLiveStomp = (): boolean => get("stomp.liveView") === "stomp";

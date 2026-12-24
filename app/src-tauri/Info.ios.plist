@@ -16,5 +16,12 @@
   <true/>
   <key>LSSupportsOpeningDocumentsInPlace</key>
   <true/>
+  <!-- Opts in to the scene lifecycle (off by default in Tauri). Without it iOS 27 gives the web view the upright
+       phone's safe areas when the phone is on its side, so the Dynamic Island covers the app's left edge. -->
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+  </dict>
 </dict>
 </plist>

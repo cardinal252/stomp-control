@@ -8,6 +8,7 @@
   import { onMount } from "svelte";
   import { t } from "../lib/i18n.svelte";
   import { loadBarSmall, saveBarSmall } from "../lib/prefs";
+  import { swipe, type SwipeDirection } from "../lib/swipe";
   import Slider from "./Slider.svelte";
   import ValueEdit from "./ValueEdit.svelte";
   import EditToggle from "./EditToggle.svelte";
@@ -37,11 +38,22 @@
   // Small screens can shrink the bar to one row: tempo and Tap, the connection in use, Tuner and the lock.
   const canShrink = $derived(compact && (viewport.narrow || viewport.short));
   let small = $state(loadBarSmall());
-  const shrunk = $derived(canShrink && small);
-  function toggleSize() { small = !small; saveBarSmall(small); }
+  // On a phone the bar shrinks by itself while a block is being edited, and always when the phone is on its side. It can
+  // still be opened there, but only until that ends: the remembered choice is for the plain chain.
+  const auto = $derived(viewport.short || (viewport.phone && store.selected !== null));
+  let opened = $state(false);
+  $effect(() => { if (!auto) opened = false; });
+  const shrunk = $derived(canShrink && (auto ? !opened : small));
+  function toggleSize() {
+    if (auto) { opened = !opened; return; }
+    small = !small;
+    saveBarSmall(small);
+  }
+  /** A swipe up on the bar opens it (the volume and level sliders); a swipe down folds it away. */
+  function swiped(d: SwipeDirection) { if (canShrink && ((d === "up" && shrunk) || (d === "down" && !shrunk))) toggleSize(); }
 </script>
 
-<footer data-testid="bottom-bar" class:shrunk class:can-shrink={canShrink}>
+<footer use:swipe={{ onswipe: swiped }} data-testid="bottom-bar" class:shrunk class:can-shrink={canShrink}>
   {#if compact && volume && !shrunk}
     <div class="lvl"><span class="lbl">{t("chrome.bar.globalVolume")}</span><div class="ctl"><Slider node={volume} tone="neutral" onhold={() => volumeEntry?.begin()} /></div><span class="val"><ValueEdit bind:this={volumeEntry} node={volume} label={t("chrome.bar.globalVolume")} testid="global-volume" text={fmt(volume)} /></span></div>
   {/if}
@@ -108,8 +120,8 @@
   .val { width: 56px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tempo { display: flex; align-items: center; gap: 10px; }
   .val.t { width: auto; }
-  /* Mid widths (iPad portrait, narrow windows): each slider's label sits above it so the pair fits beside the tempo and connection controls in one row at 1024 px; narrower than that the bar wraps rather than squeezing the sliders. */
-  @media (min-width: 900px) and (max-width: 1199px) {
+  /* Mid widths (iPad, smaller windows), up to where the global volume moves to the title bar (`viewport.roomy`): each slider's label sits above it so the pair fits beside the tempo and connection controls in one row at 1024 px; narrower than that the bar wraps rather than squeezing the sliders. */
+  @media (min-width: 900px) and (max-width: 1359px) {
     footer { gap: 0 12px; padding: 2px 12px; flex-wrap: wrap; }
     .lvl { flex: 1 1 150px; min-width: 150px; flex-wrap: wrap; align-items: center; gap: 0 8px; }
     .lvl .lbl { flex: 1 0 100%; font-size: 11px; line-height: 12px; }
@@ -154,4 +166,12 @@
   footer.shrunk .tempo { min-height: 44px; }
   footer.shrunk .tempo > .lbl { display: none; }
   footer.shrunk .lock { align-self: center; gap: 4px; }
+  /* Phone on its side: opened, the two sliders share a row above the rest. */
+  @media (max-height: 500px) {
+    footer, footer.shrunk { padding: 0 max(16px, var(--safe-right)) env(safe-area-inset-bottom) max(16px, var(--safe-left)); }
+    footer:not(.shrunk) { flex-flow: row wrap; align-items: center; gap: 0 20px; }
+    footer:not(.shrunk) .lvl { flex: 1 1 40%; flex-wrap: nowrap; min-width: 0; }
+    footer:not(.shrunk) .lvl .lbl { flex: none; font-size: 12px; }
+    footer:not(.shrunk) .lock { align-self: center; }
+  }
 </style>

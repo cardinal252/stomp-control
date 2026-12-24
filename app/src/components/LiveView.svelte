@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { store } from "../lib/store.svelte";
+  import { viewport } from "../lib/viewport.svelte";
+  import { librarySheet } from "../lib/librarysheet.svelte";
+  import { models } from "../lib/models.svelte";
   import { chainSlots, currentPreset, presetLabel, presetList, isBlockOn } from "../lib/model";
   import { blockName } from "../lib/blocks";
   import { bankSwitches, liveKnobs, presetColor } from "../lib/live";
@@ -40,23 +43,23 @@
   const SIZES = [16, 20, 24, 30, 38, 48, 60];
   let size = $state(Math.min(SIZES.length - 1, Math.max(0, Number(getPref("stomp.liveNotesSize")) || 2)));
   const bump = (d: number) => { size = Math.min(SIZES.length - 1, Math.max(0, size + d)); setPref("stomp.liveNotesSize", String(size)); };
-  /** The Stomp button: from the notes it goes to the board, otherwise it swaps the board and the controls. */
-  function toggleStomp() {
-    const on = notes || !store.liveStomp;
+  function show(view: "controls" | "stomp") {
     store.liveNotes = false;
-    store.setLiveStomp(on);
+    store.setLiveStomp(view === "stomp");
   }
   let sheet: HTMLElement | undefined = $state();
   $effect(() => { void song?.at; if (sheet) sheet.scrollTop = 0; });
 
+  const step = (dir: -1 | 1) => (setlist ? store.stepSetlist(dir) : store.stepPreset(dir));
   function key(e: KeyboardEvent) {
-    if (store.prompt || e.defaultPrevented) return;
+    // The header brings the library, the presets and its menus over Live: while one is open, the keys are its own.
+    if (store.prompt || e.defaultPrevented || store.drawerOpen || librarySheet.open || models.open || document.querySelector('[role="menu"]')) return;
     if (e.key === "Escape") return notes ? (store.liveNotes = false) : store.exitLive();
     // Arrow keys and Page Up/Down (what page-turner and foot controllers send) step the setlist, or the presets without one.
     const dir = e.key === "ArrowRight" || e.key === "PageDown" ? 1 : e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 0;
     if (!dir || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
-    void (setlist ? store.stepSetlist(dir) : store.stepPreset(dir));
+    void step(dir);
   }
 
   // MIDI strip: which inputs the bridge has open, and Start/Stop, without going to Settings > MIDI. Desktop and iPad
@@ -79,11 +82,29 @@
 </script>
 
 <svelte:window onkeydown={key} />
+
+{#snippet name()}
+      <div class="row">
+        <button type="button" class="step" aria-label={setlist ? t("editor.live.prevInSetlist") : t("editor.live.prevPreset")} data-testid="live-prev" onclick={() => step(-1)}>
+          <svg width="22" height="32" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L2 9l7 7" /></svg>
+        </button>
+        <h1 data-testid="live-preset">{cur}</h1>
+        <button type="button" class="step" aria-label={setlist ? t("editor.live.nextInSetlist") : t("editor.live.nextPreset")} data-testid="live-next" onclick={() => step(1)}>
+          <svg width="22" height="32" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2l7 7-7 7" /></svg>
+        </button>
+      </div>
+{/snippet}
 <div class="live" data-testid="live-view">
-  <header>
-    <span class="status"><i></i>{t("editor.live.status", { name: store.name })}</span>
-    <span class="actions"><button type="button" class="pill-btn" aria-pressed={store.liveBlockToggle} data-testid="live-tap-blocks" onclick={() => store.setLiveBlockToggle(!store.liveBlockToggle)}>{t("editor.live.tapBlocks")}</button><button type="button" class="pill-btn" aria-pressed={store.liveStomp && !notes} title={t("editor.live.stompTip")} data-testid="live-stomp" onclick={toggleStomp}>{t("editor.live.stomp")}</button>{#if song}<button type="button" class="pill-btn" aria-pressed={notes} data-testid="live-notes-toggle" onclick={() => (store.liveNotes = !notes)}>{notes ? t("editor.live.controls") : t("editor.live.notes")}</button>{/if}<button type="button" class="pill-btn iconbtn" data-testid="live-tuner" aria-label={t("editor.live.tuner")} title={t("editor.live.tuner")} onclick={() => store.openTuner()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /></svg></button><button type="button" class="pill-btn primary" data-testid="live-done" onclick={() => store.exitLive()}>{t("editor.live.done")}</button></span>
-  </header>
+  <div class="views">
+    <div class="pick">
+      <button type="button" aria-pressed={!store.liveStomp && !notes} data-testid="live-controls" onclick={() => show("controls")}>{t("editor.live.controls")}</button>
+      <button type="button" aria-pressed={store.liveStomp && !notes} title={t("editor.live.stompTip")} data-testid="live-stomp" onclick={() => show(store.liveStomp && !notes ? "controls" : "stomp")}>{t("editor.live.stomp")}</button>
+      {#if song}<button type="button" aria-pressed={notes} data-testid="live-notes-toggle" onclick={() => (store.liveNotes = !notes)}>{t("editor.live.notes")}</button>{/if}
+    </div>
+    <!-- the board needs the height, so there the name shares this row -->
+    {#if store.liveStomp && !notes && !viewport.handset}<section aria-label={t("editor.live.activePreset")} class="beside">{@render name()}</section>{/if}
+    <button type="button" class="pill-btn iconbtn" data-testid="live-tuner" aria-label={t("editor.live.tuner")} title={t("editor.live.tuner")} onclick={() => store.openTuner()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v7a4 4 0 0 0 8 0V3" /><path d="M12 14v7" /></svg></button>
+  </div>
   {#if midi}
     <div class="midi" role="group" aria-label={t("editor.live.midi")} data-testid="live-midi">
       <span class="dot" class:on={store.bridgeOn} aria-hidden="true"></span>
@@ -112,18 +133,11 @@
     </main>
   {:else}
   <main class:stompview={store.liveStomp}>
-    <section aria-label={t("editor.live.activePreset")} class="preset">
+    <!-- On a phone the header right above names the preset and has the arrows. -->
+    {#if !viewport.handset && !store.liveStomp}<section aria-label={t("editor.live.activePreset")} class="preset">
       <div class="sub" data-testid="live-sub">{#if sw.banked}{@const bank = String(sw.bank + 1).padStart(2, "0")}{#if idx === undefined}{sw.letter ? t("editor.live.bankPreset", { bank, letter: sw.letter }) : t("editor.live.bank", { bank })}{:else}{sw.letter ? t("editor.live.bankPresetLabel", { bank, letter: sw.letter, label: presetLabel(idx) }) : t("editor.live.bankLabel", { bank, label: presetLabel(idx) })}{/if}{:else}{idx !== undefined ? t("editor.live.presetLabel", { label: presetLabel(idx, 1) }) : t("editor.live.presetBare")}{/if}</div>
-      <div class="row">
-        <button type="button" class="step" aria-label={setlist ? t("editor.live.prevInSetlist") : t("editor.live.prevPreset")} data-testid="live-prev" onclick={() => (setlist ? store.stepSetlist(-1) : store.stepPreset(-1))}>
-          <svg width="22" height="32" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L2 9l7 7" /></svg>
-        </button>
-        <h1 data-testid="live-preset">{cur}</h1>
-        <button type="button" class="step" aria-label={setlist ? t("editor.live.nextInSetlist") : t("editor.live.nextPreset")} data-testid="live-next" onclick={() => (setlist ? store.stepSetlist(1) : store.stepPreset(1))}>
-          <svg width="22" height="32" viewBox="0 0 12 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2l7 7-7 7" /></svg>
-        </button>
-      </div>
-    </section>
+      {@render name()}
+    </section>{/if}
 
     {#if store.liveStomp}
       {#if song?.title}<div class="sltitle songline" data-testid="live-stomp-song">{song.title}</div>{/if}
@@ -180,11 +194,7 @@
 
     <section aria-label={t("editor.live.chain")} class="chain">
       {#each chain as c, i (i)}
-        {#if store.liveBlockToggle}
-          <button type="button" class="pill tap" class:off={!c.on} aria-pressed={c.on} title={t("editor.live.tapBlock")} data-testid="live-block-{i}" onclick={() => store.toggleLiveBlock(c.path)}><i></i>{c.name}</button>
-        {:else}
-          <span class="pill" class:off={!c.on}><i></i>{c.name}</span>
-        {/if}
+        <button type="button" class="pill tap" class:off={!c.on} aria-pressed={c.on} title={t("editor.live.tapBlock")} data-testid="live-block-{i}" onclick={() => store.toggleLiveBlock(c.path)}><i></i>{c.name}</button>
       {/each}
     </section>
     {/if}
@@ -194,13 +204,11 @@
 
 <style>
   .pdfnote { margin-top: 16px; white-space: pre-wrap; }
-  .live { height: 100%; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
-  header { flex: none; height: calc(var(--size-toolbar) + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; padding: env(safe-area-inset-top) 20px 0; background: var(--color-toolbar); border-bottom: 1px solid var(--hairline); }
-  .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-  .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-success); }
-  .actions { display: flex; gap: 8px; }
-  .actions .pill-btn { white-space: nowrap; }
-  .actions [aria-pressed="true"] { background: var(--color-text-secondary); color: var(--color-bg); }
+  .live { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
+  .views { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px max(20px, var(--safe-right)) 0 max(20px, var(--safe-left)); }
+  .pick { display: flex; padding: 2px; border-radius: var(--radius-segment); background: var(--fill); min-width: 0; }
+  .pick button { min-height: 40px; min-width: 92px; padding: 0 14px; border-radius: 7px; font-size: 14px; white-space: nowrap; }
+  .pick [aria-pressed="true"] { background: var(--color-text-tertiary); font-weight: 600; }
   .midi { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 20px; border-bottom: 1px solid var(--hairline); font-size: 13px; }
   .midi .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-track); }
   .midi .dot.on { background: var(--color-success); }
@@ -242,9 +250,14 @@
   .sltitle { font-size: 26px; font-weight: 700; line-height: 1.15; }
   .slnote { flex: 1; text-align: center; font-size: 22px; font-weight: 600; min-height: 28px; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .stompview { padding: 14px 20px 16px; gap: 14px; }
-  .stompview h1 { font-size: clamp(26px, 3.6vw, 44px); }
-  .stompview .step { width: 52px; height: 52px; }
-  .stompview .row { margin-top: 0; }
+  .views:has(.beside) { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); }
+  .views:has(.beside) .pick { justify-self: start; min-width: max-content; }
+  .views:has(.beside) .iconbtn { justify-self: end; }
+  .beside { min-width: 0; }
+  .beside h1 { font-size: clamp(24px, 3.2vw, 40px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .beside .step { width: 48px; height: 48px; }
+  .beside .step svg { height: 24px; }
+  .beside .row { margin-top: 0; gap: 12px; }
   .songline { text-align: center; }
   .notesview { gap: 14px; padding-top: 16px; }
   .nhead { flex: none; display: flex; align-items: center; gap: 12px; }
@@ -265,23 +278,34 @@
   .step:focus-visible, .fs:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-accent) 50%, transparent); outline-offset: 2px; }
   /* iPhone portrait: the A / B / C footswitches stay in one row (all three on screen at once), names under them wrap to two lines */
   @media (max-width: 599px) {
-    header { padding: env(safe-area-inset-top) 12px 0; }
-    /* the buttons need the whole row: the connection keeps its dot only */
-    .status { font-size: 0; gap: 0; }
-    .actions { gap: 6px; }
-    .actions .pill-btn:not(.iconbtn) { padding: 0 10px; }
+    .views { padding: 8px 12px 0; }
+    .pick { flex: 1; }
+    .pick button { flex: 1; min-width: 0; padding: 0 8px; }
     main { padding: 16px 12px 12px; gap: 18px; }
-    .row { gap: 10px; }
-    .step { width: 52px; height: 52px; }
-    h1 { font-size: 30px; }
     .switches { flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
     .fs { flex: 1 1 0; width: auto; min-width: 0; padding: 4px; gap: 8px; }
     .cap { width: min(92px, 100%); height: auto; aspect-ratio: 1; }
     .letter { font-size: 34px; }
     .name { font-size: 13px; line-height: 1.2; min-height: 2.4em; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-    .tempo { font-size: 22px; margin-top: -6px; }
+    .tempo { font-size: 22px; margin-top: 0; }
     .sltitle { font-size: 20px; }
     .slnote { font-size: 18px; }
     .slbtn { padding: 0 12px; }
+  }
+  /* Phone on its side: the preset, the tempo, all three footswitches and the F1 to F4 knobs fit without scrolling. */
+  @media (max-height: 500px) {
+    .views { padding: 5px max(16px, var(--safe-right)) 0 max(16px, var(--safe-left)); }
+    .midi { padding-inline: max(20px, var(--safe-left)) max(20px, var(--safe-right)); }
+    main { padding: 6px max(16px, var(--safe-right)) max(12px, env(safe-area-inset-bottom)) max(16px, var(--safe-left)); gap: 7px; }
+    .stompview { padding: 6px max(16px, var(--safe-right)) max(12px, env(safe-area-inset-bottom)) max(16px, var(--safe-left)); gap: 8px; }
+    .tempo { font-size: 17px; margin-top: 0; }
+    .switches { flex: none; flex-wrap: nowrap; align-items: flex-start; gap: 12px; }
+    .fs { flex: 1 1 0; width: auto; min-width: 0; padding: 6px 4px 0; gap: 6px; }
+    .cap { width: 60px; height: 60px; }
+    .letter { font-size: 28px; }
+    .name { font-size: 14px; line-height: 1.2; }
+    /* the lit switch says which is active */
+    .hint { display: none; }
+    .caption { margin-top: -6px; }
   }
 </style>

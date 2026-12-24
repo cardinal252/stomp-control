@@ -12,7 +12,9 @@
   let query = $state("");
   // Searching hides the empty slots.
   const shown = $derived(query.trim() ? all.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase())) : all);
-  const open = $derived(viewport.narrow ? store.drawerOpen : store.sidebarOpen);
+  /** Over the screen instead of beside it: on narrow screens, and always in Live, which keeps its full width. */
+  const drawer = $derived(viewport.narrow || store.view === "live");
+  const open = $derived(drawer ? store.drawerOpen : store.sidebarOpen);
   const banked = $derived(store.footswitches === 3);
   const bank = (i: number) => (banked ? Math.floor(i / 3) : 0);
   // Draggable whenever editing is on; on a real pedal the drop explains why it is refused (store.movePreset / swapPreset).
@@ -43,7 +45,15 @@
     pressTimer = setTimeout(() => { swallowClick = true; openMenu(e.clientX, e.clientY, index, name); }, 550);
   }
   const pressEnd = () => clearTimeout(pressTimer);
+  $effect(() => { if (!open) pressEnd(); }); // swiped away with the finger still down
   const closeMenu = () => (menu = null);
+  const dialogOpen = () => !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]');
+  // Escape closes what is on top: this list's menu, then the drawer on a narrow screen (never the editor behind it).
+  function windowKey(e: KeyboardEvent) {
+    if (e.key !== "Escape") return;
+    if (menu) { closeMenu(); return; }
+    if (drawer && open && !e.defaultPrevented && !dialogOpen()) { e.preventDefault(); store.drawerOpen = false; }
+  }
   // Lifting the finger after a long-press clicks what appeared under it; that must not close the menu.
   const scrimClick = () => { if (Date.now() - menuOpenedAt > 400) closeMenu(); };
   // Selection is separate from the active preset: it only chooses what to export and never switches or writes.
@@ -101,7 +111,7 @@
   }
 </script>
 
-<aside data-testid="preset-list" aria-label={t("chrome.presets.aside")} class:closed={!open} class:drawer={viewport.narrow}>
+<aside data-testid="preset-list" aria-label={t("chrome.presets.aside")} class:closed={!open} class:drawer>
   <div class="search">
     <label><span class="sr-only">{t("chrome.presets.searchLabel")}</span><input type="search" placeholder={t("chrome.presets.search")} bind:value={query} /></label>
   </div>
@@ -137,7 +147,10 @@
   {/if}
 </aside>
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape") closeMenu(); }} onscroll={closeMenu} onresize={closeMenu} />
+{#if drawer && open}
+  <div class="backdrop" role="presentation" data-testid="drawer-backdrop" onclick={() => (store.drawerOpen = false)}></div>
+{/if}
+<svelte:window onkeydown={windowKey} onscroll={closeMenu} onresize={closeMenu} />
 {#if menu}
   <div class="scrim" role="presentation" onclick={scrimClick} oncontextmenu={(e) => { e.preventDefault(); closeMenu(); }}></div>
   <div class="menu" role="menu" aria-label={menu.name ? t("chrome.presets.menuNamed", { name: menu.name }) : t("chrome.presets.menuEmpty")} data-testid="preset-menu" style="left: {menu.x}px; top: {menu.y}px">
@@ -184,7 +197,7 @@
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-warning); flex: none; }
   .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 1199px) { aside { width: var(--size-sidebar-medium); } }
-  @media (max-width: 899px) {
-    aside.drawer { position: absolute; z-index: 5; top: var(--size-toolbar); bottom: 0; left: 0; width: min(300px, 85vw); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); }
-  }
+  /* `.body`, which it covers, already starts below the header */
+  .backdrop { position: absolute; inset: 0; z-index: 4; background: rgba(0, 0, 0, 0.35); }
+  aside.drawer { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; width: calc(min(300px, 85vw) + var(--safe-left)); padding-left: var(--safe-left); padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); }
 </style>

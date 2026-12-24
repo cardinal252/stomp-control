@@ -92,7 +92,8 @@ describe("Live notes view", () => {
     render(LiveView);
     await fireEvent.click(screen.getByTestId("live-notes-toggle"));
     expect(screen.getByTestId("live-notes-text").textContent).toBe("capo 2");
-    expect(screen.getByTestId("live-notes-toggle").textContent).toBe("Controls");
+    expect(screen.getByTestId("live-notes-toggle").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("live-controls").getAttribute("aria-pressed")).toBe("false");
     const sheet = screen.getByTestId("live-notes-text");
     const px = () => sheet.style.fontSize;
     expect(px()).toBe("24px");
@@ -203,20 +204,20 @@ describe("Live wake lock", () => {
 
 describe("Live block taps", () => {
   const blockState = () => store.tree && screen.getAllByTestId(/^live-block-/).map((b) => b.getAttribute("aria-pressed"));
-  it("are off by default: the chain row is plain text and nothing is written", async () => {
+  it("need no mode: every pill is a button, and showing them writes nothing", async () => {
+    const before = store.rev;
     store.enterLive();
     render(LiveView);
-    expect(screen.queryAllByTestId(/^live-block-/)).toHaveLength(0);
-    const before = store.rev;
-    store.toggleLiveBlock("root\\app\\gate");
+    expect(screen.queryByTestId("live-tap-blocks")).toBeNull();
+    const pills = screen.getAllByTestId(/^live-block-/);
+    expect(pills.length).toBeGreaterThan(0);
+    expect(pills.every((p) => p.tagName === "BUTTON")).toBe(true);
     expect(store.rev).toBe(before);
   });
   it("switch one block on or off while editing stays locked, and nothing else", async () => {
     store.enterLive();
     expect(store.editing).toBe(false);
     render(LiveView);
-    await fireEvent.click(screen.getByTestId("live-tap-blocks"));
-    expect(localStorage.getItem("stomp.liveBlockToggle")).toBe("on");
     const before = blockState()!;
     await fireEvent.click(screen.getByTestId("live-block-0"));
     await waitFor(() => expect(blockState()![0]).not.toBe(before[0]));
@@ -233,14 +234,12 @@ describe("Live block taps", () => {
     const plain = vi.spyOn(api, "writeValue").mockRejectedValue(new Error("editing is not enabled"));
     const live = vi.spyOn(api, "writeLiveBlock").mockImplementation(async (path, value) => [{ path, value }]);
     store.enterLive();
-    store.setLiveBlockToggle(true);
     store.toggleLiveBlock("root\\app\\gate");
     await waitFor(() => expect(live).toHaveBeenCalledWith("root\\app\\gate\\on_off", expect.stringMatching(/^(ON|OFF)$/)));
     expect(plain).not.toHaveBeenCalled();
     expect(store.writeError).toBeFalsy();
   });
   it("do nothing outside Live", () => {
-    store.setLiveBlockToggle(true);
     const before = store.rev;
     store.toggleLiveBlock("root\\app\\gate");
     expect(store.rev).toBe(before);
