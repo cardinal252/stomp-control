@@ -42,6 +42,16 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.6
+
+Tried in iPhone and iPad simulators and desktop browsers with the demo only so far, not on a real phone, tablet or pedal.
+
+- **A better fit on phones:** a menu with words for Library, Settings, your pedals and Disconnect, a roomier editor, Captures and Faces views you can use with a thumb, and a layout for a phone on its side ([guide](docs/guide/editing.md)).
+- **Swipes:** from the left edge for the presets, up from the bottom bar for the volume and level sliders ([guide](docs/guide/editing.md)).
+- **Live and Stomp keep the main header**, so the presets, the library and Settings are one tap away; press the lit Live button again to leave ([guide](docs/guide/live-and-tuner.md)).
+- **Tapping a block in Live always switches it**, with no Tap blocks button to turn on first. Hold a block in the Stomp view to hide it in this preset ([guide](docs/guide/live-and-tuner.md)).
+- **iPad fixes:** no white strip when the app opens, the preset name is centred, and the bottom bar's sliders keep their length with the presets list open.
+
 ## New in 1.0.5
 
 - **Faces view zooms properly on iPad:** a plate's lettering now scales with the plate, so labels no longer overlap and knobs stay on it ([guide](docs/guide/editing.md)). Checked on an iPad simulator, not yet on a real iPad.

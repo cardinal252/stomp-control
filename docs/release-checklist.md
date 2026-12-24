@@ -87,11 +87,15 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Enter Live: editing locks; F1-F4 dials show amp Low, Mid, Treble, Gain and follow the pedal's knobs (about 5 Hz)
 - [ ] New in 1.0.4, unverified: **Stomp** shows a card per block, lit or dimmed as on the pedal, and follows a block switched on the pedal; a tap switches that block only; holding a card offers *Hide in this preset* and does not switch it. On an iPad, note how long the board takes to open
 - [ ] New in 1.0.4, unverified: **Choose** hides a block in this preset only; the choice is back after switching presets and after reconnecting, and choosing never switches a block on the pedal
-- [ ] Done / Esc leaves Live and restores the padlock as it was; with unsaved edits, switching preset warns "Unsaved edits will be lost"
+- [ ] New in 1.0.6, unverified: Live and Stomp keep the main header with the Live button lit; the presets, library and Settings open from it, and closing Settings goes back to Live, still locked. On a wide window the level meters stay on in Live: check that the F1-F4 dials still follow the pedal's knobs
+- [ ] The lit Live button / Esc leaves Live and restores the padlock as it was; with unsaved edits, switching preset warns "Unsaved edits will be lost"
 
 ## iPhone
-- [ ] New, checked only in a simulator with the demo: the app opens with no USB error and finds the pedal over Bluetooth or Wi-Fi; the menu at the top right opens Library and Settings and disconnects; the presets drawer closes by a tap beside it; every control of a long block can be reached with the editor expanded; on its side, both ways round, nothing sits under the Dynamic Island
-- [ ] New, checked only in a simulator with the demo: a swipe from the left edge brings the presets and one to the left puts them away; a swipe up on the bottom bar brings the volume without leaving the app; in Faces a finger scrolls the plates, a tap opens one and a pinch zooms; in Captures and IRs the names are whole and "…" opens rename, download and delete
+- [ ] New in 1.0.6, checked only in a simulator with the demo: the app opens with no USB error and finds the pedal over Bluetooth or Wi-Fi; the menu at the top right opens Library and Settings and disconnects; the presets drawer closes by a tap beside it; every control of a long block can be reached with the editor expanded; on its side, both ways round, nothing sits under the Dynamic Island
+- [ ] New in 1.0.6, checked only in a simulator with the demo: a swipe from the left edge brings the presets and one to the left puts them away; a swipe up on the bottom bar brings the volume without leaving the app; in Faces a finger scrolls the plates, a tap opens one and a pinch zooms; in Captures and IRs the names are whole and "…" opens rename, download and delete
+
+## iPad
+- [ ] New in 1.0.6, checked only in a simulator with the demo: no white strip along the bottom when the app opens; upright, the preset name is in the middle; on its side with the presets list open, both sliders in the bottom bar are long enough to use
 
 ## Bluetooth (repeat briefly)
 - [ ] Connect via Bluetooth, change a parameter, select a preset, open the tuner

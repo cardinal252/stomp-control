@@ -33,7 +33,7 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 
 ## Not yet tried on a real pedal
 
-Since 1.0.5: the phone menu, the roomier phone editor and the layout for phones on their side have been tried in an iPhone simulator and desktop browsers with the demo only. They add no new kind of write to the pedal. Since then a tap on a block in Live always switches it, with no button to turn that on first; this has been tried with the demo only, not on a real pedal.
+New in 1.0.6: the phone menu, the roomier phone editor, the layout for phones on their side, the swipes and the header shared with Live have been tried in iPhone and iPad simulators and desktop browsers with the demo only, not on a real phone or tablet. They add no new kind of write to the pedal. A tap on a block in Live now always switches it, with no button to turn that on first; this has been tried with the demo only, not on a real pedal.
 
 New in 1.0.5: the Faces view's zoom fix for iPad has been checked in Safari on an iPad simulator with the demo, not in the installed app on a real iPad. The shrinkable bottom bar and the MIDI parameter lists grouped by block have been tried in a desktop browser with the demo only. None of these adds a new kind of write to the pedal.
 
