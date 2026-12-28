@@ -61,7 +61,7 @@ and the factory reset stay hidden: if those two show with Development features o
 
 ## Hidden or refused on hardware (Settings > About > Development features off)
 - [ ] No Live knob assignment and no factory reset in Settings
-- [ ] Shown but refused with a reason on a pedal: the MIDI test (Send), editing a CC number, the Chain page's Clear chain and Load default ("Not enabled yet."). Nothing changes on the pedal when you try them
+- [ ] Shown but refused with a reason on a pedal: the MIDI test (Send), editing a CC number, the Chain page's Clear chain and Load default (they do nothing in the simulator either). Nothing changes on the pedal when you try them
 - [ ] The amp/drive/IR model picker opens and a choice is written (model select is confirmed over USB)
 - [ ] On a throwaway preset: save a delay as an effect template, change its values, recall the template onto Delay and Delay 2 and check the values came back; place one from Add effect into an empty slot, save, reselect the preset and check it held
 - [ ] Turning Development features on shows the hidden ones (knob assignment, factory reset, whole-setup backup, firmware card); they are unconfirmed: do not use them on a pedal you care about

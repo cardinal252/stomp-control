@@ -26,6 +26,8 @@ Parameters can be shown as dials, as above, as sliders, or on faceplates. Choose
 
 ![Desktop: preset list, signal chain and parameter sliders](../screenshots/main.png)
 
+On a real pedal, adding **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** places the block without the settings that make it that effect, and the app tells you so; see [Known limits](limits.md#demo-and-simulator-only).
+
 **Typing a value.** Press and hold any dial, slider, fader or faceplate knob for half a second without moving, and its value opens for typing.
 
 **Faceplates** draw the amp and the effect blocks as the real thing: the Amp as a head and cab, the EQ as a graphic EQ with a slider per band, and the reverb, delay, chorus, phaser, flanger, overdrive, compressors, noise gate, wah, pitch effects and pickup simulator as pedals of their own; other effects share a plain pedal. The knobs and sliders on them are the block's real parameters. Anything a faceplate doesn't draw (capture menus and the extra parameters) stays below it as dials. Faceplates print no numbers: double-click or right-click a knob or fader (or press Enter on it) to type its value while editing is on; with editing off the value shows for a moment, and hovering shows it.
