@@ -82,6 +82,8 @@ Back up the whole pedal first, use a throwaway preset, and note each result in [
 - [ ] PRO: change each input's gain in the Input panel (the IN tile) and in Settings; the sound follows, the other input does not move, and the value is still there after reconnecting. Put it back. Repeat over Wi-Fi and Bluetooth
 - [ ] Input panel: the cable dots follow plugging and unplugging, and the meter goes red when the input is clearly too loud
 - [ ] MIDI bridge with a real controller: a **Toggle** rule switches a block once per press (a footswitch that sends 127 each time), and an expression pedal feels even across a frequency or time knob
+- [ ] MIDI bridge with a real controller: an **Amp capture by CC value** rule loads slots by number, 61 and 62 step on and back, a swept knob loads only the last one, and choosing a preset brings back its own capture. How long the sound drops while a capture loads is not known: note it
+- [ ] iPhone held upright, pedal on 2.5.3: the six list names in Library > Captures and IRs do not overlap
 
 ## Read-only information (new, unverified on a pedal)
 - [ ] Level meters (top bar, wide window): with a guitar plugged into input 1, the IN 1 bar moves and the peak marker holds for about 2 s; note which bar moves for each jack and whether OUT 1 and OUT 2 match the outputs. Over Wi-Fi and Bluetooth the bars update about 2 to 3 times a second and writes feel no slower
