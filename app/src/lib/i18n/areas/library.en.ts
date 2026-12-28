@@ -291,6 +291,8 @@ export const enLibrary = {
   "library.midi.lastList": "That is the last setlist.",
   "library.midi.firstList": "That is the first setlist.",
   "library.midi.listChosen": "Setlist: {name}",
+  "library.midi.noCapture": "There is no capture in slot {n}.",
+  "library.midi.noCaptures": "There are no captures on the pedal to step through.",
   "library.tplStorageFull": "The browser could not store the templates (storage is full). Export some to files and delete them here.",
   "library.notBlock": "That is not an effect block.",
   "library.tplSaved": "Saved effect template “{name}”.",

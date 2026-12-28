@@ -292,6 +292,8 @@ export const nlLibrary: Record<keyof typeof enLibrary, string> = {
   "library.midi.lastList": "Dit is de laatste setlist.",
   "library.midi.firstList": "Dit is de eerste setlist.",
   "library.midi.listChosen": "Setlist: {name}",
+  "library.midi.noCapture": "Er staat geen capture op plek {n}.",
+  "library.midi.noCaptures": "Er staan geen captures op het pedaal om doorheen te stappen.",
   "library.tplStorageFull": "De browser kon de sjablonen niet opslaan (opslag vol). Exporteer er enkele naar bestanden en verwijder ze hier.",
   "library.notBlock": "Dat is geen effectblok.",
   "library.tplSaved": "Effectsjabloon “{name}” opgeslagen.",

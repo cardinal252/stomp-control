@@ -5,7 +5,7 @@ import type { Looked, Transport } from "./transports";
 import type { TunerSample } from "./tuner";
 import { GLOBAL_EQ } from "./globalEq";
 import type { ValueChange } from "./model";
-import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, isBlockOn, isEditable, validateWrite } from "./model";
+import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, hiddenByModelType, isBlockOn, isEditable, isModelPicker, validateWrite } from "./model";
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
 import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveStomp, loadStompHidden, saveLiveStomp, saveStompHidden, type StompHidden, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
@@ -29,7 +29,7 @@ import type { Capabilities, DeviceModel } from "./device/types";
 import { KNOB_CONTROLLERS } from "./live";
 import { USED_HOLDERS } from "./presetUse";
 import { TunerLive, type View } from "./tunerlive.svelte";
-import { parseViewAction } from "./midiactions";
+import { MODEL_AMP, MODEL_SLOTS, parseViewAction, pickedModel } from "./midiactions";
 export { hardwareWritable } from "./policy";
 const POLL_MS = 1500;
 /** How often to look for other transports while connected (each look listens on the network for a few seconds). */
@@ -182,8 +182,8 @@ export class AppStore {
     connected: () => pedals.list.some((p) => !!p.tree),
     applyChanges: (c, unit) => { const p = pedals.get(unit); if (p) p.#applyChanges(c); },
     setNotice: (t) => { store.notice = t; },
-    // A screen action is for the pedal on screen, whichever pedal the rule names; a setlist step for the rule's pedal.
-    runAction: (a, v, unit) => (parseViewAction(a) ? store.runViewAction(a) : pedals.get(unit)?.runSetlistAction(a, v) ?? Promise.resolve()),
+    // A screen action is for the pedal on screen, whichever pedal the rule names; the others for the rule's pedal.
+    runAction: (a, v, unit) => (parseViewAction(a) ? store.runViewAction(a) : a === MODEL_AMP ? pedals.get(unit)?.runModelAction(v) ?? Promise.resolve() : pedals.get(unit)?.runSetlistAction(a, v) ?? Promise.resolve()),
   });
   readonly #bridge = AppStore.#sharedBridge;
   get bridgeOff() { return this.#bridge.off; }
@@ -637,6 +637,21 @@ export class AppStore {
       }
     }
   }
+  /**
+   * Choose the amp's capture from a MIDI bridge rule (`model:amp`; what `value` means is in midiactions.ts), in the
+   * picker the amp is using: the parametric list while its type is Parametric NAM. Live like the bridge's other
+   * changes: the preset is not marked edited and there is no undo step, so choosing a preset brings back its own.
+   */
+  async runModelAction(value: number): Promise<void> {
+    const tree = this.tree;
+    if (!tree || this.prompt) return;
+    const picker = ["model", "pmodel"].map((n) => tree.get(`root\\app\\amp\\${n}`)).find((n) => n && isModelPicker(n) && !hiddenByModelType(tree, n));
+    const list = picker && tree.get(picker.meta.ref)?.value;
+    const slots = Array.isArray(list) ? list.map((n) => (typeof n === "string" ? n : "")) : [];
+    const name = picker && pickedModel(slots, String(picker.value ?? ""), value);
+    if (!picker || !name) { this.notice = value <= MODEL_SLOTS ? t("library.midi.noCapture", { n: value }) : t("library.midi.noCaptures"); return; }
+    await this.selectModel(picker.path, name, true);
+  }
   /** Settings opened from Live leave it first, so the padlock is the user's own there; closing them goes back to Live, locked. */
   #settingsFromLive = false;
   openSettings() {
@@ -777,8 +792,8 @@ export class AppStore {
     });
   }
 
-  /** Choose a model/IR by name. Simulator only until the write is confirmed on hardware. */
-  async selectModel(path: string, name: string) {
+  /** Choose a model/IR by name. `live` (the MIDI bridge) leaves the preset unmarked and records no undo step. */
+  async selectModel(path: string, name: string, live = false) {
     if (!this.requireEditing("change models")) return;
     const blocked = hardwareBlock(this.source, "model", path);
     if (blocked) { this.notice = blocked; return; }
@@ -789,6 +804,7 @@ export class AppStore {
       this.#showValue(tree, path, name);
       try {
         this.#applyChanges(await this.#api.selectModel(path, name));
+        if (live) return;
         this.dirty = true;
         if (!this.#undo.replaying) { this.history.record(path, previous, name, pathLabel(tree, path)); this.#undo.recorded(); }
       } catch (e) {

@@ -292,6 +292,8 @@ export const esLibrary: Record<keyof typeof enLibrary, string> = {
   "library.midi.lastList": "Esta es la última setlist.",
   "library.midi.firstList": "Esta es la primera setlist.",
   "library.midi.listChosen": "Setlist: {name}",
+  "library.midi.noCapture": "No hay ninguna captura en la posición {n}.",
+  "library.midi.noCaptures": "No hay capturas en el pedal por las que avanzar.",
   "library.tplStorageFull": "El navegador no pudo guardar las plantillas (almacenamiento lleno). Exporta algunas a archivos y elimínalas aquí.",
   "library.notBlock": "Eso no es un bloque de efecto.",
   "library.tplSaved": "Plantilla de efecto «{name}» guardada.",

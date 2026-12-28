@@ -292,6 +292,8 @@ export const itLibrary: Record<keyof typeof enLibrary, string> = {
   "library.midi.lastList": "Questa è l'ultima setlist.",
   "library.midi.firstList": "Questa è la prima setlist.",
   "library.midi.listChosen": "Setlist: {name}",
+  "library.midi.noCapture": "Non c'è nessuna capture nella posizione {n}.",
+  "library.midi.noCaptures": "Sulla pedaliera non ci sono capture da scorrere.",
   "library.tplStorageFull": "Il browser non è riuscito a salvare i modelli (memoria piena). Esportane alcuni in file ed eliminali qui.",
   "library.notBlock": "Quello non è un blocco effetto.",
   "library.tplSaved": "Modello di effetto “{name}” salvato.",

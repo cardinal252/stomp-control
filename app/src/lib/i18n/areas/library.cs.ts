@@ -292,6 +292,8 @@ export const csLibrary: Record<keyof typeof enLibrary, string> = {
   "library.midi.lastList": "To je poslední setlist.",
   "library.midi.firstList": "To je první setlist.",
   "library.midi.listChosen": "Setlist: {name}",
+  "library.midi.noCapture": "Na pozici {n} není žádný záznam.",
+  "library.midi.noCaptures": "V pedálu nejsou žádné záznamy k procházení.",
   "library.tplStorageFull": "Prohlížeč nemohl uložit šablony (úložiště je plné). Některé exportujte do souborů a tady je smažte.",
   "library.notBlock": "To není blok efektu.",
   "library.tplSaved": "Šablona efektu “{name}” byla uložena.",

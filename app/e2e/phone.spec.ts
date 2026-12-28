@@ -190,6 +190,30 @@ test("the captures list shows whole names, with the tools behind one button", as
   await expect(page.getByTestId("mm-pane-pedal")).toHaveCount(0);
 });
 
+test("the six capture lists of firmware 2.5.3 keep their names apart", async ({ page }) => {
+  // The demo pedal is older and has three lists: add the ones 2.5.3 brought.
+  await page.route("**/tree.json", async (route) => {
+    const json = await (await route.fetch()).json();
+    for (const p of ["pnam_list", "pnam_drive", "vxamp_list"]) json.nodes.push({ path: `root\\${p}`, meta: { desc: p, value: ["One", ""], type: "item", item_type: "list" } });
+    await route.fulfill({ json });
+  });
+  await openDemo(page);
+  await page.getByTestId("header-menu").tap();
+  await page.getByTestId("open-library").tap();
+  await page.getByTestId("ls-tab-models").tap();
+  const tabs = page.locator('[data-testid^="mm-kind-"]');
+  await expect(tabs).toHaveCount(6);
+  for (const width of [375, 390, 440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const b = [];
+    for (const tab of await tabs.all()) {
+      expect(await tab.evaluate((e) => e.scrollWidth <= e.clientWidth), `${width}: ${await tab.textContent()}`).toBe(true);
+      b.push(await box(tab));
+    }
+    for (const [i, x] of b.entries()) for (const y of b.slice(i + 1)) expect(overlap(x, y)).toBe(false);
+  }
+});
+
 test("Faces: whole names on a rail of their own, plates that scroll and open on a tap, chips to change block", async ({ page }) => {
   await page.getByTestId("chain-view-pick").getByText("Faces").tap();
   const strip = page.getByTestId("face-strip"), chips = page.getByTestId("face-chip");

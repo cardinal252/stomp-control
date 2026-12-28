@@ -18,14 +18,33 @@ export const ACTION_KINDS = ["cc", "note", "program"] as const;
 export const VIEW_ACTIONS = ["live", "main", "liveToggle", "tuner", "notes", "next", "chainGrid", "chainFaces", "chainToggle", "facesPrev", "facesNext", "zoomIn", "zoomOut"] as const;
 export type ViewAction = (typeof VIEW_ACTIONS)[number];
 
-export const isActionTarget = (target: string) => target.startsWith("setlist:") || target.startsWith("view:");
+/** Chooses the amp's capture from a CC's value: 1-60 is the slot in the pedal's list, 61 the next capture and 62 the
+ *  one before (empty slots skipped, round the ends). Listens for a CC only, at any value, not for a press. */
+export const MODEL_AMP = "model:amp";
+export const MODEL_SLOTS = 60, MODEL_NEXT = 61, MODEL_PREV = 62;
+
+/** The capture a `model:amp` value chooses from `slots` (the pedal's list, "" for an empty slot), or null for none. */
+export function pickedModel(slots: readonly string[], current: string, value: number): string | null {
+  if (value >= 1 && value <= MODEL_SLOTS) return slots[value - 1] || null;
+  if (value !== MODEL_NEXT && value !== MODEL_PREV) return null;
+  const names = slots.filter(Boolean);
+  if (!names.length) return null;
+  const at = names.indexOf(current);
+  if (value === MODEL_NEXT) return names[(at + 1) % names.length];
+  return names[at <= 0 ? names.length - 1 : at - 1];
+}
+
+export const isActionTarget = (target: string) => ["setlist:", "view:", "model:"].some((p) => target.startsWith(p));
+
+/** What an action rule can listen for, by its target. */
+export const actionKinds = (target: string): readonly ("cc" | "note" | "program")[] => (target === MODEL_AMP ? ["cc"] : ACTION_KINDS);
 
 /** The screen action in a rule's target, or null for anything else. */
 export function parseViewAction(target: string): ViewAction | null {
   return VIEW_ACTIONS.find((a) => target === `view:${a}`) ?? null;
 }
-/** Whether a target is an action this app knows (a setlist step or a screen). */
-export const isKnownAction = (target: string) => parseAction(target) !== null || parseViewAction(target) !== null;
+/** Whether a target is an action this app knows (a setlist step, a screen or the amp's capture). */
+export const isKnownAction = (target: string) => target === MODEL_AMP || parseAction(target) !== null || parseViewAction(target) !== null;
 
 /** The action in a rule's target, or null when the target is a parameter (or an action this app does not know). */
 export function parseAction(target: string): { action: SetlistAction; n: number | null } | null {

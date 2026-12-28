@@ -78,6 +78,9 @@ pub enum ActionTrigger {
     Program(u8),
     /// Any program change; the program number travels with the action (song N+1 for program N).
     AnyProgram,
+    /// Control change 0-127 whose value is a choice, not a press (`model:amp`): fires at 1 to
+    /// [`MODEL_PICK_MAX`]. 0 is a footswitch's release and does nothing.
+    Pick(u8),
 }
 
 /// An app action (a setlist step) a MIDI message runs instead of moving a parameter. The bridge only says that
@@ -89,6 +92,9 @@ pub struct ActionRule {
     /// One of [`ACTIONS`], or `setlist:song=N` (N 1-200) or `setlist:list=N` (N 1-50).
     pub action: String,
 }
+
+/// The largest value `model:amp` listens for: 1-60 are slots, 61 is the next capture and 62 the previous one.
+pub const MODEL_PICK_MAX: u8 = 62;
 
 /// The actions with no number. `setlist:programSong` listens to any program change (see [`ActionTrigger::AnyProgram`]).
 pub const ACTIONS: &[&str] = &[
@@ -112,12 +118,16 @@ pub const ACTIONS: &[&str] = &[
     "view:facesNext",
     "view:zoomIn",
     "view:zoomOut",
+    "model:amp",
 ];
 
-/// Whether a rule's target names an action (a setlist step, or a change of screen such as `view:live`) rather than
-/// a parameter path. Screen actions only change what the app shows: nothing is written to the pedal for them.
+/// Whether a rule's target names an action (a setlist step, a change of screen such as `view:live`, or `model:amp`)
+/// rather than a parameter path. Screen actions only change what the app shows: nothing is written to the pedal for
+/// them. `model:amp` chooses the amp's capture, which the app does with its ordinary checked model select.
 pub fn is_action_target(target: &str) -> bool {
-    target.starts_with("setlist:") || target.starts_with("view:")
+    ["setlist:", "view:", "model:"]
+        .iter()
+        .any(|p| target.starts_with(p))
 }
 
 /// Whether `action` is one the app knows: a name in [`ACTIONS`], or a song (1-200) or setlist (1-50) by number.
@@ -157,6 +167,11 @@ impl ActionRule {
             (ActionTrigger::AnyProgram, MidiEvent::ProgramChange { channel, program }) => {
                 (*channel, *program)
             }
+            (ActionTrigger::Pick(n), MidiEvent::ControlChange { channel, cc, value })
+                if *cc == n && (1..=MODEL_PICK_MAX).contains(value) =>
+            {
+                (*channel, *value)
+            }
             _ => return None,
         };
         self.channel.is_none_or(|c| c == channel).then_some(value)
@@ -164,7 +179,10 @@ impl ActionRule {
 
     pub fn validate(&self) -> Result<()> {
         let number_ok = match self.trigger {
-            ActionTrigger::Cc(n) | ActionTrigger::Note(n) | ActionTrigger::Program(n) => n <= 127,
+            ActionTrigger::Cc(n)
+            | ActionTrigger::Note(n)
+            | ActionTrigger::Program(n)
+            | ActionTrigger::Pick(n) => n <= 127,
             ActionTrigger::AnyProgram => true,
         };
         if !number_ok || self.channel.is_some_and(|c| !(1..=16).contains(&c)) {
@@ -697,6 +715,14 @@ mod tests {
         assert_eq!(r.fires(&cc(2, 80, 0)), None, "a release does nothing");
         assert_eq!(r.fires(&cc(3, 80, 127)), None, "another channel");
         assert_eq!(r.fires(&cc(2, 81, 127)), None);
+        let p = a(Some(2), ActionTrigger::Pick(30));
+        for v in [1, 60, 61, 62] {
+            assert_eq!(p.fires(&cc(2, 30, v)), Some(v));
+        }
+        for v in [0, 63, 127] {
+            assert_eq!(p.fires(&cc(2, 30, v)), None, "{v} picks nothing");
+        }
+        assert_eq!(p.fires(&cc(3, 30, 5)), None, "another channel");
         let n = a(None, ActionTrigger::Note(60));
         let on = |velocity| MidiEvent::NoteOn {
             channel: 9,
@@ -745,6 +771,8 @@ mod tests {
             "view:",
             "view:settings",
             "view:live=1",
+            "model:",
+            "model:drive",
             "root\\app\\reverb\\mix",
         ] {
             assert!(!valid_action(bad), "{bad}");
