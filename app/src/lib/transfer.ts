@@ -3,7 +3,7 @@
 // something to trust, so every field is validated and unknown fields are dropped.
 import { SONG_NOTE_MAX, newSetlist, readRig, type Setlist, type SetlistItem } from "./library";
 import { PDF_MAX_BYTES } from "./pdfstore";
-import { DEFAULT_UNIT, isBridgeKind, isUnitId, type BridgeRule } from "./prefs";
+import { DEFAULT_UNIT, canToggle, isBridgeKind, isUnitId, type BridgeRule } from "./prefs";
 import { isActionTarget, isKnownAction } from "./midiactions";
 
 const BRIDGE_FORMAT = "stompstation-bridge-rules";
@@ -35,8 +35,8 @@ export const setlistsFileName = (names: string[]) =>
 // ---- MIDI bridge rules ----
 /** The rules only: the MIDI port is a name that differs from device to device, so it stays behind. */
 export function serializeBridgeRules(rules: BridgeRule[]): string {
-  // `kind` is written only when it is not a plain control change, so files from before it existed are unchanged.
-  const clean = rules.map((r) => ({ channel: r.channel, cc: r.cc, ...(r.kind && r.kind !== "cc" ? { kind: r.kind } : {}), target: r.target, min: r.min, max: r.max }));
+  // `kind` and `toggle` are written only when they are not the plain case (a control change that is followed), so files from before it existed are unchanged.
+  const clean = rules.map((r) => ({ channel: r.channel, cc: r.cc, ...(r.kind && r.kind !== "cc" ? { kind: r.kind } : {}), target: r.target, min: r.min, max: r.max, ...(r.toggle ? { toggle: true } : {}) }));
   return JSON.stringify({ format: BRIDGE_FORMAT, version: 1, rules: clean }, null, 2) + "\n";
 }
 
@@ -57,13 +57,14 @@ export function parseBridgeRules(text: string): BridgeRule[] {
     out.push({
       channel: Number.isInteger(ch) && (ch as number) >= 1 && (ch as number) <= 16 ? (ch as number) : null,
       cc: r.cc as number, ...(kind ? { kind } : {}), target: r.target, min: clamp(r.min, 0, 100), max: clamp(r.max, 0, 100),
+      ...(r.toggle === true && canToggle(kind) && !isActionTarget(r.target) ? { toggle: true } : {}),
       ...(isUnitId(r.unit) && r.unit !== DEFAULT_UNIT ? { unit: r.unit } : {}),
     });
   }
   return out;
 }
 
-const same = (a: BridgeRule, b: BridgeRule) => a.channel === b.channel && a.cc === b.cc && (a.kind ?? "cc") === (b.kind ?? "cc") && a.target === b.target && a.min === b.min && a.max === b.max && (a.unit ?? DEFAULT_UNIT) === (b.unit ?? DEFAULT_UNIT);
+const same = (a: BridgeRule, b: BridgeRule) => a.channel === b.channel && a.cc === b.cc && (a.kind ?? "cc") === (b.kind ?? "cc") && a.target === b.target && a.min === b.min && a.max === b.max && !!a.toggle === !!b.toggle && (a.unit ?? DEFAULT_UNIT) === (b.unit ?? DEFAULT_UNIT);
 /** Imported rules after the ones already there; an identical rule is not added twice. */
 export function mergeBridgeRules(have: BridgeRule[], incoming: BridgeRule[]): { rules: BridgeRule[]; added: number } {
   const rules = [...have];

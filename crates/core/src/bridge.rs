@@ -26,7 +26,8 @@ pub enum Trigger {
 }
 
 /// One mapping: `trigger` (on `channel` 1-16, or any channel) drives `target` over `min..max` percent of the
-/// parameter's range (min above max inverts it).
+/// parameter's travel (min above max inverts it). The travel follows the parameter's own response curve, like the
+/// app's sliders, so 50 percent is the middle of the knob and not always the middle of the numbers.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BridgeRule {
     pub channel: Option<u8>,
@@ -34,6 +35,9 @@ pub struct BridgeRule {
     pub target: String,
     pub min: f64,
     pub max: f64,
+    /// Each press (see [`BridgeRule::pressed`]) flips the target between `min` and `max` instead of following the
+    /// position. For footswitches; only a CC or a note can be a press.
+    pub toggle: bool,
 }
 
 /// A program change that selects a preset instead of moving a parameter. `preset` is the position in the pedal's
@@ -197,6 +201,22 @@ impl BridgeRule {
             target: target.into(),
             min,
             max,
+            toggle: false,
+        }
+    }
+
+    /// The channel of a press this toggle rule answers to, or `None` for anything else. A press is a CC at 64 or more, or a note played. The release does
+    /// nothing, and every press counts, so a switch that sends 127 each time works (the same as [`ActionRule`]).
+    pub fn pressed(&self, ev: &MidiEvent) -> Option<u8> {
+        if !self.toggle || self.fraction(ev).is_none() {
+            return None;
+        }
+        match ev {
+            MidiEvent::ControlChange { channel, value, .. } if *value >= 64 => Some(*channel),
+            MidiEvent::NoteOn {
+                channel, velocity, ..
+            } if *velocity > 0 => Some(*channel),
+            _ => None,
         }
     }
 
@@ -263,6 +283,11 @@ pub fn validate_rule(tree: &Tree, r: &BridgeRule) -> Result<()> {
             "the range goes from 0 to 100 percent".into(),
         ));
     }
+    if r.toggle && !matches!(r.trigger, Trigger::Cc(_) | Trigger::Note(_)) {
+        return Err(Error::Rejected(
+            "only a CC or a note can toggle a parameter".into(),
+        ));
+    }
     let t = r.target.as_str();
     let app_param = t.starts_with("root\\app\\")
         && !t.starts_with("root\\app\\router")
@@ -281,7 +306,36 @@ pub fn validate_rule(tree: &Tree, r: &BridgeRule) -> Result<()> {
     }
 }
 
-/// The value to write for CC `value` (0-127): a float over its range, an ON/OFF switch at halfway, any other enum
+/// How far along its range (0.0 to 1.0) a parameter is at `pos` of its knob's travel: the same curve as the app's
+/// sliders (`valueFromPos` in `app/src/lib/model.ts`). `shape` 0.5 is linear. The knob's `inv` flag is left out on
+/// purpose: it only turns the slider round, and a rule's 0 percent has always been the lowest value.
+fn curved(pos: f64, shape: f64) -> f64 {
+    if (shape - 0.5).abs() > 0.01 && shape > 0.0 && shape < 1.0 {
+        pos.powf(shape.ln() / 0.5f64.ln())
+    } else {
+        pos
+    }
+}
+
+/// Which end a press should send a toggle rule to, judged by what the parameter holds now: 0.0 (its `min`) when it
+/// is nearer its `max`, else 1.0. `None` when the rule cannot tell: not usable on this tree, or both ends the same.
+pub fn toggle_end(tree: &Tree, r: &BridgeRule) -> Option<f64> {
+    let (lo, hi) = (
+        rule_value_at(tree, r, 0.0).ok()?,
+        rule_value_at(tree, r, 1.0).ok()?,
+    );
+    if lo == hi {
+        return None;
+    }
+    let now = &tree.get(&r.target)?.value;
+    let at_max = match (now.as_f64(), lo.as_f64(), hi.as_f64()) {
+        (Some(now), Some(lo), Some(hi)) => (now - hi).abs() < (now - lo).abs(),
+        _ => *now == hi,
+    };
+    Some(if at_max { 0.0 } else { 1.0 })
+}
+
+/// The value to write for CC `value` (0-127): a float over its knob's travel, an ON/OFF switch at halfway, any other enum
 /// spread evenly over its options.
 pub fn rule_value(tree: &Tree, r: &BridgeRule, value: u8) -> Result<Value> {
     rule_value_at(tree, r, f64::from(value.min(127)) / 127.0)
@@ -292,7 +346,9 @@ pub fn rule_value_at(tree: &Tree, r: &BridgeRule, x: f64) -> Result<Value> {
     validate_rule(tree, r)?;
     let frac = (r.min + (r.max - r.min) * x.clamp(0.0, 1.0)) / 100.0;
     match tree.get(&r.target).map(|n| &n.kind) {
-        Some(Kind::Float { min, max, .. }) => Ok(json!(min + (max - min) * frac)),
+        Some(Kind::Float {
+            min, max, shape, ..
+        }) => Ok(json!(min + (max - min) * curved(frac, *shape))),
         Some(Kind::Enum { options, .. })
             if options.iter().any(|o| o == "ON") && options.iter().any(|o| o == "OFF") =>
         {
@@ -356,6 +412,7 @@ mod tests {
             target: t.into(),
             min: 0.0,
             max: 100.0,
+            toggle: false,
         };
         let note = any(Trigger::Note(60));
         let on = |n, v| MidiEvent::NoteOn {
@@ -467,6 +524,74 @@ mod tests {
         assert_eq!((v(&inv, 0), v(&inv, 127)), (100.0, 0.0));
         // a parameter with its own range (reverb mix is 0..1)
         assert_eq!(v(&rule("root\\app\\reverb\\mix", 0.0, 100.0), 127), 1.0);
+    }
+
+    #[test]
+    fn floats_follow_the_knobs_own_curve_and_keep_their_ends_and_direction() {
+        let t = tree();
+        let at = |target: &str, min, max, x| {
+            rule_value_at(&t, &rule(target, min, max), x)
+                .unwrap()
+                .as_f64()
+                .unwrap()
+        };
+        // 1..200 ms with shape 0.1: the middle of the knob is a tenth of the way up, as on the app's slider
+        let attack = "root\\app\\gate\\attack";
+        assert_eq!(at(attack, 0.0, 100.0, 0.0), 1.0);
+        assert_eq!(at(attack, 0.0, 100.0, 1.0), 200.0);
+        assert!((at(attack, 0.0, 100.0, 0.5) - 20.9).abs() < 1e-6);
+        // the rule's percentages are positions of the knob too
+        assert!((at(attack, 0.0, 50.0, 1.0) - 20.9).abs() < 1e-6);
+        // an inverted knob (900..20000 Hz, shape 0.2) is curved, but a higher CC still gives a higher value
+        let hicut = "root\\app\\mod_pre\\tcfolder\\hicut";
+        assert_eq!(at(hicut, 0.0, 100.0, 0.0), 900.0);
+        assert_eq!(at(hicut, 0.0, 100.0, 1.0), 20000.0);
+        assert!((at(hicut, 0.0, 100.0, 0.5) - 4720.0).abs() < 1e-6);
+        // a linear one is unchanged
+        assert!((at("root\\app\\delay\\fdbk", 20.0, 60.0, 0.5) - 40.0).abs() < 1e-9);
+        // a shape that makes no sense is linear, never NaN
+        for shape in [0.0, 1.0, -1.0, 2.0, f64::NAN] {
+            assert_eq!(curved(0.3, shape), 0.3, "{shape}");
+        }
+    }
+
+    #[test]
+    fn a_toggle_rule_counts_presses_not_releases_and_only_a_cc_or_note_can_be_one() {
+        let on = |trigger| BridgeRule {
+            trigger,
+            toggle: true,
+            ..rule("root\\app\\reverb\\mix", 0.0, 100.0)
+        };
+        let cc = |channel, value| MidiEvent::ControlChange {
+            channel,
+            cc: 40,
+            value,
+        };
+        let r = on(Trigger::Cc(40));
+        assert!(r.pressed(&cc(1, 127)) == Some(1) && r.pressed(&cc(1, 64)) == Some(1));
+        for ev in [cc(1, 63), cc(1, 0), cc(2, 127)] {
+            assert_eq!(r.pressed(&ev), None);
+        }
+        assert_eq!(
+            rule("root\\app\\reverb\\mix", 0.0, 100.0).pressed(&cc(1, 127)),
+            None
+        );
+        let n = on(Trigger::Note(60));
+        let note = |velocity| MidiEvent::NoteOn {
+            channel: 1,
+            note: 60,
+            velocity,
+        };
+        assert!(n.pressed(&note(1)) == Some(1) && n.pressed(&note(0)).is_none());
+        let t = tree();
+        assert!(validate_rule(&t, &r).is_ok() && validate_rule(&t, &n).is_ok());
+        for bad in [
+            Trigger::PitchBend,
+            Trigger::ChannelPressure,
+            Trigger::Cc14(1),
+        ] {
+            assert!(validate_rule(&t, &on(bad)).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

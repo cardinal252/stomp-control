@@ -131,12 +131,15 @@ export const isBridgeKind = (v: unknown): v is BridgeKind => (BRIDGE_KINDS as re
 /** The pedal a rule acts on: a short unit id (`a`, `b`, ...); a rule without one acts on the default unit. */
 export const DEFAULT_UNIT = "a";
 export const isUnitId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,8}$/.test(v);
-export interface BridgeRule { channel: number | null; cc: number; kind?: BridgeKind; target: string; min: number; max: number; unit?: string }
+/** Kinds that can be a press, so a rule on them can toggle a parameter (mirrors `validate_rule` in the core). */
+export const canToggle = (kind: BridgeKind | undefined): boolean => (kind ?? "cc") === "cc" || kind === "note";
+/** `toggle`: each press flips the parameter between `min` and `max` instead of following the control. */
+export interface BridgeRule { channel: number | null; cc: number; kind?: BridgeKind; target: string; min: number; max: number; toggle?: boolean; unit?: string }
 export interface BridgePrefs { off: string[]; rules: BridgeRule[] }
 export const loadBridge = (): BridgePrefs => {
   try {
     const v = JSON.parse(get("stomp.bridge") ?? "null");
-    const rules = Array.isArray(v?.rules) ? v.rules.filter((r: BridgeRule) => Number.isInteger(r?.cc) && typeof r?.target === "string" && Number.isFinite(r?.min) && Number.isFinite(r?.max)).map((r: BridgeRule) => ({ ...r, kind: isBridgeKind(r.kind) ? r.kind : undefined, unit: isUnitId(r.unit) ? r.unit : undefined })) : [];
+    const rules = Array.isArray(v?.rules) ? v.rules.filter((r: BridgeRule) => Number.isInteger(r?.cc) && typeof r?.target === "string" && Number.isFinite(r?.min) && Number.isFinite(r?.max)).map((r: BridgeRule) => ({ ...r, kind: isBridgeKind(r.kind) ? r.kind : undefined, toggle: r.toggle === true && canToggle(r.kind) ? true : undefined, unit: isUnitId(r.unit) ? r.unit : undefined })) : [];
     const off = Array.isArray(v?.off) ? v.off.filter((n: unknown) => typeof n === "string") : [];
     return { off, rules };
   } catch { return { off: [], rules: [] }; }

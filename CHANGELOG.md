@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **MIDI bridge: Toggle** ([guide](docs/guide/settings-midi.md)): each press of a footswitch flips a parameter between its two percentages, and every parameter on the same switch flips together.
+
+### Changed
+- **MIDI bridge: percentages follow the knob's own curve**, so 50% is the middle of its travel, as on screen. Rules from 0 to 100% still reach the same ends, but on curved parameters (attack, rate, frequency and similar) the values in between, and any other minimum or maximum, now give a different number: check rules you have already set.
+
+### Unverified
+- Toggle and the curve have been tried in automated tests only, not with a real MIDI controller or on a pedal.
+
 ## 1.0.7 - 2026-12-28
 
 ### Added
