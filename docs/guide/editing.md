@@ -26,7 +26,7 @@ Parameters can be shown as dials, as above, as sliders, or on faceplates. Choose
 
 ![Desktop: preset list, signal chain and parameter sliders](../screenshots/main.png)
 
-Adding **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** places a block and writes the settings that make it that effect. Those settings have not been tried on a real pedal, and version 1.0.7 does not send them; see [Known limits](limits.md#allowed-but-not-tried-on-a-pedal-yet).
+Adding **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** places a block and writes the settings that make it that effect. Those settings have not been tried on a real pedal (they are sent to one since 1.0.8); see [Known limits](limits.md#allowed-but-not-tried-on-a-pedal-yet).
 
 **Typing a value.** Press and hold any dial, slider, fader or faceplate knob for half a second without moving, and its value opens for typing.
 

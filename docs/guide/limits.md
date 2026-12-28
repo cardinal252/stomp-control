@@ -29,7 +29,7 @@ Back to the [guide index](README.md). The app sends the kinds of write that have
 
 ## Allowed but not tried on a pedal yet
 
-Not in version 1.0.7; they come with the next release. The app sends these to a real pedal over USB, Bluetooth and Wi-Fi (except where the table says otherwise), but **nobody has tried them on one yet**. Make a whole-pedal backup first (Settings > Device), try them on a preset you can lose, and [tell us](troubleshooting.md) how it went.
+New in 1.0.8. The app sends these to a real pedal over USB, Bluetooth and Wi-Fi (except where the table says otherwise), but **nobody has tried them on one yet**. Make a whole-pedal backup first (Settings > Device), try them on a preset you can lose, and [tell us](troubleshooting.md) how it went.
 
 | What | Where |
 |---|---|
@@ -60,7 +60,7 @@ No file can be sent to the parametric amp, parametric drive and VxAmp lists, or 
 
 ## Not yet tried on a real pedal
 
-New since 1.0.7 (in the next release): the Input panel, the MIDI bridge's **Toggle** and percentages that follow the knob's curve. Tried in the demo and automated tests only; the input gains behind the panel were written to a pedal over USB. An input meter that reads before the gain was checked on a PRO, not on an AMP Station.
+New in 1.0.8: the Input panel, the MIDI bridge's **Toggle** and percentages that follow the knob's curve. Tried in the demo and automated tests only; the input gains behind the panel were written to a pedal over USB. An input meter that reads before the gain was checked on a PRO, not on an AMP Station.
 
 New in 1.0.7: Library > Presets and the rename and colour controls have been tried in a desktop browser with the demo only; the writes behind them were tried on a pedal over USB. The parametric and VxAmp lists were empty on that pedal, so they have been seen filled in the simulator only.
 

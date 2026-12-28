@@ -8,7 +8,7 @@ Screenshots are from the built-in demo (`pnpm dev`), which runs against the simu
 
 The gear in the toolbar (on a phone, **Settings** in the menu at the top right) opens the pedal's global settings, in four groups: *Sound* (Input and output), *Playing* (Controllers, MIDI, Tuner), *Your pedal* (Chain, Device) and *This app* (Theme, About). Captures and IRs are in the [Library](models-irs.md). Changing the pedal's settings needs editing unlocked.
 
-**Tried on a real pedal:** the PRO's two input gains, the headphone mode, the tuner switch and reference pitch, joining Wi-Fi, and assigning a CC to a controller. The other settings can be changed too, from the release after 1.0.7, but nobody has tried them on a pedal yet. The Chain page's actions and the CC numbers do nothing yet. See [Known limits](limits.md).
+**Tried on a real pedal:** the PRO's two input gains, the headphone mode, the tuner switch and reference pitch, joining Wi-Fi, and assigning a CC to a controller. The other settings can be changed too, since 1.0.8, but nobody has tried them on a pedal yet. The Chain page's actions and the CC numbers do nothing yet. See [Known limits](limits.md).
 
 | Input and output | Controllers |
 |---|---|
@@ -20,7 +20,7 @@ The gear in the toolbar (on a phone, **Settings** in the menu at the top right) 
 
 ![Settings: Device, with Wi-Fi and the pedal password (demo)](../screenshots/settings-device.png)
 
-**Pedal password.** A pedal can be locked with a password. Turn on Settings > About > Development features, and Settings > Device shows whether it is locked and lets you **Unlock** it, over USB or Wi-Fi (Bluetooth does not report what is needed). Unlocking has not been confirmed on a real pedal. Setting, changing and removing a password (from the release after 1.0.7, over USB or Wi-Fi) has not been tried on a real pedal. The app never saves or shows the password, so write it down.
+**Pedal password.** A pedal can be locked with a password. Turn on Settings > About > Development features, and Settings > Device shows whether it is locked and lets you **Unlock** it, over USB or Wi-Fi (Bluetooth does not report what is needed). Unlocking has not been confirmed on a real pedal. Setting, changing and removing a password (since 1.0.8, over USB or Wi-Fi) has not been tried on a real pedal. The app never saves or shows the password, so write it down.
 
 **Nickname.** Settings > Device has a *Nickname* box for the connected unit, so you can tell several pedals apart. It is kept in the app on this device only and never sent to the pedal. The start screen shows it in place of the unit's name when it can tell which unit it found: over Wi-Fi it can, over USB and Bluetooth only after connecting. The app keys the nickname on a short hash of the unit's ID, so the ID itself is never stored or shown.
 
@@ -57,7 +57,7 @@ Writing the controllers was confirmed over USB. MIDI is being tested on a real p
 
 The iPad screenshot was made in the browser with the app's MIDI calls stood in for: the two ports are examples, not a real Bluetooth controller.
 
-**Toggle** (not in version 1.0.7; it comes with the next release, as do percentages that follow the knob's curve). Tick **Toggle** on a rule and each press flips the parameter between its two percentages: a press is a CC at 64 or more, or a note, and the release does nothing. Use it for a footswitch that sends 127 on every press, or 127 when pressed and 0 when released. Leave it off for an expression pedal, a knob, or a switch that sends 127 and 0 on alternate presses. Rules on the same switch flip together: the first of them looks at what its parameter holds now and sends them all to their maximum, or back to their minimum if it is already nearer its maximum. Tested in automated tests only; not yet tried with a real controller or on a pedal.
+**Toggle** (new in 1.0.8, as are percentages that follow the knob's curve). Tick **Toggle** on a rule and each press flips the parameter between its two percentages: a press is a CC at 64 or more, or a note, and the release does nothing. Use it for a footswitch that sends 127 on every press, or 127 when pressed and 0 when released. Leave it off for an expression pedal, a knob, or a switch that sends 127 and 0 on alternate presses. Rules on the same switch flip together: the first of them looks at what its parameter holds now and sends them all to their maximum, or back to their minimum if it is already nearer its maximum. Tested in automated tests only; not yet tried with a real controller or on a pedal.
 
 A rule can also target the pedal's global **tuner on/off** switch (CC 127 turns it on, 0 turns it off). It is offered only when the pedal has that node. The tuner's reference pitch and level are not reachable from the bridge. **Export rules…** saves the rules (not the port) as a file, and **Import rules…** on another device adds them after the ones already there, which moves a setup between a desktop, an iPad and an iPhone.
 
