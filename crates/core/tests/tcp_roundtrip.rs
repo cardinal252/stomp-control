@@ -101,11 +101,13 @@ fn serve_other(reply: Option<&'static [u8]>) -> std::net::SocketAddr {
     addr
 }
 
-fn closed_port() -> std::net::SocketAddr {
+/// An address that refuses connections for as long as the returned stream is kept: the port is taken by the client
+/// end of a connection, so nothing listens on it, and no other test (or a connection's own source port) can be given
+/// it, as happens with a port that was only just let go.
+fn closed_port() -> (std::net::SocketAddr, std::net::TcpStream) {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
-    let a = l.local_addr().unwrap();
-    drop(l);
-    a
+    let held = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+    (held.local_addr().unwrap(), held)
 }
 
 #[test]
@@ -129,7 +131,8 @@ fn a_probe_finds_the_pedal_by_its_name_and_nothing_else() {
     let web = serve_other(Some(b"HTTP/1.1 400 Bad Request\r\n\r\n"));
     assert_eq!(probe(web, ms(500), ms(800)), Probe::Other);
     assert_eq!(probe(serve_other(None), ms(500), ms(800)), Probe::Other);
-    assert_eq!(probe(closed_port(), ms(500), ms(800)), Probe::Closed);
+    let (closed, _held) = closed_port();
+    assert_eq!(probe(closed, ms(500), ms(800)), Probe::Closed);
     assert!(
         started.elapsed() < Duration::from_secs(4),
         "{:?}",
@@ -143,7 +146,8 @@ fn a_sweep_returns_the_pedals_among_many_addresses_in_order() {
     let ms = Duration::from_millis;
     let first = serve(1000, None).parse().unwrap();
     let second = serve(1000, None).parse().unwrap();
-    let mut targets: Vec<std::net::SocketAddr> = (0..40).map(|_| closed_port()).collect();
+    let (mut targets, _held): (Vec<std::net::SocketAddr>, Vec<_>) =
+        (0..40).map(|_| closed_port()).unzip();
     targets.insert(5, first);
     targets.insert(20, serve_other(Some(b"hello")));
     targets.push(second);
