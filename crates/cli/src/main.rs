@@ -42,6 +42,7 @@ fn usage() -> ! {
          rename-model-long amp|drive|ir SLOT NAME\n                            EXPERIMENTAL: as rename-model but allows a name up to 127 characters, to find the pedal's limit (needs --experimental too)\n  \
          select-model PATH NAME [keep]\n                            choose the model NAME at the plist PATH, read it back, then restore the original (or leave it with keep)\n  \
          headphones-test           set the headphones option to the other one, read it back, restore it\n  \
+         input-gain-test 1|2 [DB]  change that input's digital gain by DB (default -1), read it back with the level, restore it\n  \
          save-as NAME [SLOT]       store the current preset under NAME in the first empty slot (or the empty SLOT, from 0)\n\n\
          Every command that changes the pedal needs --allow-write. Writes the policy has not enabled on a pedal yet\n\
          (docs/write-policy.md) also need --experimental, for a controlled test; plain `write` and `latency` never pass it.\n\
@@ -404,6 +405,82 @@ fn run() -> stomp_core::Result<()> {
             println!("read back after restoring: {restored}");
             if back != other || restored != original {
                 eprintln!("MISMATCH: the pedal did not hold the value");
+                std::process::exit(4);
+            }
+            println!("ok: the write was held and the original is back");
+        }
+        ("input-gain-test", [ch, rest @ ..]) if matches!(ch.as_str(), "1" | "2") => {
+            // Controlled test of one input's digital gain: change it by DB (default -1), read it back, then always put
+            // the original back. The other input is only read, to show it is untouched. The level is the loudest of a
+            // second of readings, before and during, to see whether the meter follows the gain.
+            let (gain, other, meter) = if ch == "1" {
+                ("gain1", "gain2", "_in0")
+            } else {
+                ("gain2", "gain1", "_in1")
+            };
+            let gain = format!("root\\settings\\input\\{gain}");
+            let other = format!("root\\settings\\input\\{other}");
+            let meter = format!("root\\sys\\_meters\\{meter}");
+            gate("input-gain-test", stomp_core::WriteKind::Value, &gain);
+            let usage = |why: String| -> ! {
+                eprintln!("input-gain-test 1|2 [DB]: {why}");
+                std::process::exit(2);
+            };
+            let step: f64 = match rest {
+                [] => -1.0,
+                [s] => s
+                    .parse()
+                    .unwrap_or_else(|_| usage(format!("{s} is not a number"))),
+                _ => usage("too many arguments".into()),
+            };
+            let original = c.read_value(&gain)?;
+            let Some(db) = original.as_f64() else {
+                usage(format!("the gain did not read as a number ({original})"))
+            };
+            let trial = db + step;
+            if step == 0.0 || !(-15.0..=15.0).contains(&trial) {
+                usage(format!(
+                    "{db} dB {step:+} dB is no change or outside -15..15 dB"
+                ));
+            }
+            let other_before = c.read_value(&other)?;
+            let mut t = c.browse(&gain)?;
+            let loudest = |read: &mut dyn FnMut() -> Option<f64>| {
+                (0..20)
+                    .filter_map(|_| {
+                        std::thread::sleep(std::time::Duration::from_millis(50));
+                        read()
+                    })
+                    .reduce(f64::max)
+            };
+            println!(
+                "In {ch} gain {db} dB, level {:?}; trying {trial} dB",
+                loudest(&mut || c.read_value(&meter).ok()?.as_f64())
+            );
+            let wrote = c.write_checked(&mut t, &gain, &Value::from(trial));
+            let level = loudest(&mut || c.read_value(&meter).ok()?.as_f64());
+            let back = c.read_value(&gain);
+            // Whatever happened above, the original goes back before anything is judged.
+            let restore = c.write_checked(&mut t, &gain, &original);
+            let restored = c.read_value(&gain);
+            println!("write answered {wrote:?}; read back {back:?}; level {level:?}");
+            println!("restore answered {restore:?}; read back {restored:?}");
+            let is = |v: &stomp_core::Result<Value>, want: f64| {
+                v.as_ref()
+                    .ok()
+                    .and_then(Value::as_f64)
+                    .is_some_and(|x| (x - want).abs() < 0.05)
+            };
+            if !is(&restored, db) {
+                eprintln!(
+                    "NOT RESTORED: set the In {ch} digital gain back to {db} dB on the pedal"
+                );
+                std::process::exit(4);
+            }
+            let other_after = c.read_value(&other)?;
+            println!("other input's gain before {other_before}, after {other_after}");
+            if !is(&back, trial) || other_before != other_after {
+                eprintln!("MISMATCH: the pedal did not hold the value, or the other input changed");
                 std::process::exit(4);
             }
             println!("ok: the write was held and the original is back");

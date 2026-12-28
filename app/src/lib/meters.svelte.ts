@@ -20,6 +20,8 @@ export class MeterState {
   #held: Record<string, { db: number; at: number }> = {};
   #timer: ReturnType<typeof setInterval> | undefined;
   #busy = false;
+  /** How many views show the meters (the top bar, the input panel): reading stops when the last one closes. */
+  #users = 0;
 
   /** Fold one reading in: levels as read, peaks held for HOLD_MS. */
   ingest(m: Meters, now: number) {
@@ -42,11 +44,14 @@ export class MeterState {
   }
 
   start() {
-    this.stop();
+    this.#users++;
+    if (this.#timer) clearInterval(this.#timer);
     void this.tick();
     this.#timer = setInterval(() => void this.tick(), intervalFor(store.source ?? ""));
   }
   stop() {
+    this.#users = Math.max(0, this.#users - 1);
+    if (this.#users) return;
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
     this.#held = {};

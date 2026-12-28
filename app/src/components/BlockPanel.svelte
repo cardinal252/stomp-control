@@ -4,6 +4,8 @@
   import { blockName, effectiveBlock } from "../lib/blocks";
   import { blockView } from "../lib/views";
   import Param from "./Param.svelte";
+  import InputPanel from "./InputPanel.svelte";
+  import { INPUT } from "../lib/inputs";
   import Group from "./Group.svelte";
   import PowerSwitch from "./PowerSwitch.svelte";
   import Faceplate from "./Faceplate.svelte";
@@ -54,7 +56,10 @@
 </script>
 
 <section class="panel" aria-label={t("editor.panel.label")}>
-  {#if root && sel}
+  {#if sel === INPUT}
+    <div class="title"><h2 data-testid="block-title">{t("editor.input.title")}</h2></div>
+    <InputPanel />
+  {:else if root && sel}
     <div class="title">
       {#if on !== null}<PowerSwitch path={shown ?? sel} on={on === true} name={title} />{/if}
       <h2 data-testid="block-title">{title}</h2>
