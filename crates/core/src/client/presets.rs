@@ -262,8 +262,8 @@ impl<T: Transport> Client<T> {
 
     /// Rename the stored preset in `slot`, keeping its sound and place. The request is the one that renames a model (a
     /// 128-byte name record at chunk -1), which is also the record a preset delete blanks; VoidX's own preset rename was
-    /// never captured, but the pedal took this one (`WriteKind::PresetRename`, confirmed over USB 2026-12-28). The list is read back and nothing but this
-    /// slot may differ. A renamed active preset is selected again under its new name, or a later save would store the old
+    /// never captured, but the pedal took this one (`WriteKind::PresetRename`, confirmed over USB 2026-12-28). The list is
+    /// read back and nothing but this slot may differ. A renamed active preset is selected again under its new name, or a later save would store the old
     /// name as a new preset; that reloads it, so the caller makes sure there are no unsaved edits.
     pub fn rename_preset(
         &mut self,

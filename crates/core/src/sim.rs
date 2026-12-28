@@ -432,7 +432,8 @@ impl SimDevice {
     /// `dwrite root\presets:{"index":i,"chunk":-1,"value":"<zeros>"}`: a blank record empties the slot
     /// (confirmed on the pedal 2026-12-05, which does not shift later presets) and forgets what was
     /// stored under that name. A record holding a name renames the slot, as the pedal did 2026-12-28. The active
-    /// preset's node keeps the old name here, the harder case for the client; what the pedal's does was not looked at. Echoes the request without the value, like the pedal. Anything else is ignored.
+    /// preset's node keeps the old name here, the harder case for the client; what the pedal's does was not looked at.
+    /// Echoes the request without the value, like the pedal. Anything else is ignored.
     fn dwrite(&mut self, path: &str, body: Option<&str>) -> Option<String> {
         if MODEL_LISTS.contains(&path) {
             return self.dwrite_model(path, body);

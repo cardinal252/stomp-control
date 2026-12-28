@@ -114,7 +114,12 @@ export class LevelMatch {
 
   /** Write and save each Level. Stops at the first surprise; what was saved before it stays, and can be put back. */
   async write(changes: LevelChange[]): Promise<void> {
-    if (!changes.length || !this.#host.requireEditing()) return;
+    const made = await this.#write(changes);
+    if (made.length) this.written = made;
+  }
+  /** Returns the changes that were saved. */
+  async #write(changes: LevelChange[]): Promise<LevelChange[]> {
+    if (!changes.length || !this.#host.requireEditing()) return [];
     const made: LevelChange[] = [];
     await this.#run(async (tree) => {
       for (const [done, c] of changes.entries()) {
@@ -132,12 +137,11 @@ export class LevelMatch {
         this.takes = this.takes.map((x) => (x.name === c.name ? { ...x, level: c.to, out: x.out + c.to - c.from, peak: x.peak + c.to - c.from } : x));
       }
     });
-    if (made.length) this.written = made;
+    return made;
   }
-  /** Give the presets changed by the last write their old Level back. */
+  /** Give the presets changed by the last write their old Level back. Any it did not get to stay in `written`, to try again. */
   async putBack(): Promise<void> {
-    const undo = this.written.map((c) => ({ name: c.name, from: c.to, to: c.from }));
-    await this.write(undo);
-    if (!this.error && !this.#stop) this.written = [];
+    const made = await this.#write(this.written.map((c) => ({ name: c.name, from: c.to, to: c.from })));
+    this.written = this.written.filter((c) => !made.some((m) => m.name === c.name));
   }
 }
