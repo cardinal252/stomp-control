@@ -82,6 +82,12 @@ pub const WIFI_PASSWORD: &str = "root\\sys\\wifi\\password";
 
 /// The headphone output option (STEREO or MONO/L); enabled 2026-12-08 after a controlled USB write test.
 pub const HEADPHONES: &str = "root\\settings\\misc\\headp";
+/// The PRO's two input digital gains, pedal-wide settings; enabled 2026-12-28 after a controlled USB write test of each
+/// (`stompctl input-gain-test`). An AMP Station keeps its own under `in1` and `in2`, untried and still refused.
+pub const INPUT_GAINS: [&str; 2] = [
+    "root\\settings\\input\\gain1",
+    "root\\settings\\input\\gain2",
+];
 pub const TUNER_ON: &str = "root\\settings\\tuner\\on_off";
 pub const TUNER_REF: &str = "root\\settings\\tuner\\tuner\\ref";
 
@@ -177,7 +183,11 @@ pub fn hardware_write_allowed(source: &str, kind: WriteKind, path: &str) -> Resu
         // hardware test; setting or removing the password stays refused as `WriteKind::Value` below.
         WriteKind::Unlock => Ok(()),
         WriteKind::Value => {
-            if path == TUNER_ON || path == TUNER_REF || path.eq_ignore_ascii_case(HEADPHONES) {
+            if path == TUNER_ON
+                || path == TUNER_REF
+                || path.eq_ignore_ascii_case(HEADPHONES)
+                || INPUT_GAINS.iter().any(|g| path.eq_ignore_ascii_case(g))
+            {
                 Ok(())
             } else if is_controller_path(path) {
                 refuse("assigning controllers")
@@ -243,6 +253,8 @@ mod tests {
                 TUNER_REF,
                 HEADPHONES,
                 "ROOT\\SETTINGS\\MISC\\HEADP",
+                INPUT_GAINS[0],
+                INPUT_GAINS[1],
             ] {
                 assert!(
                     hardware_write_allowed(src, WriteKind::Value, p).is_ok(),
@@ -297,6 +309,9 @@ mod tests {
             for p in [
                 "root\\app\\router",
                 "root\\app\\preset",
+                "root\\settings\\input\\in1\\gain1",
+                "root\\settings\\input\\in1\\pad1",
+                "root\\settings\\input\\_connected1",
                 "root\\sys\\key",
                 "root\\sys\\wifi\\state",
                 "root\\sys\\wifi",

@@ -7,6 +7,7 @@
   import { viewport } from "../lib/viewport.svelte";
   import { DEFAULT_LINK, lockedNotice, PARALLEL_LINK, chainItems, displayChain, hasSpecialRouting, neighbourSlot, nextOccupied, prevOccupied } from "../lib/chain";
   import { GENERIC_ICON, blockCategory, blockIcon, blockName, effectiveBlock } from "../lib/blocks";
+  import { INPUT, inputChannels } from "../lib/inputs";
   import AddEffect from "./AddEffect.svelte";
   import { t } from "../lib/i18n.svelte";
   /** The Grid/Faces choice, drawn at the end of the caption row so it scrolls with the chain instead of covering it. */
@@ -80,7 +81,7 @@
   let strip: HTMLElement | undefined = $state();
   $effect(() => {
     if (!store.selected || !viewport.handset) return;
-    void tick().then(() => strip?.querySelector('[aria-pressed="true"]:is([data-testid="chain-slot"], [data-testid="pill-out"])')?.scrollIntoView?.({ block: "center", inline: "nearest" }));
+    void tick().then(() => strip?.querySelector('[aria-pressed="true"]:is([data-testid="chain-slot"], [data-testid="pill-in"], [data-testid="pill-out"])')?.scrollIntoView?.({ block: "center", inline: "nearest" }));
   });
   let wirePicker = $state<number | null>(null);
   const wireLabel = (k: number) => (k === 0 ? t("editor.chain.addStart") : k === 14 ? t("editor.chain.addEnd") : t("editor.chain.insertAfter", { n: k }));
@@ -137,6 +138,8 @@
   onDestroy(() => clearTimeout(leaveTimer));
   /** Which input jacks have a cable in (the pedal's own read-only status). */
   const inputs = $derived.by(() => { void store.rev; return [1, 2].map((n) => store.tree?.get(`root\\settings\\input\\_connected${n}`)?.value === "YES"); });
+  /** The IN tile opens the input gains and levels, on a unit that has them. */
+  const hasInput = $derived.by(() => { void store.rev; return !!store.tree && inputChannels(store.tree).length > 0; });
   let dragFrom = $state<number | null>(null);
   let armed = $state(false); // drag visuals start a tick after dragstart
   let overWire = $state<number | null>(null);
@@ -452,8 +455,15 @@
             <div class="loop b2" style="grid-column: 1; grid-row: {rowPlan.start[k + 1]}"></div>
           {/if}
         {/each}
-        <div class="io" style="grid-column: 1; grid-row: {rowPlan.start[0]}" data-testid="pill-in" title={t("editor.chain.inTip")}><small>{t("editor.chain.in")}</small><span>1·2</span><span class="jacks" aria-hidden="true"><i class:on={inputs[0]} data-testid="in-dot-1"></i><i class:on={inputs[1]} data-testid="in-dot-2"></i></span></div>
-        <div class="io out" class:sel={store.selected === MASTER} role="button" tabindex="0" aria-label={t("editor.chain.outAria")} aria-pressed={store.selected === MASTER}
+        {#snippet inFace()}<small>{t("editor.chain.in")}</small><span>1·2</span><span class="jacks" aria-hidden="true"><i class:on={inputs[0]} data-testid="in-dot-1"></i><i class:on={inputs[1]} data-testid="in-dot-2"></i></span>{/snippet}
+        {#if hasInput}
+          <div class="io tap" class:sel={store.selected === INPUT} role="button" tabindex="0" aria-label={t("editor.chain.inAria")} aria-pressed={store.selected === INPUT}
+            style="grid-column: 1; grid-row: {rowPlan.start[0]}" data-testid="pill-in" title={t("editor.chain.inTip")}
+            onclick={() => pick(INPUT)} onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(INPUT); } }}>{@render inFace()}</div>
+        {:else}
+          <div class="io" style="grid-column: 1; grid-row: {rowPlan.start[0]}" data-testid="pill-in">{@render inFace()}</div>
+        {/if}
+        <div class="io out tap" class:sel={store.selected === MASTER} role="button" tabindex="0" aria-label={t("editor.chain.outAria")} aria-pressed={store.selected === MASTER}
           style="grid-column: {outCol}; grid-row: {rowPlan.start[lines.length - 1]}" data-testid="pill-out" title={t("editor.chain.outTip")}
           onclick={() => pick(MASTER)} onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(MASTER); } }}><small>{t("editor.chain.out")}</small><span>1·2</span></div>
         {#each placedItems as p (p.q)}
@@ -541,8 +551,8 @@
   .group::after { right: 10px; }
   .w.lane { margin-inline: 10px; }
   .io { align-self: start; justify-self: center; margin-top: calc(var(--cy) - 30px); width: 44px; height: 60px; border-radius: 12px; background: var(--color-surface); border: 1px solid var(--color-track); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 14px; font-weight: 700; z-index: 1; }
-  .io.out { cursor: pointer; }
-  .io.out.sel { border-color: var(--color-accent); }
+  .io.tap { cursor: pointer; }
+  .io.tap.sel { border-color: var(--color-accent); }
   .io small { font-size: 10px; color: var(--muted); font-weight: 600; }
   .jacks { display: flex; gap: 4px; margin-top: 2px; }
   .jacks i { width: 5px; height: 5px; border-radius: 50%; background: var(--color-track); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PNAM_AMP_LIST, PNAM_DRIVE_LIST, PRESET_COLOR, VXAMP_LIST, hardwareBlock, hardwareWritable, TUNER_ON, TUNER_REF, HEADPHONES, LOCK_PASSWORD } from "./policy";
+import { PNAM_AMP_LIST, PNAM_DRIVE_LIST, PRESET_COLOR, VXAMP_LIST, hardwareBlock, hardwareWritable, TUNER_ON, TUNER_REF, HEADPHONES, INPUT_GAINS, LOCK_PASSWORD } from "./policy";
 
 describe("hardware write policy (mirrors stomp_core::policy)", () => {
   it("the simulator may write anything", () => {
@@ -8,7 +8,7 @@ describe("hardware write policy (mirrors stomp_core::policy)", () => {
   });
   it("USB and Bluetooth only get the verified writes", () => {
     for (const src of ["usb", "ble"]) {
-      for (const p of ["root\\app\\gate\\on_off", "root\\app\\output\\vol", "root\\app\\output\\tempo_bpm", TUNER_ON, TUNER_REF, HEADPHONES])
+      for (const p of ["root\\app\\gate\\on_off", "root\\app\\output\\vol", "root\\app\\output\\tempo_bpm", TUNER_ON, TUNER_REF, HEADPHONES, ...INPUT_GAINS])
         expect(hardwareWritable(src, "value", p), p).toBe(true);
       expect(hardwareWritable(src, "presetSelect")).toBe(true);
       expect(hardwareWritable(src, "chain")).toBe(true);
@@ -19,7 +19,7 @@ describe("hardware write policy (mirrors stomp_core::policy)", () => {
       for (const l of ["root\\nam_amp", "root\\ir_list", "root\\nam_drive"]) expect(hardwareBlock(src, "modelEdit", l), l).toBeNull(); // rename, delete, reorder: confirmed over USB 2026-12-09 on all three lists
       for (const p of ["root\\sys\\wifi\\ssid", "root\\sys\\wifi\\password", "ROOT\\SYS\\WIFI\\SSID"])
         expect(hardwareWritable(src, "value", p), p).toBe(true);
-      for (const p of ["root\\app\\router", "root\\app\\preset", "root\\sys\\key", "root\\sys\\wifi\\state", "root\\sys\\wifi", "root\\settings\\misc\\x", "root\\settings\\tuner\\tuner\\lvl", "root\\presets"])
+      for (const p of ["root\\app\\router", "root\\app\\preset", "root\\sys\\key", "root\\sys\\wifi\\state", "root\\sys\\wifi", "root\\settings\\misc\\x", "root\\settings\\input\\in1\\gain1", "root\\settings\\input\\in1\\pad1", "root\\settings\\tuner\\tuner\\lvl", "root\\presets"])
         expect(hardwareWritable(src, "value", p), p).toBe(false);
     }
   });

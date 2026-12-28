@@ -36,7 +36,7 @@
     e.preventDefault();
     store.editorHeight = clamp((store.editorHeight ?? dock?.offsetHeight ?? 400) + step);
   }
-  const TILE = '[data-testid="chain-slot"], [data-testid="pill-out"]';
+  const TILE = '[data-testid="chain-slot"], [data-testid="pill-in"], [data-testid="pill-out"]';
   const selectedTile = () => document.querySelector<HTMLElement>(`:is(${TILE})[aria-pressed="true"]`);
   const dialogOpen = () => !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"]');
   // Esc closes the editor, unless a dialog or list that owns Esc is open, and hands focus back to the block's tile.

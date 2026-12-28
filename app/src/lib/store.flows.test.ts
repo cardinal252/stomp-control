@@ -767,7 +767,7 @@ describe("parameter writes", () => {
   it("blocks writes the pedal may not take, with the reason", async () => {
     await connectAs("usb");
     const spy = vi.spyOn(api, "writeValue");
-    store.setValue("root\\settings\\input\\gain1", 1);
+    store.setValue("root\\settings\\misc\\lift", "ON");
     expect(store.notice).toMatch(/simulator only/);
     expect(spy).not.toHaveBeenCalled();
   });
