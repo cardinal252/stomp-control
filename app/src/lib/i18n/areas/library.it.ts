@@ -242,7 +242,7 @@ export const itLibrary: Record<keyof typeof enLibrary, string> = {
   "library.mm.downloadNone": "Non è stato copiato nulla.",
   "library.zipNone": "{zip} non contiene file di preset.",
   "library.zipSkipped": "{n} file in {zip} non si sono potuti leggere come preset e sono stati saltati.",
-  "library.mm.pedalNote": "Trascina un file dalla libreria su uno slot libero per inviarlo, oppure usa Invia al pedale…. Usa carica una capture o un IR nel preset che stai modificando. Copiare indietro, rinominare ed eliminare non è ancora possibile.",
+  "library.mm.pedalNote": "Trascina un file dalla libreria su uno slot libero per inviarlo, oppure usa Invia al pedale…. Usa carica una capture o un IR nel preset che stai modificando. Con i pulsanti su una riga puoi rinominare l'elemento, copiare una capture nella tua libreria o eliminarlo; trascina una riga per riordinare.",
   "library.mm.dropHere": "Rilascia qui",
   "library.mm.dropWrongList": "Quel file non va in questa lista.",
   "library.mm.dropFull": "Quello slot non è libero; rilascialo su uno libero.",

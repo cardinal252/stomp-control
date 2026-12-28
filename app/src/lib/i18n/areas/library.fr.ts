@@ -242,7 +242,7 @@ export const frLibrary: Record<keyof typeof enLibrary, string> = {
   "library.mm.downloadNone": "Rien n’a été copié.",
   "library.zipNone": "{zip} ne contient aucun fichier de preset.",
   "library.zipSkipped": "{n} fichier(s) de {zip} n'ont pas pu être lus comme presets et ont été ignorés.",
-  "library.mm.pedalNote": "Faites glisser un fichier de votre bibliothèque sur un emplacement vide pour l'envoyer, ou utilisez Envoyer à la pédale…. Utiliser charge une capture ou une IR dans le preset en cours d'édition. Copier en retour, renommer et supprimer ne sont pas encore possibles.",
+  "library.mm.pedalNote": "Faites glisser un fichier de votre bibliothèque sur un emplacement vide pour l'envoyer, ou utilisez Envoyer à la pédale…. Utiliser charge une capture ou une IR dans le preset en cours d'édition. Les boutons d'une ligne permettent de renommer l'élément, de recopier une capture dans votre bibliothèque ou de le supprimer ; faites glisser une ligne pour la déplacer.",
   "library.mm.dropHere": "Déposer ici",
   "library.mm.dropWrongList": "Ce fichier n'a pas sa place dans cette liste.",
   "library.mm.dropFull": "Cet emplacement n'est pas vide ; déposez-le sur un emplacement vide.",

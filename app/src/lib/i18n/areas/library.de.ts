@@ -242,7 +242,7 @@ export const deLibrary: Record<keyof typeof enLibrary, string> = {
   "library.mm.downloadNone": "Es wurde nichts kopiert.",
   "library.zipNone": "In {zip} sind keine Preset-Dateien.",
   "library.zipSkipped": "{n} Datei(en) in {zip} ließen sich nicht als Presets lesen und wurden übersprungen.",
-  "library.mm.pedalNote": "Ziehe eine Datei aus deiner Bibliothek auf einen freien Platz, um sie zu senden, oder nutze „An Pedal senden…“. „Verwenden“ lädt eine Capture oder ein IR in das Preset, das du bearbeitest. Zurückkopieren, Umbenennen und Löschen sind noch nicht möglich.",
+  "library.mm.pedalNote": "Ziehe eine Datei aus deiner Bibliothek auf einen freien Platz, um sie zu senden, oder nutze „An Pedal senden…“. „Verwenden“ lädt eine Capture oder ein IR in das Preset, das du bearbeitest. Mit den Tasten in einer Zeile kannst du den Eintrag umbenennen, eine Capture in deine Bibliothek zurückkopieren oder ihn löschen; zum Umsortieren ziehst du die Zeile.",
   "library.mm.dropHere": "Hier ablegen",
   "library.mm.dropWrongList": "Diese Datei gehört nicht in diese Liste.",
   "library.mm.dropFull": "Dieser Platz ist nicht frei; lege sie auf einen freien.",

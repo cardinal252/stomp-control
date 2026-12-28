@@ -242,7 +242,7 @@ export const nlLibrary: Record<keyof typeof enLibrary, string> = {
   "library.mm.downloadNone": "Er is niets gekopieerd.",
   "library.zipNone": "{zip} bevat geen presetbestanden.",
   "library.zipSkipped": "{n} bestand(en) in {zip} konden niet als presets worden gelezen en zijn overgeslagen.",
-  "library.mm.pedalNote": "Sleep een bestand uit je bibliotheek naar een leeg slot om het te sturen, of gebruik Naar pedal sturen…. Met Gebruik laad je een capture of IR in de preset die je bewerkt. Terugkopiëren, hernoemen en verwijderen kan nog niet.",
+  "library.mm.pedalNote": "Sleep een bestand uit je bibliotheek naar een leeg slot om het te sturen, of gebruik Naar pedal sturen…. Met Gebruik laad je een capture of IR in de preset die je bewerkt. Met de knoppen op een rij hernoem je het item, kopieer je een capture terug naar je bibliotheek of verwijder je het; sleep een rij om de volgorde te wijzigen.",
   "library.mm.dropHere": "Hier neerzetten",
   "library.mm.dropWrongList": "Dat bestand hoort niet in deze lijst.",
   "library.mm.dropFull": "Dat slot is niet leeg; zet het op een leeg slot.",
