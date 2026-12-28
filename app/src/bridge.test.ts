@@ -103,6 +103,28 @@ describe("in the desktop app", () => {
     expect(store.bridgeRules).toEqual([]);
   });
 
+  it("offers Toggle for a CC or a note on a parameter only, and drops it when the rule can no longer use it", async () => {
+    vi.spyOn(api, "bridgePorts").mockResolvedValue(["P"]);
+    const target = "root\\app\\reverb\\mix";
+    store.bridgeRules = [{ channel: null, cc: 40, target, min: 20, max: 80 }];
+    render(MidiBridge);
+    const box = () => screen.queryByTestId("bridge-rule-toggle") as HTMLInputElement | null;
+    const saved = () => JSON.parse(localStorage.getItem("stomp.bridge")!).rules[0];
+    expect(box()!.checked).toBe(false);
+    await fireEvent.click(box()!);
+    expect(saved()).toMatchObject({ toggle: true, min: 20, max: 80 });
+    await fireEvent.change(screen.getByTestId("bridge-kind"), { target: { value: "note" } });
+    expect(box()!.checked).toBe(true);
+    await fireEvent.change(screen.getByTestId("bridge-kind"), { target: { value: "pitchbend" } });
+    expect(box()).toBeNull();
+    expect(saved().toggle).toBeUndefined();
+    await fireEvent.change(screen.getByTestId("bridge-kind"), { target: { value: "cc" } });
+    await fireEvent.click(box()!);
+    await fireEvent.change(screen.getByTestId("bridge-target"), { target: { value: "action:next" } });
+    expect(box()).toBeNull();
+    expect(saved().toggle).toBeUndefined();
+  });
+
   it("lets a rule listen for a note, a 14-bit controller, pitch bend or pressure", async () => {
     vi.spyOn(api, "bridgePorts").mockResolvedValue(["P"]);
     render(MidiBridge);

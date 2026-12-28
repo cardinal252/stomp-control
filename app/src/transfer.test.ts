@@ -127,4 +127,13 @@ describe("bridge rule kinds", () => {
     expect(added).toBe(1);
     expect(rules[1].kind).toBe("note");
   });
+  it("carries a toggle only where a press can be one, and leaves other files unchanged", () => {
+    const text = serializeBridgeRules([{ ...base }, { ...base, toggle: true }]);
+    expect(JSON.parse(text).rules.map((r: object) => "toggle" in r)).toEqual([false, true]);
+    expect(parseBridgeRules(text).map((r) => r.toggle)).toEqual([undefined, true]);
+    const file = (rules: object[]) => JSON.stringify({ format: "stompstation-bridge-rules", version: 1, rules });
+    const got = parseBridgeRules(file([{ ...base, kind: "pitchbend", toggle: true }, { ...base, target: "setlist:next", toggle: true }, { ...base, toggle: "yes" }, { ...base, kind: "note", toggle: true }]));
+    expect(got.map((r) => r.toggle)).toEqual([undefined, undefined, undefined, true]);
+    expect(mergeBridgeRules([{ ...base }], [{ ...base, toggle: true }]).added).toBe(1);
+  });
 });

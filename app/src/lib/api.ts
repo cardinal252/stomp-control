@@ -680,7 +680,7 @@ export interface MidiSeen { channel: number; cc: number; value: number }
 /** `unit` is the pedal whose rule fired it. */
 export interface MidiAction { action: string; value: number; unit?: string }
 /** `unit` is the pedal the rule acts on; none means the default unit. */
-export interface BridgeRuleDto { channel: number | null; cc: number; kind?: string; target: string; min: number; max: number; unit?: string }
+export interface BridgeRuleDto { channel: number | null; cc: number; kind?: string; target: string; min: number; max: number; toggle?: boolean; unit?: string }
 
 /** The inputs a running bridge has open after an input appeared, went or came back (`skipped` would not open). */
 export interface BridgeInputs { open: string[]; skipped: string[] }

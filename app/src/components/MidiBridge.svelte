@@ -5,7 +5,7 @@
   import { bridgeTargets, groupTargets } from "../lib/midimap";
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
-  import { BRIDGE_KINDS, DEFAULT_UNIT, isBridgeKind, type BridgeKind } from "../lib/prefs";
+  import { BRIDGE_KINDS, DEFAULT_UNIT, canToggle, isBridgeKind, type BridgeKind } from "../lib/prefs";
   import { ACTION_KINDS, NUMBERED, SETLIST_ACTIONS, VIEW_ACTIONS, actionTarget, isActionTarget, parseAction, parseViewAction, type SetlistAction } from "../lib/midiactions";
   const desktop = inTauri();
   let ports = $state<string[]>([]);
@@ -63,14 +63,14 @@
     if (parseViewAction(value)) {
       // A screen action listens for a press, like a setlist action (a program change only by its own number).
       const kind = r.kind ?? "cc";
-      set(i, { target: value, kind: (ACTION_KINDS as readonly string[]).includes(kind) && parseAction(r.target)?.action !== "programSong" ? r.kind : undefined });
+      set(i, { target: value, toggle: undefined, kind: (ACTION_KINDS as readonly string[]).includes(kind) && parseAction(r.target)?.action !== "programSong" ? r.kind : undefined });
       return;
     }
     const action = value.startsWith("action:") ? (value.slice(7) as SetlistAction) : null;
     const kind = r.kind ?? "cc";
     if (action) {
       const target = actionTarget(action, parseAction(r.target)?.n);
-      set(i, { target, kind: action === "programSong" ? "program" : (ACTION_KINDS as readonly string[]).includes(kind) ? r.kind : undefined });
+      set(i, { target, toggle: undefined, kind: action === "programSong" ? "program" : (ACTION_KINDS as readonly string[]).includes(kind) ? r.kind : undefined });
     } else {
       set(i, { target: value, kind: kind === "program" ? undefined : r.kind });
     }
@@ -120,14 +120,14 @@
             onchange={(e) => set(i, { channel: e.currentTarget.value === "" ? null : Number(e.currentTarget.value) })} /></label>
           <select class="kind" aria-label={t("prefs.bridge.kindAria")} data-testid="bridge-kind" value={r.kind ?? "cc"}
             disabled={parseAction(r.target)?.action === "programSong"}
-            onchange={(e) => { const v = e.currentTarget.value; const kind: BridgeKind = isBridgeKind(v) ? v : "cc"; set(i, { kind: kind === "cc" ? undefined : kind, ...(kind === "cc14" && r.cc > 31 ? { cc: 1 } : {}) }); }}>
+            onchange={(e) => { const v = e.currentTarget.value; const kind: BridgeKind = isBridgeKind(v) ? v : "cc"; set(i, { kind: kind === "cc" ? undefined : kind, ...(canToggle(kind) ? {} : { toggle: undefined }), ...(kind === "cc14" && r.cc > 31 ? { cc: 1 } : {}) }); }}>
             {#each kindsFor(r) as k (k)}<option value={k}>{t(`prefs.bridge.kind.${k}`)}</option>{/each}
           </select>
           {#if (r.kind ?? "cc") !== "pitchbend" && (r.kind ?? "cc") !== "pressure" && parseAction(r.target)?.action !== "programSong"}
             <label class="num ed"><input type="number" min="0" max={r.kind === "cc14" ? 31 : 127} aria-label={(r.kind ?? "cc") === "cc" ? t("prefs.bridge.ccAria") : t("prefs.bridge.numberAria")} data-testid="bridge-cc" value={r.cc} onchange={(e) => set(i, { cc: Number(e.currentTarget.value) })} /></label>
           {/if}
           <button type="button" data-testid="bridge-learn" disabled={!store.bridgeOn || (r.kind ?? "cc") !== "cc"} onclick={() => (store.bridgeLearn = store.bridgeLearn === i ? null : i)}>{store.bridgeLearn === i ? t("prefs.bridge.listening") : t("prefs.bridge.learn")}</button>
-          <select aria-label={t("prefs.bridge.parameter")} data-testid="bridge-target" value={act ? `action:${act.action}` : r.target} onchange={(e) => setTarget(i, r, e.currentTarget.value)}>
+          <select aria-label={t("prefs.bridge.parameter")} class="target" data-testid="bridge-target" value={act ? `action:${act.action}` : r.target} onchange={(e) => setTarget(i, r, e.currentTarget.value)}>
             <option value="">{t("prefs.bridge.chooseParam")}</option>
             <optgroup label={t("prefs.bridge.setlistActions")}>
               {#each SETLIST_ACTIONS as a (a)}<option value={`action:${a}`}>{t(`prefs.bridge.action.${a}`)}</option>{/each}
@@ -151,6 +151,10 @@
             {/if}
           {:else if !view}
             <label class="num ed"><input type="number" min="0" max="100" aria-label={t("prefs.bridge.minAria")} value={r.min} onchange={(e) => set(i, { min: Number(e.currentTarget.value) })} />–<input type="number" min="0" max="100" aria-label={t("prefs.bridge.maxAria")} value={r.max} onchange={(e) => set(i, { max: Number(e.currentTarget.value) })} />%</label>
+            {#if canToggle(r.kind)}
+              <label class="num ed" title={t("prefs.bridge.toggleTip")}><input type="checkbox" class="chk" data-testid="bridge-rule-toggle" checked={r.toggle === true}
+                onchange={(e) => set(i, { toggle: e.currentTarget.checked || undefined })} />{t("prefs.bridge.toggle")}</label>
+            {/if}
           {/if}
           <button type="button" aria-label={t("prefs.bridge.removeRule")} onclick={() => remove(i)}>✕</button>
         </div>
@@ -164,6 +168,7 @@
     {#if bluetooth === "picker"}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothPicker")}</p>{/if}
     {#if inSystemTool}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothSystem")}</p>{/if}
     <p class="note" data-testid="bridge-note">{t("prefs.bridge.note")}</p>
+    <p class="note" data-testid="bridge-toggle-note">{t("prefs.bridge.toggleNote")}</p>
     <p class="note" data-testid="bridge-action-note">{t("prefs.bridge.actionNote")}</p>
     <p class="note" data-testid="bridge-view-note">{t("prefs.bridge.viewNote")}</p>
   {/if}
@@ -182,6 +187,7 @@
   input { width: 56px; min-height: 30px; padding: 0 6px; border: 0; border-radius: var(--radius-control); background: var(--fill); color: inherit; font: inherit; }
   select.kind { flex: none; }
   select { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; border: 0; border-radius: var(--radius-control); background: var(--fill); color: inherit; font: inherit; }
+  select.target { min-width: min(200px, 100%); } /* the row wraps before the parameter's name is squeezed away */
   button { min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-control); background: var(--fill); color: inherit; font: inherit; }
   button:disabled { opacity: 0.5; }
   .note { margin: 6px 14px 0; font-size: 11px; color: var(--color-text-tertiary); }

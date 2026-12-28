@@ -6,7 +6,7 @@
 //! Only the latest value per parameter is kept, so a fast sweep costs one write per flush however many events
 //! arrive, and a rule is checked against the live tree again at write time.
 
-use crate::bridge::{rule_value_at, ActionRule, BridgeRule};
+use crate::bridge::{rule_value_at, toggle_end, ActionRule, BridgeRule, Trigger};
 use crate::midi_in::{Cc14, MidiEvent};
 use crate::node::Tree;
 use serde_json::Value;
@@ -54,6 +54,15 @@ pub trait BridgeTarget {
 /// A queued value: the rule that produced it and the position along its range (0.0 to 1.0).
 type Queued = (Arc<BridgeRule>, f64);
 
+/// Presses of one switch waiting for a flush, with every toggle rule it drives. They flip together: see
+/// [`toggle_positions`].
+struct Pressed {
+    event: (u8, Trigger),
+    rules: Vec<(Arc<str>, Arc<BridgeRule>)>,
+    /// An odd number of presses since the last flush (two quick ones cancel out).
+    odd: bool,
+}
+
 /// A rule with its target shared, so queuing an event costs two reference counts and no allocation.
 struct Rule {
     rule: Arc<BridgeRule>,
@@ -68,6 +77,8 @@ pub struct Shared {
     fired: Mutex<Vec<FiredAction>>,
     /// The latest value per target waiting to be written, with the rule that produced it.
     pending: Mutex<HashMap<Arc<str>, Queued>>,
+    /// Switches pressed and not worked out yet; which way they flip depends on the live tree, read at flush time.
+    pressed: Mutex<Vec<Pressed>>,
     seen: Mutex<Option<SeenCc>>,
     /// Pairs up the halves of 14-bit controllers.
     joiner: Mutex<Cc14>,
@@ -145,7 +156,16 @@ impl Shared {
             return;
         };
         let mut queued = false;
+        let mut press = None;
+        let mut toggles = Vec::new();
         for r in rules.iter() {
+            if r.rule.toggle {
+                if let Some(channel) = r.rule.pressed(ev) {
+                    press = Some((channel, r.rule.trigger));
+                    toggles.push((r.target.clone(), r.rule.clone()));
+                }
+                continue;
+            }
             let x = r.rule.fraction(ev).or_else(|| {
                 joined.and_then(|(channel, controller, value)| {
                     r.rule.fraction_cc14(channel, controller, value)
@@ -157,6 +177,19 @@ impl Shared {
             }
         }
         drop((rules, pending));
+        if let Some(event) = press {
+            if let Ok(mut pressed) = self.pressed.lock() {
+                match pressed.iter_mut().find(|p| p.event == event) {
+                    Some(p) => p.odd = !p.odd,
+                    None => pressed.push(Pressed {
+                        event,
+                        rules: toggles,
+                        odd: true,
+                    }),
+                }
+                queued = true;
+            }
+        }
         if let (Ok(actions), Ok(mut fired)) = (self.actions.lock(), self.fired.lock()) {
             for a in actions.iter() {
                 if let Some(value) = a.fires(ev) {
@@ -180,6 +213,9 @@ impl Shared {
         if let Ok(mut p) = self.pending.lock() {
             p.clear();
         }
+        if let Ok(mut p) = self.pressed.lock() {
+            p.clear();
+        }
     }
 
     /// Write what is pending and report it. A rule is checked against the live tree again at write time.
@@ -199,11 +235,23 @@ impl Shared {
         if !fired.is_empty() {
             emit(BridgeOut::Actions(fired));
         }
-        let pending: Vec<(Arc<str>, Queued)> = match self.pending.lock() {
-            Ok(mut p) if !p.is_empty() => p.drain().collect(),
-            _ => return,
-        };
+        let mut pending: HashMap<Arc<str>, Queued> = self
+            .pending
+            .lock()
+            .map(|mut p| std::mem::take(&mut *p))
+            .unwrap_or_default();
+        let pressed: Vec<Pressed> = self
+            .pressed
+            .lock()
+            .map(|mut p| std::mem::take(&mut *p))
+            .unwrap_or_default();
         let mut problem = None;
+        for p in pressed.into_iter().filter(|p| p.odd) {
+            match target.tree() {
+                Ok(tree) => pending.extend(toggle_positions(tree, p.rules)),
+                Err(e) => problem = Some(e),
+            }
+        }
         // Work out every value first, then send them all together: one message (and one wait for the pedal's
         // answer) for a whole sweep instead of one per parameter.
         let mut batch: Vec<(String, Value)> = Vec::new();
@@ -238,6 +286,22 @@ impl Shared {
     }
 }
 
+/// Where one press sends each of its toggle rules. The first rule that can tell decides for all of them, from what
+/// its parameter holds now, so parameters on one switch never drift apart (one of them moved by hand, say), and a
+/// preset change or an edit on screen needs no reset.
+fn toggle_positions(
+    tree: &Tree,
+    rules: Vec<(Arc<str>, Arc<BridgeRule>)>,
+) -> impl Iterator<Item = (Arc<str>, Queued)> {
+    let x = rules
+        .iter()
+        .find_map(|(_, r)| toggle_end(tree, r))
+        .unwrap_or(1.0);
+    rules
+        .into_iter()
+        .map(move |(target, rule)| (target, (rule, x)))
+}
+
 /// Is `value` what the tree already holds at `path`? Numbers compare as numbers (`1` and `1.0` are the same).
 fn same_value(tree: &Tree, path: &str, value: &Value) -> bool {
     match (tree.get(path).map(|n| &n.value), value) {
@@ -250,7 +314,6 @@ fn same_value(tree: &Tree, path: &str, value: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bridge::Trigger;
 
     const FX: &str = include_str!("../../../tests/fixtures/pro_tree.txt");
     const MIX: &str = "root\\app\\reverb\\mix"; // 0..1
@@ -324,6 +387,92 @@ mod tests {
         assert_eq!(t.batches.len(), 1);
     }
 
+    fn toggle(cc: u8, target: &str, min: f64, max: f64) -> BridgeRule {
+        BridgeRule {
+            toggle: true,
+            ..BridgeRule::cc(None, cc, target, min, max)
+        }
+    }
+    /// Press CC 40, flush, and give back what was written, by path (and put it in the tree, as a pedal would).
+    fn press(s: &Shared, t: &mut Fake) -> HashMap<String, Value> {
+        s.on_event(&cc(1, 40, 127));
+        s.on_event(&cc(1, 40, 0)); // the release does nothing
+        let before = t.batches.len();
+        flush(s, t);
+        let out: HashMap<_, _> = t.batches[before..].iter().flatten().cloned().collect();
+        for (p, v) in &out {
+            hold(t, p, v.clone());
+        }
+        out
+    }
+    fn hold(t: &mut Fake, path: &str, v: Value) {
+        assert!(t.tree.as_mut().unwrap().set_value(path, v));
+    }
+
+    #[test]
+    fn a_toggle_flips_everything_on_its_switch_between_min_and_max_together() {
+        const GATE: &str = "root\\app\\gate\\on_off";
+        let s = rules(vec![
+            toggle(40, FDBK, 20.0, 60.0),
+            toggle(40, MIX, 100.0, 0.0), // the other way round
+            toggle(40, GATE, 0.0, 100.0),
+        ]);
+        let mut t = Fake::new();
+        hold(&mut t, FDBK, 20.0.into());
+        hold(&mut t, MIX, 0.5.into());
+        hold(&mut t, GATE, "OFF".into());
+        let max = press(&s, &mut t);
+        assert_eq!((&max[FDBK], &max[MIX]), (&60.0.into(), &0.0.into()));
+        assert_eq!(max[GATE], "ON");
+        let min = press(&s, &mut t);
+        assert_eq!((&min[FDBK], &min[MIX]), (&20.0.into(), &1.0.into()));
+        assert_eq!(min[GATE], "OFF");
+        // one of them moved by hand does not put it out of step with the others
+        hold(&mut t, GATE, "ON".into());
+        let max = press(&s, &mut t);
+        assert_eq!(max[FDBK], 60.0);
+        assert!(!max.contains_key(GATE), "already at its max");
+        // the first rule moved back (a preset change does this): the next press goes to max again
+        hold(&mut t, FDBK, 20.0.into());
+        assert_eq!(press(&s, &mut t)[FDBK], 60.0);
+    }
+
+    #[test]
+    fn two_quick_presses_cancel_out_and_a_waiting_press_is_dropped_with_the_rest() {
+        let s = rules(vec![toggle(40, FDBK, 20.0, 60.0)]);
+        let mut t = Fake::new();
+        hold(&mut t, FDBK, 20.0.into());
+        s.on_event(&cc(1, 40, 127));
+        s.on_event(&cc(1, 40, 127));
+        flush(&s, &mut t);
+        assert!(t.batches.is_empty());
+        s.on_event(&cc(1, 40, 127));
+        s.clear();
+        flush(&s, &mut t);
+        assert!(t.batches.is_empty());
+        // a press with no pedal is reported and not kept for later
+        t.down = Some("not connected".into());
+        s.on_event(&cc(1, 40, 127));
+        assert!(flush(&s, &mut t)
+            .iter()
+            .any(|o| matches!(o, BridgeOut::Error(e) if e == "not connected")));
+        t.down = None;
+        flush(&s, &mut t);
+        assert!(t.batches.is_empty());
+    }
+
+    #[test]
+    fn a_toggle_rule_this_pedal_lacks_does_not_decide_for_the_others() {
+        let s = rules(vec![
+            toggle(40, "root\\app\\nope\\x", 0.0, 100.0),
+            toggle(40, FDBK, 20.0, 60.0),
+        ]);
+        let mut t = Fake::new();
+        hold(&mut t, FDBK, 60.0.into());
+        assert_eq!(press(&s, &mut t)[FDBK], 20.0);
+        assert_eq!(press(&s, &mut t)[FDBK], 60.0);
+    }
+
     #[test]
     fn a_value_the_pedal_already_holds_is_not_sent() {
         let s = rules(vec![BridgeRule::cc(None, 1, MIX, 0.0, 100.0)]);
@@ -383,6 +532,7 @@ mod tests {
             target: target.into(),
             min: 0.0,
             max: 100.0,
+            toggle: false,
         };
         let s = rules(vec![
             any(Trigger::PitchBend, MIX),
@@ -414,6 +564,7 @@ mod tests {
             target: target.into(),
             min: 0.0,
             max: 100.0,
+            toggle: false,
         };
         let s = rules(vec![any(MIX)]);
         s.on_event(&cc(1, 1, 127));

@@ -55,6 +55,9 @@ pub struct RuleDto {
     pub target: String,
     pub min: f64,
     pub max: f64,
+    /// A press flips the parameter between `min` and `max` (a CC or a note; ignored for an action).
+    #[serde(default)]
+    pub toggle: bool,
     /// The pedal the rule acts on (`a`, `b`, ...); none means the default unit.
     #[serde(default)]
     pub unit: Option<String>,
@@ -84,6 +87,7 @@ impl TryFrom<RuleDto> for BridgeRule {
             target: r.target,
             min: r.min,
             max: r.max,
+            toggle: r.toggle,
         })
     }
 }
@@ -1188,6 +1192,7 @@ mod tests {
             target: target.into(),
             min: 0.0,
             max: 100.0,
+            toggle: false,
             unit: None,
         };
         // no pedal yet: rules are accepted, and stopping a bridge that never ran is harmless
@@ -1218,6 +1223,7 @@ mod tests {
             target: "root\\x".into(),
             min: 1.0,
             max: 9.0,
+            toggle: false,
             unit: None,
         })
         .unwrap();
@@ -1232,6 +1238,15 @@ mod tests {
         .unwrap();
         assert!(dto.channel.is_none());
         assert!(dto.kind.is_none());
+        assert!(
+            !dto.toggle,
+            "a screen that sends no toggle means follow the control"
+        );
+        let dto: RuleDto = serde_json::from_value(
+            json!({"channel": null, "cc": 1, "target": "t", "min": 0, "max": 1, "toggle": true}),
+        )
+        .unwrap();
+        assert!(BridgeRule::try_from(dto).unwrap().toggle);
     }
 
     #[test]
@@ -1331,6 +1346,7 @@ mod tests {
                 target: "root\\app\\reverb\\mix".into(),
                 min: 0.0,
                 max: 100.0,
+                toggle: false,
             },
             BridgeRule {
                 channel: None,
@@ -1338,6 +1354,7 @@ mod tests {
                 target: "root\\app\\delay\\fdbk".into(),
                 min: 0.0,
                 max: 100.0,
+                toggle: false,
             },
         ]);
         let st = state(true);
