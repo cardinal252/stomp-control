@@ -1,12 +1,23 @@
 # Changelog
 
-## Unreleased
+## 1.0.7 - 2026-12-28
 
 ### Added
 - **Rename a preset**, from its menu in the preset list or in the Library. Tried on a real pedal over USB.
 - **Change a preset's LED colour**, under the preset list or in the Library. Tried on a real pedal over USB.
 - **Library > Presets**: the presets stored on the pedal, to load, rename, copy or delete ([guide](docs/guide/presets-library.md)).
-- **Captures and IRs** lists the pedal's parametric amps, parametric drives and VxAmp models (firmware 2.5.3). They can be seen and chosen; sending files to these lists is not possible yet.
+- **Captures and IRs** lists the pedal's parametric amps, parametric drives and VxAmp models (firmware 2.5.3). They can be seen and chosen; sending files to these lists is not possible yet, and renaming, deleting and reordering them is refused on a real pedal.
+- **Bluetooth on Android** ([Android](docs/android.md)): the app asks for the permission when you first press a Bluetooth button, and says what to do if Bluetooth is off or was refused.
+- **Library > Levels** evens out the loudness of your presets. Demo and simulator only: it is refused on a real pedal.
+- `stompctl`: `rename-preset` and `preset-colour`, and `restore-test`, an experimental check of putting a preset file back on a pedal.
+
+### Changed
+- A preset's LED colour must be six hexadecimal digits; anything else is refused before it is sent.
+
+### Unverified
+- Renaming and recolouring were tried over USB with the command-line tool, not from the app's own screens, and not over Wi-Fi or Bluetooth. The pedal reported the right colour; nobody has reported looking at the LED.
+- Bluetooth on Android was tried between two emulators with a stand-in pedal, never on a real phone or with a real pedal.
+- The parametric and VxAmp lists were empty on the pedal used for testing, so they have been seen filled in the simulator only.
 
 ## 1.0.6 - 2026-12-24
 
