@@ -44,6 +44,13 @@ This is the browser build, which only offers the demo; the desktop apps enable U
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.8
+
+- **Input panel:** click the **IN** tile for each input's gain beside its level ([guide](docs/guide/editing.md#input-gain)). The PRO's gains were tried on a pedal over USB, not from the panel itself.
+- **MIDI bridge: Toggle:** each press of a footswitch flips a parameter, or several together, between two settings ([guide](docs/guide/settings-midi.md)). Not yet tried with a real controller.
+- **MIDI bridge percentages follow the knob's own curve.** Check rules you have already set: on curved parameters the values in between change.
+- **More works on a real pedal, but nobody has tried it on one yet:** snapshots and preset import, Volume, Wah, Virtual Capo and Dual Detune, the parametric and VxAmp lists, and most remaining settings. With *Development features* on, also evening out preset levels and the pedal password. **Back up your pedal first**; see [what is untested](docs/guide/limits.md#allowed-but-not-tried-on-a-pedal-yet).
+
 ## New in 1.0.7
 
 - **Rename presets and change their LED colour**, from the preset list or the Library ([guide](docs/guide/presets-library.md)). Tried on a real pedal over USB only.

@@ -67,7 +67,7 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Turning Development features on shows the hidden ones (knob assignment, factory reset, whole-setup backup, firmware card); they are unconfirmed: do not use them on a pedal you care about
 - [ ] **Unlock a locked pedal** (Development features on; USB or Wi-Fi — Bluetooth cannot, no challenge), new in 1.0.3 and not yet confirmed: with VoidX set a throwaway password and lock the pedal; our Device card shows it locked — enter the password and unlock; confirm the pedal is usable (read a value, make one allowed edit); with VoidX remove the password. If unlock fails, revert `WriteKind::Unlock` to `refuse(...)` in `policy.rs` and the `"unlock"` early return in `policy.ts` (see [write-policy.md](write-policy.md))
 
-## Enabled ahead of a test (new since 1.0.7; none tried on a pedal)
+## Enabled ahead of a test (new in 1.0.8; none tried on a pedal)
 Back up the whole pedal first, use a throwaway preset, and note each result in [write-policy.md](write-policy.md#enabled-ahead-of-a-controlled-test-2026-12-28).
 - [ ] Apply a snapshot to a throwaway preset, save, reselect: the comparison shows no differences and it sounds right. Create a preset from a snapshot, and import a preset file: each lands in the first empty slot, other presets unchanged
 - [ ] Add Volume, Wah, Virtual Capo and Dual Detune: each does what its name says, also after saving and reselecting
@@ -78,7 +78,7 @@ Back up the whole pedal first, use a throwaway preset, and note each result in [
 - [ ] Library > Levels (Development features on): first check by hand that moving Level by 6 dB moves OUT by 6 dB; then run it on two throwaway presets, and **Put the old levels back**
 - [ ] Pedal password (Development features on, USB, VoidX at hand): with the switch off the card is hidden; set a throwaway password: the card says Set and an edit still works; reconnect and unlock; change it; remove it; VoidX asks for none. Over Bluetooth the card refuses, with a reason
 
-## Input panel and MIDI bridge Toggle (new since 1.0.7, unverified on a pedal from the app)
+## Input panel and MIDI bridge Toggle (new in 1.0.8, unverified on a pedal from the app)
 - [ ] PRO: change each input's gain in the Input panel (the IN tile) and in Settings; the sound follows, the other input does not move, and the value is still there after reconnecting. Put it back. Repeat over Wi-Fi and Bluetooth
 - [ ] Input panel: the cable dots follow plugging and unplugging, and the meter goes red when the input is clearly too loud
 - [ ] MIDI bridge with a real controller: a **Toggle** rule switches a block once per press (a footswitch that sends 127 each time), and an expression pedal feels even across a frequency or time knob

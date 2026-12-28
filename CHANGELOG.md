@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.8 - 2026-12-28
 
 ### Added
 - **Input panel** ([guide](docs/guide/editing.md#input-gain)): click the **IN** tile in the grid for each input's digital gain beside its level after the gain. The PRO's two input gains can now be changed on a real pedal, and an AMP Station's gains and pads too (untried).
@@ -13,6 +13,7 @@
 
 ### Fixed
 - Library > Captures and IRs said that copying back, renaming and deleting were not possible, and the pedal password card said the app could not unlock a pedal. Both now say what the app does, in every language.
+- Exported MIDI bridge rules, and the whole-setup backup, now keep which pedal each rule belongs to. Before, every rule came back on the first pedal.
 
 ### Unverified
 - None of what is newly allowed "ahead of testing" has been tried on a real pedal. Back up the pedal first.
