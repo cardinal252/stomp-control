@@ -8,6 +8,9 @@
 ### Changed
 - **MIDI bridge: percentages follow the knob's own curve**, so 50% is the middle of its travel, as on screen. Rules from 0 to 100% still reach the same ends, but on curved parameters (attack, rate, frequency and similar) the values in between, and any other minimum or maximum, now give a different number: check rules you have already set.
 
+### Fixed
+- Library > Captures and IRs said that copying back, renaming and deleting were not possible, and the pedal password card said the app could not unlock a pedal. Both now say what the app does, in every language.
+
 ### Unverified
 - Toggle and the curve have been tried in automated tests only, not with a real MIDI controller or on a pedal.
 

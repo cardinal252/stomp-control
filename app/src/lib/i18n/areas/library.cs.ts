@@ -242,7 +242,7 @@ export const csLibrary: Record<keyof typeof enLibrary, string> = {
   "library.mm.downloadNone": "Nic se nezkopírovalo.",
   "library.zipNone": "{zip} neobsahuje žádné soubory presetů.",
   "library.zipSkipped": "{n} souborů v {zip} nešlo přečíst jako presety a byly přeskočeny.",
-  "library.mm.pedalNote": "Přetáhni soubor z knihovny na prázdný slot a odešle se, nebo použij Odeslat do pedálu…. Použít načte záznam nebo IR do presetu, který upravuješ. Kopírování zpět, přejmenování a mazání zatím nejde.",
+  "library.mm.pedalNote": "Přetáhni soubor z knihovny na prázdný slot a odešle se, nebo použij Odeslat do pedálu…. Použít načte záznam nebo IR do presetu, který upravuješ. Tlačítky na řádku můžeš položku přejmenovat, zkopírovat záznam zpět do knihovny nebo ji smazat; pořadí změníš přetažením řádku.",
   "library.mm.dropHere": "Pusť sem",
   "library.mm.dropWrongList": "Tento soubor do tohoto seznamu nepatří.",
   "library.mm.dropFull": "Tento slot není prázdný; pusť ho na prázdný.",
