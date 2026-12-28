@@ -1,11 +1,10 @@
 //! Which writes may go to a real pedal (USB or Bluetooth).
 //!
-//! Only writes already verified on hardware, or explicitly enabled by the user, are allowed:
-//! parameter and `on_off` writes on blocks (`root\app\…`), the global volume and tempo (also under
-//! `root\app\output`), preset select, the tuner's power and reference, and chain edits (including
-//! parallel links, stored as `p`) saving the current preset, save as into the first empty slot, deleting a preset and reordering stored presets. Everything else (model select,  Settings actions, any write under
-//! `root\sys` other than the Wi-Fi name and password, or under `root\settings` other than the tuner) works in the simulator only until the user
-//! opts in per capability. One function decides, and the app, the UI mirror and the CLI all use it.
+//! Most kinds were enabled after a controlled test on a pedal. Others were enabled on the project owner's decision
+//! ahead of one (2026-12-28, for tester builds); docs/write-policy.md says which, and what is still refused:
+//! installing firmware, MIDI test messages, Live knob assignment, Settings actions, and any write under `root\sys`
+//! other than the Wi-Fi name and password (the lock password has a kind of its own).
+//! One function decides, and the app, the UI mirror and the CLI all use it.
 
 /// What a write does, for the purposes of the hardware gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,10 +68,13 @@ pub enum WriteKind {
     ValueBatch,
     /// Proving a locked pedal's password (`Client::unlock`): a token handshake, not a write to `root\sys\pwd`, so it
     /// cannot change the pedal's settings. Enabled on hardware by the project owner's decision (2026-12-22), to be
-    /// confirmed by a controlled test on a real pedal; SETTING or removing the password (`WriteKind::Value` on
-    /// [`crate::client::LOCK_PASSWORD`]) stays refused. Needs the reply's challenge, which Bluetooth does not report,
-    /// so it only works over USB and Wi-Fi.
+    /// confirmed by a controlled test on a real pedal. SETTING or removing the password is [`WriteKind::LockPassword`].
+    /// Needs the reply's challenge, which Bluetooth does not report, so it only works over USB and Wi-Fi.
     Unlock,
+    /// Setting, changing or removing the pedal's lock password. Enabled over USB and Wi-Fi by the project owner's
+    /// decision (2026-12-28), untried on a pedal; the app also requires Development features. Refused over Bluetooth:
+    /// that link reports no challenge, so the app could lock a pedal there and not unlock it.
+    LockPassword,
 }
 
 /// The only `root\sys` nodes that may be written on a pedal: the Wi-Fi network name and password
@@ -88,6 +90,19 @@ pub const INPUT_GAINS: [&str; 2] = [
     "root\\settings\\input\\gain1",
     "root\\settings\\input\\gain2",
 ];
+/// Pedal-wide settings enabled 2026-12-28 on the project owner's decision, none of them tried on a pedal: ground lift,
+/// encoder direction, MIDI address, expression pedal calibration, and an AMP Station's input gains and pads.
+pub const UNTRIED_SETTINGS: [&str; 9] = [
+    "root\\settings\\misc\\lift",
+    "root\\settings\\misc\\encoder",
+    "root\\settings\\misc\\midi_a",
+    "root\\settings\\ctrl\\tev",
+    "root\\settings\\ctrl\\hlv",
+    "root\\settings\\input\\in1\\gain1",
+    "root\\settings\\input\\in1\\pad1",
+    "root\\settings\\input\\in2\\gain2",
+    "root\\settings\\input\\in2\\pad2",
+];
 pub const TUNER_ON: &str = "root\\settings\\tuner\\on_off";
 pub const TUNER_REF: &str = "root\\settings\\tuner\\tuner\\ref";
 
@@ -100,11 +115,17 @@ pub const PNAM_AMP_LIST: &str = "root\\pnam_list";
 pub const PNAM_DRIVE_LIST: &str = "root\\pnam_drive";
 pub const VXAMP_LIST: &str = "root\\vxamp_list";
 
-/// The lists of models and IRs whose edits have not been tried on a pedal (the amp, drive and IR lists have).
-fn is_unconfirmed_list(path: &str) -> bool {
-    [PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST]
-        .iter()
-        .any(|l| path.eq_ignore_ascii_case(l))
+/// A global controller's source, learn switch or CC address (`root\\settings\\misc\\ctlN\\src`, `lrn`, `opt1_address`), as
+/// Settings > Controllers edits them. Its links are written only by `Client::assign_controller`.
+pub fn is_global_controller_setting(path: &str) -> bool {
+    let p = path.to_ascii_lowercase();
+    p.strip_prefix("root\\settings\\misc\\ctl")
+        .and_then(|r| r.split_once('\\'))
+        .is_some_and(|(n, leaf)| {
+            !n.is_empty()
+                && n.bytes().all(|b| b.is_ascii_digit())
+                && matches!(leaf, "src" | "lrn" | "opt1_address")
+        })
 }
 
 fn is_simulator(source: &str) -> bool {
@@ -170,23 +191,30 @@ pub fn hardware_write_allowed(source: &str, kind: WriteKind, path: &str) -> Resu
         WriteKind::IrUpload => Ok(()),
         WriteKind::ModelUpload => Ok(()),
         // Confirmed on the pedal over USB 2026-12-09 on the amp, IR and drive lists (throwaway models: rename, a one-slot
-        // swap, a longer move and back, delete; every other slot unchanged, data byte-identical afterwards).
-        WriteKind::ModelEdit if is_unconfirmed_list(path) => {
-            refuse("editing the parametric and VxAmp lists")
-        }
+        // swap, a longer move and back, delete; every other slot unchanged, data byte-identical afterwards). The
+        // parametric and VxAmp lists take the same requests and are untried (enabled 2026-12-28).
         WriteKind::ModelEdit => Ok(()),
         WriteKind::PresetRename => Ok(()),
         WriteKind::FirmwareUpdate => refuse("installing firmware"),
         WriteKind::Action => refuse("settings actions"),
         WriteKind::ValueBatch => Ok(()),
         // A login, not a settings write (see the variant's note). Enabled 2026-12-22, pending a controlled
-        // hardware test; setting or removing the password stays refused as `WriteKind::Value` below.
+        // hardware test.
         WriteKind::Unlock => Ok(()),
+        WriteKind::LockPassword if source == "ble" => Err(
+            "the pedal password can only be changed over USB or Wi-Fi (the app cannot unlock a pedal over Bluetooth)"
+                .into(),
+        ),
+        WriteKind::LockPassword => Ok(()),
         WriteKind::Value => {
             if path == TUNER_ON
                 || path == TUNER_REF
                 || path.eq_ignore_ascii_case(HEADPHONES)
-                || INPUT_GAINS.iter().any(|g| path.eq_ignore_ascii_case(g))
+                || INPUT_GAINS
+                    .iter()
+                    .chain(&UNTRIED_SETTINGS)
+                    .any(|g| path.eq_ignore_ascii_case(g))
+                || is_global_controller_setting(path)
             {
                 Ok(())
             } else if is_controller_path(path) {
@@ -235,6 +263,7 @@ mod tests {
             WriteKind::Action,
             WriteKind::ValueBatch,
             WriteKind::Unlock,
+            WriteKind::LockPassword,
         ] {
             assert!(hardware_write_allowed("sim", k, "").is_ok());
         }
@@ -242,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn hardware_allows_only_the_verified_writes() {
+    fn hardware_allows_only_the_enabled_writes() {
         for src in ["usb", "ble", "wifi"] {
             for p in [
                 "root\\app\\gate\\on_off",
@@ -255,6 +284,17 @@ mod tests {
                 "ROOT\\SETTINGS\\MISC\\HEADP",
                 INPUT_GAINS[0],
                 INPUT_GAINS[1],
+                // enabled 2026-12-28, untried on a pedal
+                "root\\settings\\misc\\lift",
+                "root\\settings\\misc\\encoder",
+                "root\\settings\\misc\\midi_a",
+                "root\\settings\\ctrl\\tev",
+                "root\\settings\\ctrl\\hlv",
+                "root\\settings\\input\\in1\\gain1",
+                "root\\settings\\input\\in2\\pad2",
+                "root\\settings\\misc\\ctl3\\src",
+                "root\\settings\\misc\\ctl4\\lrn",
+                "root\\settings\\misc\\ctl5\\opt1_address",
             ] {
                 assert!(
                     hardware_write_allowed(src, WriteKind::Value, p).is_ok(),
@@ -284,16 +324,19 @@ mod tests {
             assert!(hardware_write_allowed(src, WriteKind::ValueBatch, "").is_ok());
             assert!(hardware_write_allowed(src, WriteKind::Model, "").is_ok());
             assert!(hardware_write_allowed(src, WriteKind::ModelUpload, "").is_ok());
-            // Unlocking a locked pedal is a login, enabled on hardware; setting/removing the
-            // password (`WriteKind::Value` on `root\sys\pwd`) stays refused, asserted below.
             assert!(hardware_write_allowed(src, WriteKind::Unlock, "").is_ok());
+            // Never where the app could not unlock it again; a plain value write to it is refused below.
+            assert_eq!(
+                hardware_write_allowed(src, WriteKind::LockPassword, "").is_ok(),
+                src != "ble"
+            );
             // renaming, deleting and reordering: confirmed on the amp, IR and drive lists
             for list in ["root\\nam_amp", "root\\ir_list", "root\\nam_drive"] {
                 assert!(hardware_write_allowed(src, WriteKind::ModelEdit, list).is_ok());
             }
-            // the lists firmware 2.5.3 added are untried
+            // the lists firmware 2.5.3 added: enabled 2026-12-28, untried
             for list in [PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST] {
-                assert!(hardware_write_allowed(src, WriteKind::ModelEdit, list).is_err());
+                assert!(hardware_write_allowed(src, WriteKind::ModelEdit, list).is_ok());
             }
             assert!(hardware_write_allowed(src, WriteKind::PresetRename, "").is_ok());
             assert!(hardware_write_allowed(src, WriteKind::Value, PRESET_COLOR).is_ok());
@@ -309,9 +352,10 @@ mod tests {
             for p in [
                 "root\\app\\router",
                 "root\\app\\preset",
-                "root\\settings\\input\\in1\\gain1",
-                "root\\settings\\input\\in1\\pad1",
                 "root\\settings\\input\\_connected1",
+                "root\\settings\\misc\\ctl3\\lnk1\\lnk",
+                "root\\settings\\misc\\ctl3\\_st",
+                "root\\settings\\misc\\factory",
                 "root\\sys\\key",
                 "root\\sys\\wifi\\state",
                 "root\\sys\\wifi",

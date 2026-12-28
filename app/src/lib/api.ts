@@ -581,9 +581,10 @@ export async function wifiState(): Promise<string> {
   return inTauri() ? invoke<string>("wifi_state") : demoWifi;
 }
 
-/** Set the pedal's lock password, or remove it (null); resolves to whether one is set. The value is never kept. */
-export async function setLockPassword(password: string | null): Promise<boolean> {
-  if (inTauri()) return invoke<boolean>("set_lock_password", { password });
+/** Set the pedal's lock password, or remove it (null); resolves to whether one is set. The value is never kept.
+ *  `development`: Development features are on, which the backend requires on a real pedal. */
+export async function setLockPassword(password: string | null, development = false): Promise<boolean> {
+  if (inTauri()) return invoke<boolean>("set_lock_password", { password, development });
   if (password !== null && (password.length < 1 || password.length > 63)) throw new Error("the pedal password must be 1 to 63 characters");
   return (demoLock = password !== null);
 }

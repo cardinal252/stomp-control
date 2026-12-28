@@ -83,14 +83,9 @@ describe("level matching", () => {
     expect(lv.progress).toBeNull();
   });
 
-  it("is refused on a pedal, with unsaved edits, and while editing is locked", async () => {
-    for (const s of ["usb", "ble", "wifi"]) expect(hardwareBlock(s, "levelMatch")).toMatch(/simulator only/);
+  it("is refused with unsaved edits and while editing is locked, and allowed on a pedal", async () => {
+    for (const s of ["usb", "ble", "wifi"]) expect(hardwareBlock(s, "levelMatch")).toBeNull();
     const select = vi.spyOn(api, "selectPreset"), write = vi.spyOn(api, "writeValue");
-    store.source = "usb";
-    await finish(lv.measure(names()));
-    await finish(lv.write([{ name: names()[0], from: 0, to: 3 }]));
-    expect(lv.error).toMatch(/simulator only/);
-    store.source = "sim";
     store.dirty = true;
     await finish(lv.measure(names()));
     expect(lv.error).toMatch(/Save or discard/);

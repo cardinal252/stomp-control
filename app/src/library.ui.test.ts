@@ -154,13 +154,13 @@ describe("Library sheet: snapshots", () => {
     expect(val("root\\app\\preset")).toBe("Brand new");
   });
 
-  it("explains why apply is unavailable on a pedal", async () => {
+  it("offers apply on a pedal", async () => {
     store.source = "usb";
     render(App);
     store.addToLibrary([store.currentSnapshot("X")!]);
     await fireEvent.click(screen.getByTestId("open-library"));
-    expect((screen.getByTestId("ls-apply") as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("ls-blocked").textContent).toMatch(/simulator only/);
+    expect((screen.getByTestId("ls-apply") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByTestId("ls-blocked")).toBeNull();
     store.source = "sim";
   });
 
@@ -263,13 +263,12 @@ describe("Preset list: import and export", () => {
     await waitFor(() => expect(store.writeError).toMatch(/notes\.json: .*not a preset snapshot/));
   });
 
-  it("is refused on a real pedal with the reason", async () => {
+  it("creates the preset on a real pedal too", async () => {
     store.source = "usb";
     render(App);
-    const snap = store.currentSnapshot("Nope")!;
+    const snap = store.currentSnapshot("From file")!;
     await fireEvent.change(screen.getByTestId("import-preset-file"), { target: { files: [file("p.json", JSON.stringify(snap))] } });
-    await waitFor(() => expect(store.notice).toMatch(/simulator only/));
-    expect(names()).not.toContain("Nope");
+    await waitFor(() => expect(names()).toContain("From file"));
     store.source = "sim";
   });
 });

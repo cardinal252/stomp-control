@@ -2,14 +2,14 @@
   import { onMount } from "svelte";
   import { store } from "../lib/store.svelte";
   import * as api from "../lib/api";
-  import { hardwareBlock, LOCK_PASSWORD } from "../lib/policy";
+  import { hardwareBlock } from "../lib/policy";
   import { t } from "../lib/i18n.svelte";
 
   let password = $state("");
   let repeat = $state("");
   /** The pedal's lock state from the token line; null until read. "locked" means this app cannot change it. */
   let lockState = $state<api.LockState | null>(null);
-  /** Whether a password is set from the password read (demo and simulator, where there is no token line). */
+  /** Whether the pedal holds a password. */
   let hasPwd = $state<boolean | null>(null);
   let confirming = $state(false);
   let busy = $state(false);
@@ -18,16 +18,16 @@
   /** This session has proved the password this connection (set by a successful unlock). */
   let authed = $state(false);
   let unlockPw = $state("");
-  /** Setting or removing the password: simulator only. */
-  const blocked = $derived(hardwareBlock(store.source, "value", LOCK_PASSWORD));
+  /** Setting or removing the password: not over Bluetooth. On a real pedal this card shows only with Development features on. */
+  const blocked = $derived(hardwareBlock(store.source, "lockPassword"));
   /** Unlocking a locked pedal: allowed on hardware (a login, not a write). */
   const unlockBlocked = $derived(hardwareBlock(store.source, "unlock"));
   /** A password is set and this session has not authenticated, so nothing here can be changed yet. */
   const lockedOut = $derived(lockState === "locked" && !authed);
   /** Locked, and this app may prove the password on this connection. */
   const canUnlock = $derived(lockedOut && unlockBlocked === null);
-  /** A password is set: the token line when it is known, otherwise the password read. */
-  const isSet = $derived(lockState === "locked" ? true : lockState === "unlocked" ? false : hasPwd);
+  /** A password is set. "unlocked" does not mean there is none: this connection may have proved it. */
+  const isSet = $derived(lockState === "locked" ? true : hasPwd);
   const ready = $derived(lockState !== null && (lockState !== "unknown" || hasPwd !== null));
   const off = $derived(busy || blocked !== null || !ready || lockedOut);
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -68,7 +68,9 @@
     if (next !== null && next !== repeat) { error = t("chrome.lock.mismatch"); return; }
     busy = true;
     try {
-      hasPwd = await api.setLockPassword(next);
+      hasPwd = await api.setLockPassword(next, store.devMode);
+      authed = hasPwd; // the backend proved the new password, so this connection stays unlocked
+      lockState = await api.pedalLockState();
       password = repeat = "";
       confirming = false;
       result = t(next === null ? "chrome.lock.removed" : "chrome.lock.saved");

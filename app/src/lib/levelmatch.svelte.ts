@@ -1,5 +1,5 @@
 // Preset level matching: selects each chosen preset, listens to the output meters while the same thing is played, then
-// writes the presets' own Level and saves them. Simulator only until it has been tried on a pedal (docs/write-policy.md).
+// writes the presets' own Level and saves them. Allowed on a pedal but not yet tried on one (docs/write-policy.md).
 import * as api from "./api";
 import { currentPreset, type Tree } from "./model";
 import { hardwareBlock } from "./policy";

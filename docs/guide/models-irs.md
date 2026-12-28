@@ -10,7 +10,7 @@ Open the **Library** (the books icon; on a phone, in the menu at the top right).
 
 ![Library > Captures and IRs: your files on the left, the pedal's amp captures on the right](../screenshots/models-library.png)
 
-The buttons above the lists choose **Amp captures**, **Drive captures** or **IRs**, each with how many slots the pedal has used. On firmware 2.5.3 the pedal's parametric amps, parametric drives and VxAmp models have buttons too: you can see and choose them, but the app has no files for them, and changing those lists is refused on a real pedal. The filter box searches both sides by name, and your files by tag and note as well.
+The buttons above the lists choose **Amp captures**, **Drive captures** or **IRs**, each with how many slots the pedal has used. On firmware 2.5.3 the pedal's parametric amps, parametric drives and VxAmp models have buttons too: you can see and choose them, but the app has no files for them, and renaming, deleting or reordering in those lists has not been tried on a real pedal. The filter box searches both sides by name, and your files by tag and note as well.
 
 On a phone, **On the pedal** and **My library** are two tabs, and the "…" on a row opens its tools. Reordering needs a larger screen.
 

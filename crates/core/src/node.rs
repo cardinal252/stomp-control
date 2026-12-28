@@ -325,6 +325,22 @@ impl Tree {
         }
     }
 
+    /// False for a global controller setting whose controller reports a source that is not one of its options: it was
+    /// never set up and holds leftover memory, which must not be written over (`Client::assign_controller` refuses it
+    /// too).
+    fn controller_is_set_up(&self, path: &str) -> bool {
+        if !crate::policy::is_global_controller_setting(path) {
+            return true;
+        }
+        let src = path
+            .rsplit_once(SEP)
+            .and_then(|(ctl, _)| self.get(&format!("{ctl}{SEP}src")));
+        src.is_some_and(|n| {
+            matches!(&n.kind, Kind::Enum { options, .. }
+                if n.value.as_str().is_some_and(|v| options.iter().any(|o| o == v)))
+        })
+    }
+
     /// Check that writing `value` to `path` is allowed, and return the normalised value
     /// to send (floats become JSON numbers). This is the single safety gate for every
     /// write path (simulator, CLI, desktop app). It never allows: unknown or read-only
@@ -341,6 +357,9 @@ impl Tree {
             .ok_or_else(|| Error::NotFound(path.to_string()))?;
         if node.is_read_only() {
             return reject("read-only");
+        }
+        if !self.controller_is_set_up(path) {
+            return reject("this controller has not been set up, set it up in VoidX first");
         }
         match &node.kind {
             Kind::Float { min, max, .. } => {
@@ -475,6 +494,27 @@ mod tests {
             t.validate_write(GATE, &json!(format!("{mid}"))).unwrap(),
             json!(mid)
         );
+    }
+
+    #[test]
+    fn a_controller_that_was_never_set_up_is_not_written() {
+        let t = tree();
+        let (ok, stale) = ("root\\settings\\misc\\ctl3", "root\\settings\\misc\\ctl4");
+        assert!(t
+            .validate_write(&format!("{ok}\\src"), &json!("Ctrl"))
+            .is_ok());
+        assert!(t
+            .validate_write(&format!("{ok}\\opt1_address"), &json!(40))
+            .is_ok());
+        for (leaf, v) in [
+            ("src", json!("MIDI CC")),
+            ("lrn", json!("ON")),
+            ("opt1_address", json!(40)),
+        ] {
+            assert!(is_rejected(
+                t.validate_write(&format!("{stale}\\{leaf}"), &v)
+            ));
+        }
     }
 
     #[test]

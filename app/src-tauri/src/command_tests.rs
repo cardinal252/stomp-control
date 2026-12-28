@@ -151,9 +151,9 @@ fn the_device_commands_reach_the_session() {
     assert!(run(wifi_state(None, h())).is_ok());
     assert!(run(wifi_network(None, h())).is_ok());
     assert!(!run(has_lock_password(None, h())).unwrap());
-    assert!(run(set_lock_password(Some("throwaway".into()), None, h())).unwrap());
+    assert!(run(set_lock_password(Some("throwaway".into()), None, None, h())).unwrap());
     assert!(run(has_lock_password(None, h())).unwrap());
-    assert!(!run(set_lock_password(None, None, h())).unwrap());
+    assert!(!run(set_lock_password(None, None, None, h())).unwrap());
     assert_eq!(run(pedal_lock_state(None, h())).unwrap(), "unknown");
 
     // the lock turns every editing command off, and disconnecting drops the session

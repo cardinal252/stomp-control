@@ -167,7 +167,7 @@ export const esChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.mismatch": "Las dos contraseñas no coinciden. No se ha enviado nada.",
   "chrome.lock.saved": "La contraseña del pedal está definida.",
   "chrome.lock.removed": "Se ha quitado la contraseña del pedal.",
-  "chrome.lock.note": "Por ahora, definir, cambiar y quitar la contraseña solo funciona en la demo y el simulador. Esta app no guarda ni muestra la contraseña.",
+  "chrome.lock.note": "Definir, cambiar y quitar la contraseña aún no se ha probado en un pedal real. Esta app no guarda ni muestra la contraseña: anótala.",
   "chrome.dock.resize": "Cambiar el tamaño del editor",
   "chrome.dock.restore": "Restaurar el tamaño del editor",
   "chrome.dock.expand": "Ampliar el editor",

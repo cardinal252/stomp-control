@@ -951,10 +951,6 @@ export class AppStore {
     });
     if (ok && path) {
       this.selected = path;
-      if (entry.simOnly && this.source !== "sim") {
-        this.notice = t("editor.msg.simOnlyOnOff", { label: entry.label });
-        return ok;
-      }
       for (const [rel, v] of entry.sets ?? []) this.setValue(`${path}\\${rel}`, v);
     }
     return ok;

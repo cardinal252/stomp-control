@@ -167,7 +167,7 @@ export const deChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.mismatch": "Die beiden Passwörter stimmen nicht überein. Es wurde nichts gesendet.",
   "chrome.lock.saved": "Das Pedal-Passwort ist gesetzt.",
   "chrome.lock.removed": "Das Pedal-Passwort ist entfernt.",
-  "chrome.lock.note": "Festlegen, Ändern und Entfernen des Passworts gehen vorerst nur in Demo und Simulator. Die App speichert oder zeigt das Passwort nicht.",
+  "chrome.lock.note": "Festlegen, Ändern und Entfernen des Passworts wurden noch nicht an einem echten Pedal ausprobiert. Die App speichert oder zeigt das Passwort nicht: Notiere es dir.",
   "chrome.dock.resize": "Editor-Größe ändern",
   "chrome.dock.restore": "Editor-Größe zurücksetzen",
   "chrome.dock.expand": "Editor vergrößern",

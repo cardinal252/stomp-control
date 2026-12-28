@@ -103,12 +103,8 @@ describe("applying a snapshot", () => {
     expect(store.notice).toBe("Applying “S” stopped early; undo puts back what was changed.");
     expect(store.dirty).toBe(true);
   });
-  it("is refused on a pedal until it has been tried there, and when locked, and while busy", async () => {
+  it("is refused when locked and while busy", async () => {
     const snap = captureSnapshot(store.tree!, { name: "S", firmware: "x" });
-    (store as unknown as { source: string }).source = "usb";
-    expect(await store.applySnapshot(snap)).toBe(false);
-    expect(store.notice).toMatch(/simulator only/);
-    (store as unknown as { source: string }).source = "sim";
     store.setEditing(false);
     expect(await store.applySnapshot(snap)).toBe(false);
   });
@@ -116,10 +112,7 @@ describe("applying a snapshot", () => {
 
 describe("creating a preset from a snapshot", () => {
   const snapOf = (name: string) => captureSnapshot(store.tree!, { name, firmware: "x" });
-  it("refuses on a pedal and with editing locked", async () => {
-    (store as unknown as { source: string }).source = "usb";
-    expect(await store.importAsNew(snapOf("N"))).toBe(false);
-    (store as unknown as { source: string }).source = "sim";
+  it("refuses with editing locked", async () => {
     store.setEditing(false);
     expect(await store.importAsNew(snapOf("N"))).toBe(false);
     store.setEditing(true);

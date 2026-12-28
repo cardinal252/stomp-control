@@ -564,12 +564,15 @@ describe("adding blocks", () => {
     await tick(100);
     expect(val("root\\app\\pitch\\v2folder\\on_off")).toBe("OFF");
   });
-  it("on hardware, notes that folder switching is simulator-only", async () => {
+  it("on hardware, also writes the settings that make it that effect", async () => {
     await connectAs("usb");
     vi.spyOn(api, "setChain").mockImplementation(async (v) => [{ path: ROUTER, value: v }]);
     await store.removeBlock(1);
-    expect(await store.addBlock(1, entry("Virtual Capo"))).toBe(true);
-    expect(store.notice).toMatch(/only done in the simulator/);
+    const write = vi.spyOn(api, "writeValue");
+    const e = entry("Virtual Capo");
+    expect(await store.addBlock(1, e)).toBe(true);
+    await tick(500);
+    for (const [leaf, v] of e.sets!) expect(write.mock.calls.some(([p, x]) => p.endsWith(`\\${leaf}`) && x === v), leaf).toBe(true);
   });
   it("replaces a block in one write, and refuses a locked slot", async () => {
     expect(await store.addBlock(FIXED, free(), undefined, true)).toBe(false);
@@ -767,8 +770,19 @@ describe("parameter writes", () => {
   it("blocks writes the pedal may not take, with the reason", async () => {
     await connectAs("usb");
     const spy = vi.spyOn(api, "writeValue");
-    store.setValue("root\\settings\\misc\\lift", "ON");
+    store.setValue("root\\settings\\misc\\ctl3\\lnk1\\max", 50);
     expect(store.notice).toMatch(/simulator only/);
+    expect(spy).not.toHaveBeenCalled();
+  });
+  it("writes the pedal's own settings, but not a controller that was never set up", async () => {
+    await connectAs("usb");
+    const spy = vi.spyOn(api, "writeValue");
+    store.setValue("root\\settings\\misc\\lift", "ON");
+    await tick(500);
+    expect(spy.mock.calls.some(([p, v]) => p === "root\\settings\\misc\\lift" && v === "ON")).toBe(true);
+    spy.mockClear();
+    store.setValue("root\\settings\\misc\\ctl4\\src", "MIDI CC");
+    expect(store.writeError).toContain("has not been set up");
     expect(spy).not.toHaveBeenCalled();
   });
   it("reports non-Error write failures", async () => {

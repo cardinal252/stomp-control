@@ -38,7 +38,7 @@ fn usage() -> ! {
          send-ir FILE NAME SLOT    put a 48 kHz mono .wav in the EMPTY IR slot SLOT (from 0) under NAME\n  \
          send-model amp|drive FILE...\n                            send each .nam to the next EMPTY slot of the amp or drive list, named after the file, and read the list back each time\n  \
          pull-model amp|drive SLOT [FILE]\n                            copy the model in SLOT off the pedal to FILE (default: its name + .nam); reads only\n  \
-         rename-model amp|drive|ir SLOT NAME / delete-model amp|drive|ir SLOT / move-model amp|drive|ir FROM TO\n                            change a model or IR already on the pedal; the lists pamp, pdrive (Parametric NAM) and vxamp work too,\n                            but are untried on a pedal and need --experimental\n  \
+         rename-model amp|drive|ir SLOT NAME / delete-model amp|drive|ir SLOT / move-model amp|drive|ir FROM TO\n                            change a model or IR already on the pedal; the lists pamp, pdrive (Parametric NAM) and vxamp work too,\n                            but are untried on a pedal\n  \
          rename-model-long amp|drive|ir SLOT NAME\n                            EXPERIMENTAL: as rename-model but allows a name up to 127 characters, to find the pedal's limit (needs --experimental too)\n  \
          select-model PATH NAME [keep]\n                            choose the model NAME at the plist PATH, read it back, then restore the original (or leave it with keep)\n  \
          headphones-test           set the headphones option to the other one, read it back, restore it\n  \

@@ -61,11 +61,22 @@ and the factory reset stay hidden: if those two show with Development features o
 
 ## Hidden or refused on hardware (Settings > About > Development features off)
 - [ ] No Live knob assignment and no factory reset in Settings
-- [ ] Shown but refused with a reason on a pedal: the MIDI test (Send), editing a CC number, the Chain page's Clear chain and Load default (they do nothing in the simulator either). Nothing changes on the pedal when you try them
+- [ ] Shown but refused with a reason on a pedal: the MIDI test (Send), the Chain page's Clear chain and Load default (they do nothing in the simulator either). Nothing changes on the pedal when you try them
 - [ ] The amp/drive/IR model picker opens and a choice is written (model select is confirmed over USB)
 - [ ] On a throwaway preset: save a delay as an effect template, change its values, recall the template onto Delay and Delay 2 and check the values came back; place one from Add effect into an empty slot, save, reselect the preset and check it held
 - [ ] Turning Development features on shows the hidden ones (knob assignment, factory reset, whole-setup backup, firmware card); they are unconfirmed: do not use them on a pedal you care about
-- [ ] **Unlock a locked pedal** (Development features on; USB or Wi-Fi — Bluetooth cannot, no challenge), new in 1.0.3 and not yet confirmed: with VoidX set a throwaway password and lock the pedal; our Device card shows it locked — enter the password and unlock; confirm the pedal is usable (read a value, make one allowed edit); with VoidX remove the password. Setting, changing or removing the password in our app stays refused on a real pedal. If unlock fails, revert `WriteKind::Unlock` to `refuse(...)` in `policy.rs` and the `"unlock"` early return in `policy.ts` (see [write-policy.md](write-policy.md))
+- [ ] **Unlock a locked pedal** (Development features on; USB or Wi-Fi — Bluetooth cannot, no challenge), new in 1.0.3 and not yet confirmed: with VoidX set a throwaway password and lock the pedal; our Device card shows it locked — enter the password and unlock; confirm the pedal is usable (read a value, make one allowed edit); with VoidX remove the password. If unlock fails, revert `WriteKind::Unlock` to `refuse(...)` in `policy.rs` and the `"unlock"` early return in `policy.ts` (see [write-policy.md](write-policy.md))
+
+## Enabled ahead of a test (new since 1.0.7; none tried on a pedal)
+Back up the whole pedal first, use a throwaway preset, and note each result in [write-policy.md](write-policy.md#enabled-ahead-of-a-controlled-test-2026-12-28).
+- [ ] Apply a snapshot to a throwaway preset, save, reselect: the comparison shows no differences and it sounds right. Create a preset from a snapshot, and import a preset file: each lands in the first empty slot, other presets unchanged
+- [ ] Add Volume, Wah, Virtual Capo and Dual Detune: each does what its name says, also after saving and reselecting
+- [ ] Settings: ground lift, encoder direction, MIDI address and expression pedal calibration each take a change and still hold it after reconnecting. Put each back
+- [ ] Settings > Controllers: change a set-up controller's source, learn and address and put them back; one that was never set up is refused
+- [ ] Firmware 2.5.3, with something in the list: rename, move and delete a parametric amp, a parametric drive and a VxAmp model; the other slots do not change
+- [ ] AMP Station: each input's gain and pad in the Input panel
+- [ ] Library > Levels (Development features on): first check by hand that moving Level by 6 dB moves OUT by 6 dB; then run it on two throwaway presets, and **Put the old levels back**
+- [ ] Pedal password (Development features on, USB, VoidX at hand): with the switch off the card is hidden; set a throwaway password: the card says Set and an edit still works; reconnect and unlock; change it; remove it; VoidX asks for none. Over Bluetooth the card refuses, with a reason
 
 ## Input panel and MIDI bridge Toggle (new since 1.0.7, unverified on a pedal from the app)
 - [ ] PRO: change each input's gain in the Input panel (the IN tile) and in Settings; the sound follows, the other input does not move, and the value is still there after reconnecting. Put it back. Repeat over Wi-Fi and Bluetooth

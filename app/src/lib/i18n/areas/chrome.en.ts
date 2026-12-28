@@ -166,7 +166,7 @@ export const enChrome = {
   "chrome.lock.mismatch": "The two passwords do not match. Nothing was sent.",
   "chrome.lock.saved": "The pedal password is set.",
   "chrome.lock.removed": "The pedal password is removed.",
-  "chrome.lock.note": "Setting, changing and removing the password work only in the demo and simulator for now. The password is not saved or shown by this app.",
+  "chrome.lock.note": "Setting, changing and removing the password have not been tried on a real pedal yet. The password is not saved or shown by this app: keep a note of it.",
   "chrome.dock.resize": "Resize the editor",
   "chrome.dock.restore": "Restore editor size",
   "chrome.dock.expand": "Expand editor",

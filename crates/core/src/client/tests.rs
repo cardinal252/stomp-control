@@ -1226,12 +1226,37 @@ fn a_locked_simulator_is_unlocked_with_the_password_then_operated() {
         .write_unchecked("root\\app\\gate\\on_off", &serde_json::json!("ON"))
         .is_ok());
 
-    // Set one; a fresh (unauthenticated) session now sees the pedal as locked.
+    // Setting one proves it at once, so this connection stays usable; changing it does too.
+    c.set_lock_password("first one").unwrap();
+    assert!(c.is_authenticated());
     c.set_lock_password("green room").unwrap();
+    assert!(c.is_authenticated());
+    assert!(c
+        .write_unchecked("root\\app\\gate\\on_off", &serde_json::json!("ON"))
+        .is_ok());
+
+    // A fresh (unauthenticated) session sees the pedal as locked.
+    let held = c
+        .into_inner()
+        .tree()
+        .iter()
+        .map(|n| n.to_line())
+        .collect::<Vec<_>>()
+        .join("\r\n");
+    let mut c = Client::new(
+        SimDevice::from_browse(&held)
+            .unwrap()
+            .with_lock_enforcement(),
+    );
     assert_eq!(c.pedal_lock_state().unwrap(), LockState::Locked);
     assert!(!c.is_authenticated());
-    // Reads still answer, but the password reads back empty and writes are refused.
-    assert!(!c.has_lock_password().unwrap());
+    // Nothing can be set or removed from it, and it says so.
+    assert!(c.set_lock_password("other").is_err());
+    assert!(c.clear_lock_password().is_err());
+    assert!(!c.is_authenticated());
+    // Reads still answer and the token line tells that a password is set, though it reads back empty; writes are refused.
+    assert_eq!(c.read_value(LOCK_PASSWORD).unwrap(), serde_json::json!(""));
+    assert!(c.has_lock_password().unwrap());
     assert!(c
         .write_unchecked("root\\app\\gate\\on_off", &serde_json::json!("OFF"))
         .is_err());
