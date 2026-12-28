@@ -68,6 +68,21 @@ describe("level matching", () => {
     expect(lv.takes.map((x) => x.level)).toEqual(before);
   });
 
+  it("keeps what was not put back when putting back is interrupted, so it can be finished", async () => {
+    await measured();
+    const plan = planned();
+    expect(plan).toHaveLength(2);
+    await finish(lv.write(plan));
+    const real = api.savePreset;
+    let calls = 0;
+    const save = vi.spyOn(api, "savePreset").mockImplementation(async () => { if (++calls === 2) throw new Error("link lost"); });
+    await finish(lv.putBack());
+    expect(lv.error).toMatch(/link lost/);
+    expect(lv.written).toEqual([plan[1]]);
+    save.mockImplementation(real);
+    expect(lv.progress).toBeNull();
+  });
+
   it("is refused on a pedal, with unsaved edits, and while editing is locked", async () => {
     for (const s of ["usb", "ble", "wifi"]) expect(hardwareBlock(s, "levelMatch")).toMatch(/simulator only/);
     const select = vi.spyOn(api, "selectPreset"), write = vi.spyOn(api, "writeValue");
