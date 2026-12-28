@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import fx from "../public/tree.json";
 import ampRaw from "../../tests/fixtures/amp_station_tree.txt?raw";
 import App from "./App.svelte";
+import InputPanel from "./components/InputPanel.svelte";
 import { store } from "./lib/store.svelte";
 import { INPUT, afterGain, inputChannels } from "./lib/inputs";
 import { MeterState, meters } from "./lib/meters.svelte";
@@ -69,6 +70,20 @@ describe("input panel", () => {
     expect(inputChannels(new Tree(nodes)).map((c) => [c.gain?.path, c.pad?.path, c.connected])).toEqual([
       [`${INPUT}\\in1\\gain1`, `${INPUT}\\in1\\pad1`, null], [`${INPUT}\\in2\\gain2`, `${INPUT}\\in2\\pad2`, null],
     ]);
+  });
+  it("shows a pad beside each gain on an AMP Station, and says whether each jack is in use", async () => {
+    const nodes: RawNode[] = ampRaw.split(/\r?\n/).filter(Boolean).map((l) => { const i = l.indexOf(":{"); return { path: l.slice(0, i), meta: JSON.parse(l.slice(i + 1)) }; });
+    const pads = inputChannels(new Tree(nodes)).map((c) => c.pad!.path);
+    const jack = (n: number, value: string): RawNode => ({ path: `${INPUT}\\_connected${n}`, meta: { desc: "Connected", value, type: "enum", def: "NO", options: ["NO", "YES"] } });
+    await store.connect("sim");
+    store.tree = new Tree([...nodes, jack(1, "YES"), jack(2, "NO")]);
+    render(InputPanel);
+    const one = screen.getByTestId("input-1"), two = screen.getByTestId("input-2");
+    expect(within(one).getAllByTestId("param").map((p) => p.dataset.path)).toContain(pads[0]);
+    expect(within(two).getAllByTestId("param").map((p) => p.dataset.path)).toContain(pads[1]);
+    expect(one.querySelector(".jack i")!.classList.contains("on")).toBe(true);
+    expect(two.querySelector(".jack i")!.classList.contains("on")).toBe(false);
+    expect(one.querySelector(".jack")!.textContent).not.toBe(two.querySelector(".jack")!.textContent);
   });
   it("the meters keep running until the last view showing them closes", () => {
     const m = new MeterState();

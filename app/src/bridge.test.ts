@@ -113,6 +113,9 @@ describe("in the desktop app", () => {
     expect(box()!.checked).toBe(false);
     await fireEvent.click(box()!);
     expect(saved()).toMatchObject({ toggle: true, min: 20, max: 80 });
+    await fireEvent.click(box()!); // and off again: nothing is left in the saved rule
+    expect(saved().toggle).toBeUndefined();
+    await fireEvent.click(box()!);
     await fireEvent.change(screen.getByTestId("bridge-kind"), { target: { value: "note" } });
     expect(box()!.checked).toBe(true);
     await fireEvent.change(screen.getByTestId("bridge-kind"), { target: { value: "pitchbend" } });
