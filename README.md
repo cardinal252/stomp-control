@@ -7,7 +7,7 @@
 [![Rust line coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/cardinal252/stomp-control/badges/rust-lines.json)](https://github.com/cardinal252/stomp-control/actions/workflows/coverage.yml)
 
 An open, cross-platform, unofficial companion app for the StompStation PRO pedal (an alternative to VoidX-Control).
-Targets: macOS, Windows, Linux, iPad and Android (see [platform status](docs/guide/limits.md#platforms)). See [PLAN.md](PLAN.md) for the roadmap and
+Targets: macOS, Windows, Linux, iPhone, iPad and Android (see [platform status](docs/guide/limits.md#platforms)). See [PLAN.md](PLAN.md) for the original plan and
 [docs/protocol.md](docs/protocol.md) for the wire protocol (most of it checked on a real pedal; what is not is marked there).
 
 ## Install
@@ -22,8 +22,10 @@ and pick the file for your system:
 | Linux (Debian/Ubuntu) | `…_amd64.deb` or `…_arm64.deb` |
 | Linux (Fedora/RHEL) | `….x86_64.rpm` or `….aarch64.rpm` |
 | Linux (any distro) | `…_amd64.AppImage` or `…_aarch64.AppImage`: `chmod +x` it and run it |
+| Android | `…-android.apk`: allow installs from your browser or file manager when Android asks |
+| iPhone and iPad (iOS 15 or later) | From the [App Store](https://apps.apple.com/app/stomp-control/id6843680537), free; it can be a version or two behind |
 
-Releases are currently marked pre-release, and the builds may not be code-signed. If macOS says the app can't be
+The desktop builds may not be code-signed. If macOS says the app can't be
 opened, right-click it and choose **Open**; on Windows, choose **More info → Run anyway** in SmartScreen.
 
 ## Connect your pedal
@@ -38,7 +40,7 @@ opened, right-click it and choose **Open**; on Windows, choose **More info → R
 
 ![Connect screen: USB, Bluetooth, Wi-Fi or the demo](docs/screenshots/connect.png)
 
-This is the browser build, which only offers the demo; the desktop and iPad apps enable USB, Bluetooth and Wi-Fi and list any pedal they find.
+This is the browser build, which only offers the demo; the desktop apps enable USB, Bluetooth and Wi-Fi, the iPhone, iPad and Android apps Bluetooth and Wi-Fi, and all of them list any pedal they find.
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
@@ -161,17 +163,17 @@ First App Store release (iPhone and iPad, free).
 - **Header fits between 1200 and 1359 px:** the master cluster and level meters show from 1360 px; below that the bottom bar carries volume and tempo.
 - **Firmware install (Development features, simulator only):** refused on a real pedal until it has been tried on one.
 
-## New in 0.9.6
-
-- **The app follows the pedal again.** The level meters were taking changes made on the pedal before the app could see them, so a knob could show late or stay on an old value. Checked on a real pedal over USB (volume, block on/off and other parameters); Bluetooth and Wi-Fi not tried.
-- **Backups mute the pedal** while they step through the presets and put the volume back afterwards ([presets and Library](docs/guide/presets-library.md)). Being tried on a real pedal by a community tester; unconfirmed until they report.
-
 ## New in 0.9.7
 
 - **Captures and IRs manager** ([guide](docs/guide/models-irs.md)): add `.nam`, `.wav` and zip files (zips inside zips too) to library folders, tick several and send them at once, give each file its own name, tags and note in an info panel. On the pedal list, drag to reorder, rename, delete, and copy amp or drive captures back into the library. Confirmed on a real pedal over USB (amp, drive and IR lists); not tried over Wi-Fi or Bluetooth, on Windows, Linux, iPad or Android.
 - **IR upload fixed for current firmware** (the pedal asks for 1024-byte pieces).
 - **Unit report** ([Settings > About](docs/guide/settings-midi.md#about-updates-and-diagnostics)): save or copy a text file describing the connected unit (name, firmware, node tree, nodes the app expects but the unit lacks) with an optional note, for bug reports. Contains no licence key, passwords or Wi-Fi details.
 - **Firmware check for the Core**: a connected Core is compared with the vendor's Core page. Read only; the app installs no firmware.
+
+## New in 0.9.6
+
+- **The app follows the pedal again.** The level meters were taking changes made on the pedal before the app could see them, so a knob could show late or stay on an old value. Checked on a real pedal over USB (volume, block on/off and other parameters); Bluetooth and Wi-Fi not tried.
+- **Backups mute the pedal** while they step through the presets and put the volume back afterwards ([presets and Library](docs/guide/presets-library.md)). Being tried on a real pedal by a community tester; unconfirmed until they report.
 
 ## New in 0.9.5
 
@@ -269,11 +271,11 @@ Read it online at **[cardinal252.github.io/stomp-control](https://cardinal252.gi
 
 | Guide | What is in it |
 |---|---|
-| [Editing](docs/guide/editing.md) | Chain, dials, sliders and faceplates, Faces view, Dual Amp, Master and Global EQ, parallel routing |
-| [Presets, undo and the Library](docs/guide/presets-library.md) | Save as, delete, reorder, export; undo and A/B; snapshots, backup, setlists |
+| [Editing](docs/guide/editing.md) | Chain, input gains, dials, sliders and faceplates, Faces view, Dual Amp, Master and Global EQ, parallel routing |
+| [Presets, undo and the Library](docs/guide/presets-library.md) | Rename, recolour, save as, delete, reorder, export; undo and A/B; snapshots, backup, setlists, preset levels |
 | [Live mode and the tuner](docs/guide/live-and-tuner.md) | The stage view, setlists and notes, the tuner |
 | [Settings and MIDI](docs/guide/settings-midi.md) | Global settings, theme, assigning a CC, the live MIDI bridge |
-| [Captures and IRs (TONE3000)](docs/guide/models-irs.md) | Download captures and IRs, send an IR to the pedal |
+| [Captures and IRs (TONE3000)](docs/guide/models-irs.md) | Your capture and IR library, TONE3000, sending and managing files on the pedal |
 | [Keyboard shortcuts](docs/guide/shortcuts.md) | Every key in one table |
 | [Known limits](docs/guide/limits.md) | What has been tried on a real pedal, what is demo only, platform status |
 | [Troubleshooting](docs/guide/troubleshooting.md) | Connection problems, locked editing, unsigned builds |

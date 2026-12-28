@@ -13,6 +13,9 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 | Save the current preset | Tried over USB (2026-12-05); confirmed on a real pedal by the maintainer (2026-12-17). |
 | Save as, new preset, reorder, delete | Tried over USB; saving presets confirmed by the maintainer (2026-12-17). |
 | Rename a preset; change its LED colour | Tried over USB (2026-12-28) on a throwaway preset with the command-line tool. Not tried from the app's own screens, over Wi-Fi or Bluetooth, and the LED itself has not been checked by eye. |
+| The PRO's two input gains | Tried over USB (2026-12-28) with the command-line tool. Not tried from the app's own screens, over Wi-Fi or Bluetooth. An AMP Station's gains and pads are refused. |
+| Headphone mode (Stereo or Mono / L) | Tried over USB (2026-12-08). What Mono / L sounds like has not been checked. |
+| Unlocking a pedal that has a password | Allowed over USB and Wi-Fi ahead of its test; not yet confirmed on a real pedal. |
 | Parallel routing | Allowed, and reasonably well tested on a real pedal (reported 2026-12-17). |
 | Connecting over Wi-Fi | Works on a real pedal (reported 2026-12-17). |
 | Wi-Fi join (Settings > Device) | The app's own join was tried on a pedal (2026-12-05) and the user reported it worked. Only the `DISCONNECTED` and `CONNECTED` states are known. |
@@ -29,12 +32,15 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 - Applying a snapshot, creating a preset from one, and importing a preset file.
 - Evening out preset levels (Library > Levels).
 - Renaming, deleting and reordering parametric amps, parametric drives and VxAmp models (firmware 2.5.3). They are listed, but no file can be sent to those lists or copied off them.
-- The whole-setup backup and restore (behind Development features).
-- The pedal password (Settings > Device): on a real pedal the app can now unlock a locked pedal (over USB or Wi-Fi; Bluetooth does not report the needed challenge), enabled ahead of a controlled hardware test. Setting, changing and removing a password stay refused on a real pedal (simulator and demo only) until their own test.
+- Every other pedal setting under Settings: ground lift, encoder direction, the controllers' own rows and expression pedal calibration, the MIDI address and the tuner's level.
+- Installing firmware from a file (behind Development features).
+- Setting, changing or removing the pedal password.
 - Editing the CC and program numbers on Settings > MIDI (editable on screen; the app refuses the writes on a real pedal).
 - The MIDI test message (visible; sending is refused on a real pedal), the Settings > Chain actions (clear chain, load default: they only say "Not enabled yet." for now), assigning the Live knobs and the factory reset. **Development features** in Settings > About shows the last two on a real pedal's screen, but the pedal's own protections still refuse them.
 
 ## Not yet tried on a real pedal
+
+New since 1.0.7 (in the next release): the Input panel, the MIDI bridge's **Toggle** and percentages that follow the knob's curve. Tried in the demo and automated tests only; the input gains behind the panel were written to a pedal over USB. An input meter that reads before the gain was checked on a PRO, not on an AMP Station.
 
 New in 1.0.7: Library > Presets and the rename and colour controls have been tried in a desktop browser with the demo only; the writes behind them were tried on a pedal over USB. The parametric and VxAmp lists were empty on that pedal, so they have been seen filled in the simulator only.
 
@@ -44,7 +50,25 @@ New in 1.0.5: the Faces view's zoom fix for iPad has been checked in Safari on a
 
 New in 1.0.4: Live's Stomp view (with block taps and **Choose**), press and hold to type a value, and the grid's click and double-click have been tried in desktop browsers with the demo only, not on a real pedal, an iPad or an Android device. They send only writes the app already made: a block's on/off and parameter values.
 
-Parametric NAM (firmware 2.5.3): the Type switch and its model picker are offered, but the twelve parameters are not shown, since no Parametric NAM model has been seen on a pedal; "Used by N presets" and the missing-capture warning were read from a real PRO but renaming or deleting with them shown was not tried; Several pedals at once (the pedals menu, MIDI bridge rules per pedal and rig setlists: simulated pedals on macOS only); The longer network scan on the start screen (up to 9 seconds with nothing on USB) and its diagnostics counts; the remembered Wi-Fi address and the sweep of the local network; the shorter network scan after a unit without Wi-Fi and the USB port list in diagnostics (neither tried with a Core or AMP Station, nor on Windows or Linux); unit nicknames; undo, redo and A/B; recalling and placing effect templates (templates are kept in the app only; recalling one writes ordinary effect values, which a pedal accepts); the whole-pedal backup (**Back up whole pedal…**) and the whole-setup bundle; Dual Amp controls; the Global EQ band resets; the MIDI bridge's tuner rule and listening on several inputs with two physical controllers; in-app updates (none has been installed end to end yet); connection diagnostics; firmware 2.5.3 pedals (the read-reply fix is tested over USB only; Wi-Fi and Bluetooth are not); the interface translations (machine-made drafts, not reviewed by native speakers); PDFs on setlist songs on iPad and Android; a real TONE3000 sign-in and downloads; the Library's Save dialog on Windows and Linux; saving on iPad and Android; the backup's mute (the global volume goes to minimum and back while it runs), the level meters (which meter node is which channel, units and read cost), the preset summary's LED colour read, the Bluetooth signal values on the connect screen, and the firmware check against a real pedal.
+From earlier versions:
+
+- **Parametric NAM** (firmware 2.5.3): the Type switch and its model picker are offered, but the twelve parameters are not shown, since no Parametric NAM model has been seen on a pedal.
+- **"Used by N presets"** and the missing-capture warning were read from a real PRO, but renaming or deleting with them shown was not tried.
+- **Several pedals at once**: the pedals menu, MIDI bridge rules per pedal and rig setlists have been tried with simulated pedals on macOS only.
+- **Finding a pedal over Wi-Fi from the start screen**: the longer scan (up to 9 seconds with nothing on USB) and its diagnostics counts, the remembered address, the sweep of the local network, and the shorter scan after a unit without Wi-Fi. The USB port list in diagnostics has not been tried with a Core or AMP Station, nor on Windows or Linux.
+- **Unit nicknames.**
+- **Undo, redo and A/B**, and recalling or placing effect templates (recalling one writes ordinary effect values, which a pedal accepts).
+- **Backups**: the whole-pedal backup (**Back up whole pedal…**), its mute (the global volume goes to minimum and back while it runs) and the whole-setup bundle.
+- **Dual Amp controls** and the Global EQ band resets.
+- **The MIDI bridge's** tuner rule, setlist and screen actions, and listening to two physical controllers at once.
+- **In-app updates**: none has been seen to install end to end yet.
+- **Connection diagnostics.**
+- **Firmware 2.5.3 over Wi-Fi and Bluetooth** (reading its replies is tested over USB only).
+- **The interface translations**: machine-made drafts, not reviewed by native speakers.
+- **Setlist PDFs** on iPad and Android.
+- **A real TONE3000 sign-in** and downloads.
+- **Saving files** on iPad and Android, and the Save dialog on Windows and Linux.
+- **Readings**: the level meters (which meter is which channel, and their units), the LED colour shown in the preset summary, the Bluetooth signal on the connect screen, and the firmware check.
 
 ## Other units (Core and AMP Station)
 
@@ -60,7 +84,7 @@ The app is built and tested against a StompStation PRO. A **StompStation Core** 
 |---|---|---|
 | macOS | USB, Bluetooth, Wi-Fi | Where the project is developed and tested. In-app updates are desktop only. |
 | Windows, Linux | USB, Bluetooth, Wi-Fi | Built in CI. Not tried on hardware. |
-| iPad | Bluetooth, Wi-Fi (not USB) | Built in CI. Bluetooth has been tried on an iOS device by the developer (December 2026); nothing else has been tried on an iPad. MIDI bridge supported (CoreMIDI, not run on an iPad), with Apple's Bluetooth MIDI screen for Bluetooth controllers (not run either). Updates come through TestFlight. |
+| iPhone and iPad | Bluetooth, Wi-Fi (not USB) | On the App Store; built in CI. Bluetooth has been tried on an iOS device by the developer (December 2026); nothing else has been tried on an iPad. MIDI bridge supported (CoreMIDI, not run on an iPad), with Apple's Bluetooth MIDI screen for Bluetooth controllers (not run either). Updates come through the App Store. |
 | Android | Wi-Fi and Bluetooth (no USB) | Built in CI. Bluetooth was tried between two Android 16 emulators with a stand-in pedal, never on a real phone or with a real pedal. No MIDI bridge. Updates come through the APK. See [android.md](../android.md). |
 | Browser | Demo only | `pnpm dev`. |
 

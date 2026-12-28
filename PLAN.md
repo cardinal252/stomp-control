@@ -1,4 +1,6 @@
-# StompStation Control — Plan
+# Stomp Control: the original plan
+
+**Status:** kept as a record. Tauri and Rust were chosen, and most of what follows has been built, some of it differently. For how things are now, see [docs/development.md](docs/development.md) and the [changelog](CHANGELOG.md).
 
 A lightweight, cross-platform (iPad, macOS, Windows, Linux), fully automation-tested replacement for VoidX-Control, for the Sonulab StompStation Pro.
 

@@ -16,6 +16,8 @@ The four dials mirror the pedal's F1 to F4 encoders and refresh about five times
 
 To take a pedal off the board in this preset, hold it (or right-click it) and choose **Hide in this preset**. To pick several, or bring one back, press **Choose**, tap a pedal to show or hide it, then press **Done**. Each preset has its own choice, remembered on this computer; a new preset starts with every block shown, and **Save as** copies the choice. A hidden block still works as before; it is only left off this screen.
 
+![Live's Stomp view: a pedal per block, lit when it is on](../screenshots/live-stomp.png)
+
 **MIDI in Live.** In the desktop and iPad apps, once you have a MIDI bridge rule (Settings > MIDI), a strip near the top shows whether the bridge is running, the MIDI inputs it opened by name, and a **Start** / **Stop** button, so you do not have to go back to Settings. An input plugged in, or switched off and on, while the bridge runs is listed and heard within a few seconds. Because editing is locked in Live mode, rules that move a parameter wait until you leave it (the strip says editing is locked); setlist and screen actions work. With *Live mode on/off* or *next* on a footswitch (see [Settings > MIDI](settings-midi.md)) you can go in and out of Live mode, and to the tuner, without touching the screen. Tested with the simulator; not yet with a real controller.
 
 **Setlists in Live.** Once you have made a setlist (Library > Setlists), Live shows a **Setlist** menu: choose which one is in Live, or *None* to step through the presets instead. The song panel shows "Song n of m", the song's note and what is next. The big arrows, the **Song** buttons, the arrow keys and Page Up/Down all step through the songs. From a preset that is not in the setlist, forward goes to the first song and back to the last. A MIDI controller can do the same through the MIDI bridge's [setlist actions](settings-midi.md#midi-control).
@@ -41,6 +43,7 @@ A song's note can hold up to 20000 characters. In Library > Setlists the expand 
 ## Tuner
 
 The tuner reads the pedal's pitch detector (about 30 readings a second) and shows the note, how many cents sharp or flat it is, the detected frequency and the input level, as a needle or as strobe stripes. Open it with the tuning-fork icon beside the padlock in the bottom bar, or with the same icon in Live. Choose **Needle** or **Strobe** at the top, change the reference pitch (A4) with the minus and plus buttons, and switch the tuner on or off on the pedal itself; **Done** or Esc closes it. The tuner switch and the reference pitch work even while editing is locked. The app skips redrawing when nothing changes, and the main poll of the pedal pauses while the tuner or Live is open. A MIDI bridge rule can also switch the pedal's tuner on and off (see [Settings and MIDI](settings-midi.md)).
+
 These two were captured from the demo with a simulated A2 reading 12 cents flat, since the demo has no audio input.
 
 | Needle | Strobe |

@@ -1,5 +1,7 @@
 # Enhancement plan (open issues audit, 2026-12-08)
 
+> **Status 2026-12-28:** this is the 2026-12-08 audit, kept as a record. Shipped since, in 0.9.2 unless noted: #30, #31 (preset summary; colour editing in 1.0.7), #32 (slot counts, no free space), #33, #34 (Bluetooth signal; several pedals in 0.9.15), #35 (block switching in Live), #36, and #27's level meters. #37 is closed; Faces is still a choice, not the default. #25 has the headphones option only: an independent level needs firmware. Still open: #8, #14, #24 and the DSP part of #27.
+
 Audit of the open GitHub issues against the code on branch `device-model` (HEAD `1b5ea0b`). "Built" means the code and tests exist; nothing here has been checked on a real pedal unless the issue says so. Design boards for the open items are in `design/` (listed on the canvas).
 
 ## 1. Audit

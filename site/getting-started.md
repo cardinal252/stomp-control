@@ -20,10 +20,9 @@ and pick the file for your system:
 | Linux (Fedora, RHEL) | `….x86_64.rpm` or `….aarch64.rpm` |
 | Linux (any distribution) | `…_amd64.AppImage` or `…_aarch64.AppImage`: make it executable (`chmod +x`) and run it |
 | Android | `…-android.apk`: allow installs from your browser or file manager when Android asks |
+| iPhone and iPad (iOS 15 or later) | From the [App Store](https://apps.apple.com/app/stomp-control/id6843680537), free. It can be a version or two behind the Releases page. |
 
-The iPad app is distributed through TestFlight rather than the Releases page.
-
-Releases are marked pre-release and the builds may not be code-signed:
+The desktop builds may not be code-signed:
 
 - **macOS** says the app can't be opened: right-click it and choose **Open**.
 - **Windows** shows SmartScreen: choose **More info**, then **Run anyway**.
@@ -44,8 +43,8 @@ installs nothing until you click. See [Settings and MIDI](guide/settings-midi.md
    | Connection | Where | Notes |
    |---|---|---|
    | USB | Desktop only | Plug the pedal in with a USB cable. |
-   | Bluetooth | Desktop and iPad | Allow Bluetooth access the first time the system asks. |
-   | Wi-Fi | Desktop, iPad and Android | The pedal and your device must be on the same network. If the pedal is not listed, type its address as `host:port` under *Other ways to connect*. iPadOS asks for Local Network access the first time. |
+   | Bluetooth | Desktop, iPhone, iPad and Android | Allow Bluetooth access the first time the system asks. |
+   | Wi-Fi | Desktop, iPhone, iPad and Android | The pedal and your device must be on the same network. If the pedal is not listed, type its address as `host:port` under *Other ways to connect*. iPhone and iPad ask for Local Network access the first time. |
    | Demo | Everywhere | A simulated pedal: try everything without hardware. |
 
 4. **Start editing.** Editing is unlocked when you connect. The padlock at the bottom right locks it again, so you
@@ -64,10 +63,10 @@ If the pedal is not found, see [Troubleshooting](guide/troubleshooting.md). Afte
 - **Presets** are listed on the left, with a search box at the top. Click one to load it; right-click it (or
   long-press on a touch screen) for Save as, Delete, Export and more.
 - **The signal chain** fills the main area. Click a block to edit it below the chain, double-click it to switch it
-  on or off, click an empty slot to add a block, and drag blocks to move them. The **OUT** tile at the end opens the
-  Master panel with the volume, tempo and Global EQ.
+  on or off, click an empty slot to add a block, and drag blocks to move them. The **IN** tile at the start opens the
+  input gains, and the **OUT** tile at the end opens the Master panel with the volume, tempo and Global EQ.
 - **The toolbar** at the top holds undo, redo and **A/B**, **Save**, the Library (books icon), Live mode and Settings
-  (gear).
+  (gear). On a phone, the Library, Settings, your pedals and Disconnect are in the menu at the top right.
 - **The bottom bar** shows the preset level, the tempo and the connection, with the padlock and the tuner
   (tuning-fork icon) at the right.
 

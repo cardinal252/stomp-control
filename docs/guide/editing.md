@@ -10,7 +10,7 @@ Presets are listed on the left (search at the top) and the signal chain fills th
 
 Editing starts unlocked when you connect. The padlock at the bottom right locks it; while it is locked you can browse and look, but not change anything (the tuner still works, see [Live mode and the tuner](live-and-tuner.md#tuner)). Changes are written as you drag a control, and **Save** stores them in the preset on the pedal.
 
-The bar at the bottom shows the preset level and tempo and the connection. The volume, level and tempo numbers (including the master volume at the top) can each be edited in place: scroll the mouse wheel over it (hold Cmd or Ctrl for finer steps), or right-click it, press and hold it, or press Enter to type a value (Up and Down step it, Cmd/Ctrl+Up and Down by a tenth, Enter keeps it, Esc cancels), and double-click it to reset it to its default. A big upward jump in output level is cut short and the app says so, and the tempo cannot be edited while an external MIDI clock drives it. The **USB**, **Wi-Fi** and **Bluetooth** icons show which connection is in use and whether the others were found, and clicking one switches to it. The demo shows them as "not checked". The tuning-fork icon beside the padlock opens the tuner.
+The bar at the bottom shows the preset level and tempo and the connection. On a wide window the top bar also has small input and output level meters, the global volume and the tempo. The volume, level and tempo numbers (including the master volume at the top) can each be edited in place: scroll the mouse wheel over it (hold Cmd or Ctrl for finer steps), or right-click it, press and hold it, or press Enter to type a value (Up and Down step it, Cmd/Ctrl+Up and Down by a tenth, Enter keeps it, Esc cancels), and double-click it to reset it to its default. A big upward jump in output level is cut short and the app says so, and the tempo cannot be edited while an external MIDI clock drives it. The **USB**, **Wi-Fi** and **Bluetooth** icons show which connection is in use and whether the others were found, and clicking one switches to it. The demo shows them as "not checked". The tuning-fork icon beside the padlock opens the tuner.
 
 On a phone or a narrow window, the arrow in the bar shrinks it to one row (tempo, Tap, the connection in use, tuner and padlock) to leave more room for the chain; press it again for the volume and level sliders. The app remembers the choice on this device. On a phone the bar shrinks by itself while a block is open and when the phone is on its side; the same arrow opens it.
 
@@ -28,7 +28,7 @@ Parameters can be shown as dials, as above, as sliders, or on faceplates. Choose
 
 **Typing a value.** Press and hold any dial, slider, fader or faceplate knob for half a second without moving, and its value opens for typing.
 
-**Faceplates** draw the amp and the effect blocks as the real thing: the Amp as a head and cab, the Compressor and other effects as pedals, the EQ as a graphic EQ with a slider per band, and so on. The knobs and sliders on them are the block's real parameters. Anything a faceplate doesn't draw (capture menus and the extra parameters) stays below it as dials. Faceplates print no numbers: double-click or right-click a knob or fader (or press Enter on it) to type its value while editing is on; with editing off the value shows for a moment, and hovering shows it.
+**Faceplates** draw the amp and the effect blocks as the real thing: the Amp as a head and cab, the EQ as a graphic EQ with a slider per band, and the reverb, delay, chorus, phaser, flanger, overdrive, compressors, noise gate, wah, pitch effects and pickup simulator as pedals of their own; other effects share a plain pedal. The knobs and sliders on them are the block's real parameters. Anything a faceplate doesn't draw (capture menus and the extra parameters) stays below it as dials. Faceplates print no numbers: double-click or right-click a knob or fader (or press Enter on it) to type its value while editing is on; with editing off the value shows for a moment, and hovering shows it.
 
 | Amp | Compressor |
 |---|---|
@@ -42,6 +42,16 @@ Parameters can be shown as dials, as above, as sliders, or on faceplates. Choose
 
 The second amp's controls are new: they work in the demo, but changing them has not been tried on a real pedal.
 
+## Input gain
+
+The **IN** tile at the start of the signal chain opens the Input panel (in the Grid view). For each of the two inputs it shows whether a cable is plugged in, the digital gain, and the level after that gain, with the peak held for a moment. Turn the gain down if the meter goes red.
+
+![Input panel: the gain and level of inputs 1 and 2](../screenshots/input-panel.png)
+
+The two inputs are one stereo pair; with one jack plugged in, the pedal feeds it to both. The gains belong to the whole pedal, not to one preset, so changing them does not mark the preset as edited. The same gains are in Settings > Input and output. The pedal measures its input before the gain, so the panel works out the level by adding the gain to that reading; the small meters in the top bar show the reading as it is.
+
+Changing both gains was tried on a StompStation PRO over USB (2026-12-28), with the command-line tool rather than from this panel, and not over Wi-Fi or Bluetooth. On an AMP Station the gains and pads cannot be changed from the app yet.
+
 ## Master and Global EQ
 
 The **OUT** tile at the end of the signal chain opens the Master panel: the pedal's volume and tempo, and below them the **Global EQ**. It has an on/off switch, a curve showing the combined response with each band's own response in its colour underneath, a numbered handle for each of the four bands, and a tab per band showing its shape, frequency and gain. Under the tabs are the selected band's knobs (gain, frequency, Q) and a button per filter shape. Drag a handle (frequency across, gain up and down), drag the two grips beside a selected bell to make it wider or narrower (Q), or focus it and use the arrow keys (Shift for bigger steps). Low-pass and high-pass cuts move in frequency only and have a slope of 6, 12, 18 or 24 dB per octave. The curve is drawn from standard filter maths, so it is an approximation of what the pedal's filters do. **Flatten** sets every band to 0 dB.
@@ -50,7 +60,7 @@ The Global EQ applies to the whole pedal rather than to one preset, so changing 
 
 ![Master panel with the Global EQ curve](../screenshots/master-global-eq.png)
 
-The Global EQ's parameters were read from a real pedal (firmware 2.2.4), and the project author has tried it on one (see the [changelog](../../CHANGELOG.md)); other firmware versions and platforms are untested. The Rust simulator does not have them yet; the browser demo does. See [docs/write-policy.md](../write-policy.md).
+The Global EQ's parameters were read from a real pedal (firmware 2.2.4), and the project author has tried it on one; other firmware versions and platforms are untested. The Rust simulator does not have them yet; the browser demo does. See [docs/write-policy.md](../write-policy.md).
 
 **Resetting a band.** Right-click a band's handle or tab (or press the Menu key on it) for **Reset gain to 0 dB** or **Reset band**, or use the same two buttons under the band's controls. *Reset gain* sets only the gain and is not offered for low-pass and high-pass cuts, which have none. *Reset band* puts gain, frequency, Q, type and slope back to the pedal's defaults. The Parametric EQ block has the same two resets on each of its bands; there a reset is one undo step and marks the preset as edited without saving it. The Global EQ belongs to the whole pedal, so its resets are not in undo.
 
