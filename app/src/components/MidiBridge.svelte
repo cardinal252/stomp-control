@@ -6,7 +6,7 @@
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
   import { BRIDGE_KINDS, DEFAULT_UNIT, canToggle, isBridgeKind, type BridgeKind } from "../lib/prefs";
-  import { ACTION_KINDS, NUMBERED, SETLIST_ACTIONS, VIEW_ACTIONS, actionTarget, isActionTarget, parseAction, parseViewAction, type SetlistAction } from "../lib/midiactions";
+  import { ACTION_KINDS, MODEL_AMP, NUMBERED, SETLIST_ACTIONS, VIEW_ACTIONS, actionKinds, actionTarget, isActionTarget, parseAction, parseViewAction, type SetlistAction } from "../lib/midiactions";
   const desktop = inTauri();
   let ports = $state<string[]>([]);
   let portError = $state("");
@@ -58,8 +58,9 @@
   // A rule points at a parameter or at a setlist action. Actions listen for a press (CC, note or program change);
   // parameters for a position (anything but a program change).
   type Rule = (typeof store.bridgeRules)[number];
-  const kindsFor = (r: Rule): readonly BridgeKind[] => (isActionTarget(r.target) ? ACTION_KINDS : BRIDGE_KINDS.filter((k) => k !== "program"));
+  const kindsFor = (r: Rule): readonly BridgeKind[] => (isActionTarget(r.target) ? actionKinds(r.target) : BRIDGE_KINDS.filter((k) => k !== "program"));
   function setTarget(i: number, r: Rule, value: string) {
+    if (value === MODEL_AMP) { set(i, { target: value, toggle: undefined, kind: undefined, ...(r.kind && r.kind !== "cc" ? { cc: 1 } : {}) }); return; }
     if (parseViewAction(value)) {
       // A screen action listens for a press, like a setlist action (a program change only by its own number).
       const kind = r.kind ?? "cc";
@@ -135,7 +136,10 @@
             <optgroup label={t("prefs.bridge.viewActions")}>
               {#each VIEW_ACTIONS as a (a)}<option value={`view:${a}`}>{t(`prefs.bridge.view.${a}`)}</option>{/each}
             </optgroup>
-            {#if r.target && !act && !view && !targets.some((x) => x.path === r.target)}
+            <optgroup label={t("prefs.bridge.modelActions")}>
+              <option value={MODEL_AMP}>{t("prefs.bridge.model.amp")}</option>
+            </optgroup>
+            {#if r.target && !act && !view && r.target !== MODEL_AMP && !targets.some((x) => x.path === r.target)}
               <optgroup label={t("prefs.bridge.parameters")}><option value={r.target}>{label(targets, r.target)}</option></optgroup>
             {/if}
             {#each groupTargets(targets) as g (g.group)}
@@ -149,7 +153,7 @@
               <label class="num ed"><input type="number" min="1" max={NUMBERED[act.action]} aria-label={t("prefs.bridge.actionNumberAria")} data-testid="bridge-action-number" value={act.n}
                 onchange={(e) => set(i, { target: actionTarget(act.action, Number(e.currentTarget.value)) })} /></label>
             {/if}
-          {:else if !view}
+          {:else if !view && r.target !== MODEL_AMP}
             <label class="num ed"><input type="number" min="0" max="100" aria-label={t("prefs.bridge.minAria")} value={r.min} onchange={(e) => set(i, { min: Number(e.currentTarget.value) })} />–<input type="number" min="0" max="100" aria-label={t("prefs.bridge.maxAria")} value={r.max} onchange={(e) => set(i, { max: Number(e.currentTarget.value) })} />%</label>
             {#if canToggle(r.kind)}
               <label class="num ed" title={t("prefs.bridge.toggleTip")}><input type="checkbox" class="chk" data-testid="bridge-rule-toggle" checked={r.toggle === true}
@@ -171,6 +175,7 @@
     <p class="note" data-testid="bridge-toggle-note">{t("prefs.bridge.toggleNote")}</p>
     <p class="note" data-testid="bridge-action-note">{t("prefs.bridge.actionNote")}</p>
     <p class="note" data-testid="bridge-view-note">{t("prefs.bridge.viewNote")}</p>
+    <p class="note" data-testid="bridge-model-note">{t("prefs.bridge.modelNote")}</p>
   {/if}
 </div>
 

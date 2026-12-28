@@ -292,6 +292,8 @@ export const deLibrary: Record<keyof typeof enLibrary, string> = {
   "library.midi.lastList": "Das ist die letzte Setlist.",
   "library.midi.firstList": "Das ist die erste Setlist.",
   "library.midi.listChosen": "Setlist: {name}",
+  "library.midi.noCapture": "Auf Platz {n} ist kein Capture.",
+  "library.midi.noCaptures": "Auf dem Pedal sind keine Captures zum Durchschalten.",
   "library.tplStorageFull": "Der Browser konnte die Vorlagen nicht speichern (Speicher voll). Exportiere einige in Dateien und lösche sie hier.",
   "library.notBlock": "Das ist kein Effektblock.",
   "library.tplSaved": "Effektvorlage „{name}“ gespeichert.",

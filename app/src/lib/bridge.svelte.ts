@@ -2,6 +2,7 @@
 // live. Changes are applied to the tree but never mark the preset as edited and are never saved: choosing a preset
 // brings back what is stored.
 import * as api from "./api";
+import { MODEL_AMP, MODEL_SLOTS } from "./midiactions";
 import { bridgeRulesFileName, mergeBridgeRules, parseBridgeRules, serializeBridgeRules } from "./transfer";
 import { DEFAULT_UNIT, loadBridge, saveBridge, type BridgeRule } from "./prefs";
 
@@ -29,6 +30,17 @@ export class MidiBridge {
   learn = $state<number | null>(null);
   #off: (() => void) | null = null;
   #actions: Promise<void> = Promise.resolve();
+  /** Fired actions not started yet, oldest first. */
+  #waiting: api.MidiAction[] = [];
+  /** Run the oldest waiting action, unless the one right after it chooses another capture by number for the same pedal:
+   *  a knob swept over the list then loads the capture it stops on, not every one on the way. */
+  async #runNext() {
+    const a = this.#waiting.shift(), next = this.#waiting[0];
+    if (!a) return;
+    const unit = a.unit ?? DEFAULT_UNIT;
+    if (a.action === MODEL_AMP && next?.action === MODEL_AMP && next.value <= MODEL_SLOTS && (next.unit ?? DEFAULT_UNIT) === unit) return;
+    await this.#host.runAction(a.action, a.value, unit);
+  }
   #host: BridgeHost;
   constructor(host: BridgeHost) { this.#host = host; }
 
@@ -77,7 +89,7 @@ export class MidiBridge {
         },
         error: (m) => (this.error = m),
         // One at a time and in order: a quick double press is two steps, never two preset changes racing.
-        action: (a) => { this.#actions = this.#actions.then(() => this.#host.runAction(a.action, a.value, a.unit ?? DEFAULT_UNIT)).catch(() => {}); },
+        action: (a) => { this.#waiting.push(a); this.#actions = this.#actions.then(() => this.#runNext()).catch(() => {}); },
         skipped: (p) => { skipped = p; this.error = `Could not open: ${p.join(", ")}`; },
         inputs: (i) => {
           this.open = i.open;

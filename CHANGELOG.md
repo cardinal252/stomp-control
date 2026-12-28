@@ -6,19 +6,21 @@
 - **Input panel** ([guide](docs/guide/editing.md#input-gain)): click the **IN** tile in the grid for each input's digital gain beside its level after the gain. The PRO's two input gains can now be changed on a real pedal, and an AMP Station's gains and pads too (untried).
 - `stompctl input-gain-test`: a check of writing the input gains and putting them back.
 - **MIDI bridge: Toggle** ([guide](docs/guide/settings-midi.md)): each press of a footswitch flips a parameter between its two percentages, and every parameter on the same switch flips together.
+- **MIDI bridge: amp capture by CC value** ([guide](docs/guide/settings-midi.md)): one CC chooses the amp's capture within the preset. Values 1 to 60 load that slot, 61 the next capture and 62 the previous one.
 
 ### Changed
 - **More works on a real pedal, ahead of testing** ([list](docs/guide/limits.md#allowed-but-not-tried-on-a-pedal-yet)): applying and importing snapshots, the settings behind Volume, Wah, Virtual Capo and Dual Detune, renaming, deleting and reordering parametric and VxAmp models, ground lift, encoder direction, MIDI address, expression calibration and global controller settings. With Development features on: Library > Levels, and setting, changing or removing the pedal password (USB and Wi-Fi). Installing firmware, the MIDI test and assigning the Live knobs are still refused.
 - **MIDI bridge: percentages follow the knob's own curve**, so 50% is the middle of its travel, as on screen. Rules from 0 to 100% still reach the same ends, but on curved parameters (attack, rate, frequency and similar) the values in between, and any other minimum or maximum, now give a different number: check rules you have already set.
 
 ### Fixed
+- On a phone held upright, the names of the lists in Library > Captures and IRs no longer overlap.
 - Library > Captures and IRs said that copying back, renaming and deleting were not possible, and the pedal password card said the app could not unlock a pedal. Both now say what the app does, in every language.
 - Exported MIDI bridge rules, and the whole-setup backup, now keep which pedal each rule belongs to. Before, every rule came back on the first pedal.
 
 ### Unverified
 - None of what is newly allowed "ahead of testing" has been tried on a real pedal. Back up the pedal first.
 - The input gains were written to a PRO over USB with the command-line tool, not from the app's own panel, and not over Wi-Fi or Bluetooth.
-- Toggle and the curve have been tried in automated tests only, not with a real MIDI controller or on a pedal.
+- Toggle, the curve and choosing the amp capture by CC have been tried in automated tests only, not with a real MIDI controller or on a pedal.
 
 ## 1.0.7 - 2026-12-28
 

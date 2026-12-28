@@ -5,7 +5,7 @@ import fx from "../../public/tree.json";
 import * as api from "./api";
 import { store } from "./store.svelte";
 import { currentPreset, presetList } from "./model";
-import { actionTarget, isActionTarget, parseAction, SETLIST_ACTIONS } from "./midiactions";
+import { actionTarget, isActionTarget, isKnownAction, MODEL_AMP, parseAction, pickedModel, SETLIST_ACTIONS } from "./midiactions";
 import { parseBridgeRules } from "./transfer";
 
 describe("action targets", () => {
@@ -38,6 +38,75 @@ describe("action targets", () => {
     const got = parseBridgeRules(JSON.stringify({ format: "stompstation-bridge-rules", version: 1, rules }));
     expect(got.map((r) => r.target)).toEqual(["setlist:next", "setlist:song=5", "setlist:prev"]);
     expect(got[1].kind).toBe("program");
+  });
+});
+
+describe("the amp capture a CC value chooses", () => {
+  const slots = ["A", "", "B", "C", ""];
+  it("reads 1-60 as the slot, 61 as next and 62 as previous", () => {
+    expect(pickedModel(slots, "A", 3)).toBe("B");
+    for (const none of [0, 2, 5, 6, 60, 63, 127]) expect(pickedModel(slots, "A", none), String(none)).toBeNull();
+    expect(pickedModel(slots, "A", 61)).toBe("B"); // the empty slot is skipped
+    expect(pickedModel(slots, "C", 61)).toBe("A"); // round the end
+    expect(pickedModel(slots, "A", 62)).toBe("C");
+    expect(pickedModel(slots, "gone", 61)).toBe("A");
+    expect(pickedModel(slots, "gone", 62)).toBe("C");
+    expect(pickedModel(["", ""], "", 61)).toBeNull();
+  });
+  it("is a known action that listens for a CC only", () => {
+    expect(isKnownAction(MODEL_AMP)).toBe(true);
+    expect(isKnownAction("model:drive")).toBe(false);
+    const rules = [undefined, "note", "program"].map((kind) => ({ channel: null, cc: 30, kind, target: MODEL_AMP, min: 0, max: 100 }));
+    expect(parseBridgeRules(JSON.stringify({ format: "stompstation-bridge-rules", version: 1, rules }))).toHaveLength(1);
+  });
+});
+
+describe("choosing the amp capture over the bridge", () => {
+  const AMP = "root\\app\\amp\\model";
+  const slots = () => store.tree!.get("root\\nam_amp")!.value as string[];
+  const now = () => store.tree!.get(AMP)!.value;
+  let fire: (value: number) => void;
+  let settle: () => Promise<void>;
+  beforeEach(async () => {
+    localStorage.clear();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(fx))));
+    await store.connect("sim");
+    store.setEditing(true);
+    store.notice = "";
+    vi.spyOn(api, "bridgeStop").mockResolvedValue(undefined);
+    vi.spyOn(api, "bridgeStart").mockImplementation(async (_x, _r, on) => { fire = (value) => on.action!({ action: MODEL_AMP, value }); return () => {}; });
+    settle = () => new Promise((r) => setTimeout(r, 30));
+    await store.startBridge();
+  });
+  afterEach(async () => { await store.stopBridge(); await store.disconnect(); vi.restoreAllMocks(); vi.unstubAllGlobals(); localStorage.clear(); });
+
+  it("loads the slot, steps on and back, and leaves the preset unmarked with no undo step", async () => {
+    fire(3); await settle();
+    expect(now()).toBe(slots()[2]);
+    fire(61); await settle();
+    expect(now()).toBe(slots()[3]);
+    fire(62); await settle();
+    expect(now()).toBe(slots()[2]);
+    expect(store.dirty).toBe(false);
+    expect(store.canUndo).toBe(false);
+  });
+  it("loads only the capture a sweep stops on", async () => {
+    const select = vi.spyOn(api, "selectModel");
+    for (const v of [1, 2, 3, 4, 5]) fire(v);
+    await settle();
+    expect(now()).toBe(slots()[4]);
+    expect(select).toHaveBeenCalledTimes(1);
+    for (const v of [1, 61, 61]) fire(v); // steps are never dropped
+    await settle();
+    expect(now()).toBe(slots()[2]);
+  });
+  it("says when the slot is empty, and changes nothing while editing is locked", async () => {
+    const before = now();
+    fire(slots().indexOf("") + 1); await settle();
+    expect(store.notice).toContain("There is no capture in slot");
+    store.setEditing(false);
+    fire(3); await settle();
+    expect(now()).toBe(before);
   });
 });
 

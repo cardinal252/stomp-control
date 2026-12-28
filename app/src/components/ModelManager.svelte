@@ -398,8 +398,6 @@
   .tabs, .lists { display: flex; gap: 4px; align-items: center; }
   .tabs { margin-bottom: 10px; }
   @media (max-width: 560px) { .tabs { flex-basis: 100%; } .tabs button { flex: 1; } .lists { flex-wrap: wrap; } .lists input { flex: 1 1 100%; width: auto; margin-left: 0; } .dhead { flex-direction: column; } .dimg { width: 100%; }
-    /* Phones: the three kinds share the row, each count under its name, instead of pushing the sheet sideways */
-    .kinds button { min-width: 0; white-space: normal; line-height: 1.2; padding: 4px 6px; } .kinds button span { display: block; }
     .bar .pill-btn { white-space: nowrap; } }
   .tabs button, .lists button { white-space: nowrap; min-height: 36px; padding: 0 12px; border-radius: var(--radius-control); background: transparent; color: var(--muted); }
   .tabs button.on, .lists button.on { background: var(--fill); color: var(--color-text); font-weight: 600; }
@@ -443,6 +441,12 @@
   .fn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kinds { margin: 12px 0 6px; }
+  /* Phones: up to six lists, three to a row, each count under its name. `.tabs.kinds` so it wins over `.tabs button`. */
+  @media (max-width: 560px) {
+    .tabs.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+    .tabs.kinds button { min-width: 0; min-height: 44px; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; padding: 4px 6px; }
+    .tabs.kinds button span { display: block; }
+  }
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 8px; align-items: start; }
   @media (max-width: 760px) { .split { grid-template-columns: minmax(0, 1fr); } }
   .pane { min-width: 0; }

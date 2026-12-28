@@ -99,6 +99,14 @@ impl TryFrom<RuleDto> for ActionRule {
     fn try_from(r: RuleDto) -> Result<Self, String> {
         let trigger = match (r.target.as_str(), r.kind.as_deref()) {
             ("setlist:programSong", _) => ActionTrigger::AnyProgram,
+            // the CC's value says which capture, so it is not a press and nothing else can carry it
+            ("model:amp", None | Some("cc")) => ActionTrigger::Pick(r.cc),
+            ("model:amp", Some(other)) => {
+                return Err(format!(
+                    "{}: choosing a capture listens for a CC, not {other:?}",
+                    r.target
+                ))
+            }
             (_, None | Some("cc")) => ActionTrigger::Cc(r.cc),
             (_, Some("note")) => ActionTrigger::Note(r.cc),
             (_, Some("program")) => ActionTrigger::Program(r.cc),
@@ -1280,6 +1288,7 @@ mod tests {
             dto(json!({"channel": null, "cc": 3, "kind": "program", "target": "setlist:song=4", "min": 0, "max": 100})),
             dto(json!({"channel": 2, "cc": 0, "kind": "note", "target": "setlist:programSong", "min": 0, "max": 100})),
             dto(json!({"channel": null, "cc": 60, "kind": "note", "target": "setlist:prev", "min": 0, "max": 100})),
+            dto(json!({"channel": null, "cc": 30, "target": "model:amp", "min": 0, "max": 100})),
             dto(json!({"channel": null, "cc": 7, "target": "root\\app\\reverb\\mix", "min": 0, "max": 100})),
         ])
         .unwrap();
@@ -1296,11 +1305,13 @@ mod tests {
                 // song by program listens to every program change, whatever the screen chose
                 (Some(2), ActionTrigger::AnyProgram, "setlist:programSong"),
                 (None, ActionTrigger::Note(60), "setlist:prev"),
+                (None, ActionTrigger::Pick(30), "model:amp"),
             ]
         );
         for bad in [
             json!({"channel": null, "cc": 1, "target": "setlist:dance", "min": 0, "max": 100}),
             json!({"channel": null, "cc": 1, "kind": "pitchbend", "target": "setlist:next", "min": 0, "max": 100}),
+            json!({"channel": null, "cc": 1, "kind": "note", "target": "model:amp", "min": 0, "max": 100}),
             json!({"channel": 17, "cc": 1, "target": "setlist:next", "min": 0, "max": 100}),
             json!({"channel": null, "cc": 1, "kind": "program", "target": "root\\app\\reverb\\mix", "min": 0, "max": 100}),
         ] {

@@ -92,7 +92,7 @@ describe("in the desktop app", () => {
     await fireEvent.change(screen.getByTestId("bridge-cc"), { target: { value: "74" } });
     expect(store.bridgeRules[0].cc).toBe(74);
     const targets = screen.getByTestId("bridge-target") as HTMLSelectElement;
-    const path = Array.from(targets.options).find((o) => o.value && !o.value.startsWith("action:") && !o.value.startsWith("view:"))!.value;
+    const path = Array.from(targets.options).find((o) => o.value && !o.value.startsWith("action:") && !o.value.startsWith("view:") && !o.value.startsWith("model:"))!.value;
     await fireEvent.change(targets, { target: { value: path } });
     expect(store.bridgeRules[0].target).toBe(path);
     await fireEvent.change(row.querySelector('input[aria-label="Minimum percent"]')!, { target: { value: "10" } });
@@ -236,11 +236,23 @@ describe("in the desktop app", () => {
     expect(screen.queryByTestId("bridge-cc")).toBeNull();
     expect(kind.disabled).toBe(true);
     // back to a parameter: a program change means nothing there
-    const path = Array.from(target.options).find((o) => o.value && !o.value.startsWith("action:") && !o.value.startsWith("view:"))!.value;
+    const path = Array.from(target.options).find((o) => o.value && !o.value.startsWith("action:") && !o.value.startsWith("view:") && !o.value.startsWith("model:"))!.value;
     await fireEvent.change(target, { target: { value: path } });
     expect(store.bridgeRules[0]).toMatchObject({ target: path, kind: undefined });
     expect(row.querySelector('input[aria-label="Minimum percent"]')).not.toBeNull();
     expect(JSON.parse(localStorage.getItem("stomp.bridge")!).rules[0].target).toBe(path);
+  });
+
+  it("points a rule at the amp capture: a CC only, no range and no toggle", async () => {
+    vi.spyOn(api, "bridgePorts").mockResolvedValue(["P"]);
+    store.bridgeRules = [{ channel: 2, cc: 60, kind: "note", target: "", min: 0, max: 100, toggle: true }];
+    render(MidiBridge);
+    await fireEvent.change(screen.getByTestId("bridge-target"), { target: { value: "model:amp" } });
+    expect(store.bridgeRules[0]).toMatchObject({ channel: 2, cc: 1, target: "model:amp", kind: undefined, toggle: undefined });
+    expect((screen.getByTestId("bridge-target") as HTMLSelectElement).value).toBe("model:amp");
+    expect(Array.from((screen.getByTestId("bridge-kind") as HTMLSelectElement).options).map((o) => o.value)).toEqual(["cc"]);
+    expect(screen.queryByTestId("bridge-rule-toggle")).toBeNull();
+    expect(screen.getByTestId("bridge-rule").querySelector('input[aria-label="Minimum percent"]')).toBeNull();
   });
 
   it("shows no target label list before the pedal is connected", async () => {
@@ -248,8 +260,8 @@ describe("in the desktop app", () => {
     vi.spyOn(api, "bridgePorts").mockResolvedValue(["P"]);
     store.bridgeRules = [{ channel: null, cc: 1, target: "", min: 0, max: 100 }];
     render(MidiBridge);
-    // only the placeholder and the setlist and screen actions, which need no pedal
-    expect(Array.from((screen.getByTestId("bridge-target") as HTMLSelectElement).options).filter((o) => !o.value.startsWith("action:") && !o.value.startsWith("view:"))).toHaveLength(1);
+    // only the placeholder and the setlist, screen and capture actions, which need no pedal
+    expect(Array.from((screen.getByTestId("bridge-target") as HTMLSelectElement).options).filter((o) => !o.value.startsWith("action:") && !o.value.startsWith("view:") && !o.value.startsWith("model:"))).toHaveLength(1);
     expect((screen.getByTestId("bridge-toggle") as HTMLButtonElement).disabled).toBe(true);
   });
 });
