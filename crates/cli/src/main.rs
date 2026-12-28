@@ -1,5 +1,7 @@
 //! `stompctl` — read (and, only with --allow-write, write) a StompStation PRO over USB, Bluetooth LE or Wi-Fi.
 
+mod restore;
+
 use serde_json::Value;
 use stomp_core::ble::BleTransport;
 use stomp_core::{serial, Client, Kind, Transport};
@@ -24,8 +26,11 @@ fn usage() -> ! {
          latency PATH [N]          time N checked writes of one parameter (default 20), then restore it (needs --allow-write)\n  \
          latency-batch N PATH...   time N rounds of one frame holding a write for every PATH (floats; at least 2) against the same\n                            writes sent one at a time, then restore them; prints echoes per path, never the frame text\n  \
          select NAME               make NAME the active preset\n  \
+         restore-test FILE [check|keep]\n                            EXPERIMENTAL: put a .stomppreset.json file on the pedal as a throwaway preset, save it, load it back, compare it\n                            with the file and delete it (needs --experimental too). `check` only looks; `keep` leaves it loaded to listen to\n  \
          move-preset FROM TO       take the preset in FROM and put it in TO (from 0)\n  \
          delete-preset SLOT        erase the preset in SLOT (from 0)\n  \
+         rename-preset SLOT NAME   rename the preset in SLOT (from 0)\n  \
+         preset-colour RRGGBB [keep]\n                            set the loaded preset's LED colour, read it back, then restore it (or leave it with keep;\n                            nothing is saved to the preset)\n  \
          new-preset NAME [SLOT]    a BLANK preset (chain cleared, defaults) stored as NAME\n  \
          ctl-assign CTL SLOT CC TARGET [MIN MAX]\n                            make controller CTL (e.g. root\\settings\\misc\\ctl3) answer to MIDI CC 32-127 and link SLOT (1-3) to the\n                            parameter TARGET (an empty one clears the link), range MIN..MAX percent (default 0 100); prints what the pedal reports back\n  \
          save                      overwrite the active stored preset with its current state\n  \
@@ -33,7 +38,7 @@ fn usage() -> ! {
          send-ir FILE NAME SLOT    put a 48 kHz mono .wav in the EMPTY IR slot SLOT (from 0) under NAME\n  \
          send-model amp|drive FILE...\n                            send each .nam to the next EMPTY slot of the amp or drive list, named after the file, and read the list back each time\n  \
          pull-model amp|drive SLOT [FILE]\n                            copy the model in SLOT off the pedal to FILE (default: its name + .nam); reads only\n  \
-         rename-model amp|drive|ir SLOT NAME / delete-model amp|drive|ir SLOT / move-model amp|drive|ir FROM TO\n                            change a model or IR already on the pedal\n  \
+         rename-model amp|drive|ir SLOT NAME / delete-model amp|drive|ir SLOT / move-model amp|drive|ir FROM TO\n                            change a model or IR already on the pedal; the lists pamp, pdrive (Parametric NAM) and vxamp work too,\n                            but are untried on a pedal and need --experimental\n  \
          rename-model-long amp|drive|ir SLOT NAME\n                            EXPERIMENTAL: as rename-model but allows a name up to 127 characters, to find the pedal's limit (needs --experimental too)\n  \
          select-model PATH NAME [keep]\n                            choose the model NAME at the plist PATH, read it back, then restore the original (or leave it with keep)\n  \
          headphones-test           set the headphones option to the other one, read it back, restore it\n  \
@@ -643,6 +648,53 @@ fn run() -> stomp_core::Result<()> {
                 println!("  {path} = {}", c.read_value(&path)?);
             }
         }
+        ("rename-preset", [slot, name]) => {
+            gate("rename-preset", stomp_core::WriteKind::PresetRename, "");
+            let slot: usize = slot.parse().map_err(|_| {
+                stomp_core::Error::Rejected("SLOT must be a number (from 0)".into())
+            })?;
+            const LIST: &str = "root\\presets";
+            let mut t = c.browse("root")?;
+            let before = t.strings(LIST).unwrap_or_default();
+            c.rename_preset(&mut t, slot, name)?;
+            let after = c.browse(LIST)?.strings(LIST).unwrap_or_default();
+            for (i, (a, b)) in before.iter().zip(after.iter()).enumerate() {
+                if a != b {
+                    println!("  slot {i}: {a:?} -> {b:?}");
+                }
+            }
+            println!(
+                "the active preset is {}",
+                c.read_value("root\\app\\preset")?
+            );
+        }
+        ("preset-colour", [colour, rest @ ..]) => {
+            use stomp_core::policy::PRESET_COLOR;
+            gate("preset-colour", stomp_core::WriteKind::Value, PRESET_COLOR);
+            let mut t = c.browse(PRESET_COLOR)?;
+            let original = c.read_value(PRESET_COLOR)?;
+            let wanted = Value::from(colour.as_str());
+            c.write_checked(&mut t, PRESET_COLOR, &wanted)?;
+            let held = c.read_value(PRESET_COLOR)?;
+            println!("the colour was {original}; asked for {wanted}; the pedal now holds {held}");
+            let same = |a: &Value, b: &Value| match (a.as_str(), b.as_str()) {
+                (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+                _ => false,
+            };
+            let mut ok = same(&held, &wanted);
+            if rest.first().is_some_and(|r| r == "keep") {
+                println!("left as it is (not saved to the preset)");
+            } else {
+                c.write_checked(&mut t, PRESET_COLOR, &original)?;
+                let back = c.read_value(PRESET_COLOR)?;
+                println!("restored; the pedal holds {back}");
+                ok &= same(&back, &original);
+            }
+            if !ok {
+                eprintln!("MISMATCH: the pedal did not hold the colour");
+                std::process::exit(4);
+            }
+        }
         ("save", []) => {
             if !allow_write {
                 eprintln!("refusing: save overwrites the active stored preset; pass --allow-write");
@@ -789,6 +841,28 @@ fn run() -> stomp_core::Result<()> {
             );
             println!("the pedal now lists slot {slot} as {held:?}");
         }
+        ("restore-test", [file, rest @ ..])
+            if rest.is_empty() || matches!(rest, [m] if m == "check" || m == "keep") =>
+        {
+            let mode = rest.first().map(String::as_str);
+            // Every single write is allowed by the policy; the whole import is not yet (the app refuses it), so this
+            // always needs --experimental.
+            if mode != Some("check") && !(allow_write && experimental) {
+                eprintln!("refusing: restore-test writes a throwaway preset, and importing is not confirmed on a pedal; pass --allow-write --experimental");
+                std::process::exit(3);
+            }
+            let text = std::fs::read_to_string(file)
+                .map_err(|e| stomp_core::Error::Rejected(format!("cannot read {file}: {e}")))?;
+            let snap = restore::parse(&text)?;
+            let ok = if mode == Some("check") {
+                restore::check(&mut c, &snap)?
+            } else {
+                restore::run(&mut c, &snap, mode == Some("keep"))?
+            };
+            if !ok {
+                std::process::exit(4);
+            }
+        }
         ("select-model", [path, name, rest @ ..]) => {
             gate("select-model", stomp_core::WriteKind::Model, "");
             // Choose NAME, read it back from the pedal, then put the original back (nothing is saved to a preset).
@@ -856,8 +930,8 @@ fn run() -> stomp_core::Result<()> {
             println!("copied {name:?} ({} bytes) to {file}", bytes.len());
         }
         ("rename-model" | "delete-model" | "move-model", [which, args @ ..]) => {
-            gate(&cmd, stomp_core::WriteKind::ModelEdit, "");
             let list = model_list(which)?;
+            gate(&cmd, stomp_core::WriteKind::ModelEdit, list);
             let num = |s: Option<&String>| -> stomp_core::Result<usize> {
                 s.and_then(|s| s.parse().ok())
                     .ok_or_else(|| stomp_core::Error::Rejected("a slot number is missing".into()))
@@ -932,8 +1006,11 @@ fn model_list(which: &str) -> stomp_core::Result<&'static str> {
         "amp" => Ok(stomp_core::namfile::NAM_AMP_LIST),
         "drive" => Ok(stomp_core::namfile::NAM_DRIVE_LIST),
         "ir" => Ok(stomp_core::irfile::IR_LIST),
+        "pamp" => Ok(stomp_core::policy::PNAM_AMP_LIST),
+        "pdrive" => Ok(stomp_core::policy::PNAM_DRIVE_LIST),
+        "vxamp" => Ok(stomp_core::policy::VXAMP_LIST),
         _ => Err(stomp_core::Error::Rejected(
-            "the list must be amp, drive or ir".into(),
+            "the list must be amp, drive, ir, pamp, pdrive or vxamp".into(),
         )),
     }
 }

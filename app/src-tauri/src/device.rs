@@ -150,6 +150,21 @@ pub(crate) fn delete_preset_in(
     ))
 }
 
+/// Rename a stored preset (`WriteKind::PresetRename`: confirmed on a pedal over USB 2026-12-28).
+pub(crate) fn rename_preset_in(
+    session: Option<&mut Session>,
+    slot: usize,
+    name: &str,
+) -> Result<Vec<ValueChange>, String> {
+    let s = editable(session)?;
+    hardware_write_allowed(&s.source, WriteKind::PresetRename, "")?;
+    Ok(changes(
+        s.client
+            .rename_preset(&mut s.tree, slot, name)
+            .map_err(|e| note_link(s, e))?,
+    ))
+}
+
 /// Put a library IR in an empty IR slot (`WriteKind::IrUpload`, confirmed on a pedal over USB 2026-12-06).
 #[cfg(test)]
 pub(crate) fn upload_ir_in(
@@ -437,6 +452,16 @@ pub async fn delete_preset<R: Runtime>(
     app: AppHandle<R>,
 ) -> Result<Vec<ValueChange>, String> {
     with_session(app, unit, move |s| delete_preset_in(s, slot)).await
+}
+
+#[tauri::command]
+pub async fn rename_preset<R: Runtime>(
+    slot: usize,
+    name: String,
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<Vec<ValueChange>, String> {
+    with_session(app, unit, move |s| rename_preset_in(s, slot, &name)).await
 }
 
 #[tauri::command]

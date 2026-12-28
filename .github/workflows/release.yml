@@ -266,7 +266,8 @@ jobs:
             --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER"
 
   android:
-    # Android APK (Wi-Fi / Ethernet only for now: there is no USB serial or Bluetooth LE on Android in this app yet).
+    # Android APK (Wi-Fi / Ethernet and Bluetooth LE; there is no USB serial on Android in this app). Gradle compiles btleplug's
+    # Java half from the crate in Cargo.lock, so nothing extra is installed for it.
     # On tags it always runs; on manual runs only when the `android` input is ticked. With the ANDROID_KEYSTORE secrets
     # the APK is signed with your key (updates install over each other); without them it is signed with a throwaway key,
     # which installs fine for testing but cannot be upgraded by a build signed with another key.

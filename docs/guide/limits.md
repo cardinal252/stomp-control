@@ -26,6 +26,7 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 ## Demo and simulator only
 
 - Applying a snapshot, creating a preset from one, and importing a preset file.
+- Evening out preset levels (Library > Levels).
 - The whole-setup backup and restore (behind Development features).
 - The pedal password (Settings > Device): on a real pedal the app can now unlock a locked pedal (over USB or Wi-Fi; Bluetooth does not report the needed challenge), enabled ahead of a controlled hardware test. Setting, changing and removing a password stay refused on a real pedal (simulator and demo only) until their own test.
 - Editing the CC and program numbers on Settings > MIDI (editable on screen; the app refuses the writes on a real pedal).
@@ -56,7 +57,7 @@ The app is built and tested against a StompStation PRO. A **StompStation Core** 
 | macOS | USB, Bluetooth, Wi-Fi | Where the project is developed and tested. In-app updates are desktop only. |
 | Windows, Linux | USB, Bluetooth, Wi-Fi | Built in CI. Not tried on hardware. |
 | iPad | Bluetooth, Wi-Fi (not USB) | Built in CI. Bluetooth has been tried on an iOS device by the developer (December 2026); nothing else has been tried on an iPad. MIDI bridge supported (CoreMIDI, not run on an iPad), with Apple's Bluetooth MIDI screen for Bluetooth controllers (not run either). Updates come through TestFlight. |
-| Android | Wi-Fi only (Bluetooth and USB are not built) | Built in CI. Not tried on a device. No MIDI bridge. Updates come through the APK. See [android.md](../android.md). |
+| Android | Wi-Fi and Bluetooth (no USB) | Built in CI. Bluetooth was tried between two Android 16 emulators with a stand-in pedal, never on a real phone or with a real pedal. No MIDI bridge. Updates come through the APK. See [android.md](../android.md). |
 | Browser | Demo only | `pnpm dev`. |
 
 Faceplate fonts (the script logos) have not been checked on iPad, Android, Windows or Linux.

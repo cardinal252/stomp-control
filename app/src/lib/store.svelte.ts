@@ -9,7 +9,7 @@ import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as pres
 import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
 import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveStomp, loadStompHidden, saveLiveStomp, saveStompHidden, type StompHidden, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
-import { hardwareBlock, WIFI_SETTINGS } from "./policy";
+import { PRESET_COLOR, hardwareBlock, WIFI_SETTINGS } from "./policy";
 import { t, type MessageKey } from "./i18n.svelte";
 import { bandResetChanges, type BandReset } from "./eqBand";
 import { UndoCompare } from "./undo.svelte";
@@ -18,6 +18,7 @@ import { loadSetlistsFor, setlistsKey } from "./library";
 import type { LibraryEntry, RigPreset, Setlist, SetlistItem } from "./library";
 import type { IncomingPdf } from "./transfer";
 import { SnapshotLibrary } from "./library.svelte";
+import { LevelMatch } from "./levelmatch.svelte";
 import { Templates } from "./templates.svelte";
 import type { BlockTemplate, TemplateEntry } from "./blockTemplate";
 import { Setlists } from "./setlists.svelte";
@@ -83,6 +84,7 @@ const EDIT_PHRASE: Record<string, MessageKey> = {
   "remove effects": "editor.need.remove", "change the routing": "editor.need.routing", "replace effects": "editor.need.replace",
   "add effects": "editor.need.add", "turn effects on or off": "editor.need.onOff", "tap the tempo": "editor.need.tap",
   "save presets": "editor.need.savePresets", "create presets": "editor.need.createPresets", "delete presets": "editor.need.deletePresets",
+  "rename presets": "editor.need.renamePresets", "change the preset colour": "editor.need.presetColour",
   "assign knobs": "editor.need.knobs", "assign controllers": "editor.need.controllers", "reorder presets": "editor.need.reorderPresets",
   "send MIDI": "editor.need.midi", "reset the band's gain": "editor.need.bandGain", "reset the band": "editor.need.band",
   undo: "editor.need.undo", redo: "editor.need.redo", save: "editor.need.save", compare: "editor.need.compare",
@@ -248,7 +250,7 @@ export class AppStore {
   prompt = $state<DiscardPrompt | null>(null);
   /** The name box for creating a preset in an empty slot while one is open. */
   /** `copyOf` set: Save as (a copy of that preset, with any unsaved edits if it is the active one); otherwise a blank new preset. */
-  nameDialog = $state<{ slot: number; value: string; copyOf?: string } | null>(null);
+  nameDialog = $state<{ slot: number; value: string; copyOf?: string; renameOf?: string } | null>(null);
   /** The "Delete this preset?" question while one is open. */
   deleteDialog = $state<{ slot: number; name: string } | null>(null);
   /** Main view or the full-screen Settings sheet, and which of its sections is open. */
@@ -1061,6 +1063,57 @@ export class AppStore {
     if (blocked) { this.notice = blocked; return; }
     this.nameDialog = { slot, value: this.uniquePresetName(name), copyOf: name };
   }
+  /** Open the name box to rename the preset in `slot`. */
+  beginRename(slot: number) {
+    if (!this.tree || !this.requireEditing("rename presets")) return;
+    const blocked = hardwareBlock(this.source, "presetRename");
+    if (blocked) { this.notice = blocked; return; }
+    const name = presetSlots(this.tree)[slot]?.name;
+    if (!name) return;
+    // Renaming the loaded preset loads it again under its new name, which would drop unsaved edits.
+    if (this.dirty && currentPreset(this.tree) === name) { this.notice = t("library.lv.dirty"); return; }
+    this.nameDialog = { slot, value: name, renameOf: name };
+  }
+  async #rename(slot: number, from: string, to: string): Promise<boolean> {
+    this.nameDialog = null;
+    if (from === to) return true;
+    let ok = false;
+    await this.#exclusive(async () => {
+      try {
+        const active = !!this.tree && currentPreset(this.tree) === from;
+        this.#applyChanges(await this.#api.renamePreset(slot, to));
+        const hidden = this.stompHiddenIn(from);
+        this.#setStompHidden(from, []);
+        this.#setStompHidden(to, hidden);
+        this.#setlists.presetRenamed(from, to);
+        for (const p of pedals.list) if (p !== this) p.#setlists.rigPresetRenamed(pedalKey(this), from, to);
+        if (active) { this.dirty = false; this.#resetHistory(); }
+        ok = true;
+        this.notice = t("editor.msg.renamed", { from, name: to });
+      } catch (e) {
+        this.writeError = e instanceof Error ? e.message : String(e);
+      }
+    });
+    return ok;
+  }
+
+  /** Set the loaded preset's footswitch LED colour (`#rrggbb` or `rrggbb`; black is off). Part of the preset, so it lasts only once saved. */
+  async setPresetColour(hex: string) {
+    if (!this.tree || !this.requireEditing("change the preset colour")) return;
+    const blocked = hardwareBlock(this.source, "value", PRESET_COLOR);
+    if (blocked) { this.notice = blocked; return; }
+    const v = hex.replace(/^#/, "").toLowerCase(); // lower case, as VoidX sends it
+    if (String(this.tree.get(PRESET_COLOR)?.value ?? "").toLowerCase() === v) return;
+    await this.#exclusive(async () => {
+      try {
+        this.#applyChanges(await this.#api.writeValue(PRESET_COLOR, v));
+        this.dirty = true;
+        this.#undo.unrecorded();
+      } catch (e) {
+        this.writeError = e instanceof Error ? e.message : String(e);
+      }
+    });
+  }
   cancelStore() { this.nameDialog = null; }
 
   /** Create a blank preset called `name` in the chosen empty slot and make it the active preset. The current sound's unsaved edits are not carried over, so they are asked about first. */
@@ -1069,9 +1122,10 @@ export class AppStore {
     const tree = this.tree;
     if (!d || !tree) return false;
     const clean = name.trim();
-    const taken = presetListOf(tree).some((p) => p.name.toLowerCase() === clean.toLowerCase());
+    const taken = presetListOf(tree).some((p) => p.name.toLowerCase() === clean.toLowerCase() && !(d.renameOf && p.index === d.slot));
     if (!clean || clean.length > 32) { this.writeError = t("editor.msg.nameLength"); return false; }
     if (taken) { this.writeError = t("editor.msg.nameTaken", { name: clean }); return false; }
+    if (d.renameOf) return this.#rename(d.slot, d.renameOf, clean);
     if (d.copyOf) {
       // Save as: the copy is the sound of that preset, so load it first (asking about edits to another one).
       if (currentPreset(tree) !== d.copyOf) {
@@ -1302,6 +1356,15 @@ export class AppStore {
 
   // ---- Library of snapshots, preset files and backups (library.svelte.ts) ----
   // Shared by every pedal (it is kept on this computer, not on a pedal) and always acts on the pedal on screen.
+  /** Preset level matching (levelmatch.svelte.ts); acts on the pedal on screen. */
+  static readonly #sharedLevels = new LevelMatch({
+    tree: () => store.tree, source: () => store.source, dirty: () => store.dirty,
+    requireEditing: () => store.requireEditing("save presets"),
+    markClean: () => { store.dirty = false; store.#resetHistory(); },
+    exclusive: (fn) => store.#exclusive(fn),
+    applyChanges: (c) => store.#applyChanges(c),
+  });
+  readonly levels = AppStore.#sharedLevels;
   static readonly #sharedLibrary = new SnapshotLibrary({
     tree: () => store.tree, version: () => store.version, deviceName: () => store.name,
     setNotice: (t) => { store.notice = t; }, setWriteError: (t) => { store.writeError = t; },

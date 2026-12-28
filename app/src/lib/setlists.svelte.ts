@@ -46,6 +46,18 @@ export class Setlists {
   rename(id: string, name: string) {
     this.#edit((s) => ({ ...s, lists: s.lists.map((l) => (l.id === id ? { ...l, name: name.trim().slice(0, 60) || l.name } : l)) }));
   }
+  /** A preset of this pedal was renamed: songs follow it. */
+  presetRenamed(from: string, to: string) {
+    this.#follow((x) => (x.preset === from ? { ...x, preset: to } : x));
+  }
+  /** A preset of another pedal (`key`) was renamed: songs that choose it on that pedal follow it. */
+  rigPresetRenamed(key: string, from: string, to: string) {
+    this.#follow((x) => (x.rig?.some((r) => r.key === key && r.preset === from) ? { ...x, rig: x.rig.map((r) => (r.key === key && r.preset === from ? { ...r, preset: to } : r)) } : x));
+  }
+  #follow(f: (x: SetlistItem) => SetlistItem) {
+    if (!this.state.lists.some((l) => l.items.some((x) => f(x) !== x))) return;
+    this.#edit((s) => ({ ...s, lists: s.lists.map((l) => ({ ...l, items: l.items.map(f) })) }));
+  }
   setActive(id: string | null) {
     this.#edit((s) => ({ ...s, active: id === null || s.lists.some((l) => l.id === id) ? id : s.active }));
   }

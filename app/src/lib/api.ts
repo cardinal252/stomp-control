@@ -4,6 +4,7 @@ import { Tree, isEditable, validateModel, validateWrite, type RawNode, type Valu
 import { controllers as controllersOf, isLinkable } from "./midimap";
 import { ROUTER, chainToValue, parseChain, moved, validateRouter } from "./chain";
 
+import { PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST } from "./policy";
 import { t } from "./i18n.svelte";
 import type { LibraryItem } from "./tone3000";
 import { DEFAULT_UNIT } from "./prefs";
@@ -42,6 +43,9 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 /** Browser demo: an in-memory stand-in for the device so editing can be tried and tested. */
 let demo: Tree | null = null;
 let demoBase = new Map<string, unknown>();
+/** The sound of each preset saved in the demo, by name, as the Rust simulator keeps it. */
+let demoSaved = new Map<string, ValueChange[]>();
+const keepDemoSound = (t: Tree, name: string) => demoSaved.set(name, [...t.nodes].filter(([p]) => p.startsWith("root\\app\\") && p !== PRESET).map(([path, n]) => ({ path, value: structuredClone(n.value) })));
 
 /** A pedal the start screen found and how to reach it (`address` is the USB port path or the Wi-Fi `host:port`). */
 export interface Discovered { source: Exclude<Source, "sim">; name: string; address: string | null; /** dBm where the scan reports it (Bluetooth only). */ signal?: number | null; /** The unit's key when the scan learned it (Wi-Fi), for its nickname. */ key?: string | null }
@@ -53,8 +57,27 @@ export async function scan(bluetooth = false, patient = true): Promise<Discovere
   return inTauri() ? invoke<Discovered[]>("scan", { bluetooth, patient }) : [];
 }
 
+/** Why Bluetooth cannot be used now; `ready` when it can. Only Android ever says anything else (bluetooth.rs). */
+export type BluetoothState = "ready" | "denied" | "off" | "location-off" | "missing" | "failed";
+
+/** Get Bluetooth ready, asking for the permission where the app has to (Android). Call it when the user asks for Bluetooth. */
+export async function bluetoothPrepare(): Promise<BluetoothState> {
+  return inTauri() ? ((await invoke<BluetoothState | undefined>("bluetooth_prepare", { ask: true })) ?? "ready") : "ready";
+}
+
+/** What to do about it, in words; empty when Bluetooth is ready. */
+export const bluetoothProblem = (s: BluetoothState) => (s === "ready" ? "" : t(`connect.bt.${s}`));
+
+/** Before opening a unit: over Bluetooth, get it ready or say why it cannot be used. */
+async function readyFor(source: Source) {
+  if (source !== "ble") return;
+  const problem = bluetoothProblem(await bluetoothPrepare());
+  if (problem) throw new Error(problem);
+}
+
 /** `address` (`host:port`) is only used for Wi-Fi; without it the pedal is found on the network. */
 export async function connect(source: Source, address?: string): Promise<Snapshot> {
+  if (inTauri()) await readyFor(source);
   if (inTauri()) return invoke<Snapshot>("connect", { source, address: address?.trim() || null });
   if (source !== "sim") throw new Error("USB, Bluetooth and Wi-Fi need the desktop app. Use the demo in the browser.");
   const res = await fetch("/tree.json");
@@ -62,6 +85,7 @@ export async function connect(source: Source, address?: string): Promise<Snapsho
   const data = await res.json();
   demo = new Tree(structuredClone(data.nodes));
   demoBase = new Map(Array.from(demo.nodes, ([p, n]) => [p, structuredClone(n.value)] as [string, unknown]));
+  demoSaved = new Map();
   return { source, ...data };
 }
 
@@ -71,6 +95,7 @@ export interface UnitReportData { source: Source; name: string; version: string;
 /** Desktop app only. Refused while a unit is connected (a unit takes one connection). */
 export async function unitReportData(source: Source, address?: string): Promise<UnitReportData> {
   if (!inTauri()) throw new Error("The unit report needs the desktop app.");
+  await readyFor(source);
   return invoke<UnitReportData>("unit_report_data", { source, address: address?.trim() || null });
 }
 
@@ -187,7 +212,9 @@ export async function selectPreset(name: string): Promise<ValueChange[]> {
   // Same canned variants as the Rust simulator: reset to the capture, then tweak per preset.
   for (const [p, v] of demoBase) if (p.startsWith("root\\app\\") && p !== PRESET) t.apply([{ path: p, value: structuredClone(v) }]);
   t.apply([{ path: PRESET, value: name }]);
-  if (idx > 0) {
+  const saved = demoSaved.get(name);
+  if (saved) t.apply(structuredClone(saved));
+  else if (idx > 0) {
     ["gate", "comp", "drive", "ir", "eq"].forEach((b, k) => t.apply([{ path: `root\\app\\${b}\\on_off`, value: (idx >> k) & 1 ? "ON" : "OFF" }]));
     if (idx % 2 === 1) { const c = parseChain(t); if (c) t.apply([{ path: ROUTER, value: chainToValue(moved(c, 0, 3)) }]); }
   }
@@ -215,7 +242,8 @@ export async function setChain(value: unknown): Promise<ValueChange[]> {
 /** Save the current state into the selected preset. Simulator only for now. */
 export async function savePreset(): Promise<void> {
   if (inTauri()) return invoke<void>("save_preset");
-  need();
+  const t = need();
+  keepDemoSound(t, String(t.get(PRESET)?.value ?? ""));
 }
 
 /** Reorder presets (`dmove`). Simulator only: the real device's reply is unconfirmed. */
@@ -249,6 +277,7 @@ export async function storePreset(name: string, slot?: number, blank = false): P
   if (blank) out.push(...blankChanges(t));
   out.push({ path: "root\\presets", value: list }, { path: PRESET, value: n });
   t.apply(out);
+  keepDemoSound(t, n);
   return out;
 }
 
@@ -325,7 +354,7 @@ export async function uploadModel(list: string, slot: number, name: string, id: 
   return [{ path: list, value: names }];
 }
 
-const MODEL_LISTS = ["root\\nam_amp", "root\\nam_drive", "root\\ir_list"];
+const MODEL_LISTS = ["root\\nam_amp", "root\\nam_drive", "root\\ir_list", PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST];
 function demoList(list: string): { names: string[]; put: (n: string[]) => ValueChange[] } {
   if (!MODEL_LISTS.includes(list)) throw new Error("that is not a model or IR list of the pedal");
   const t = need();
@@ -377,6 +406,24 @@ export async function downloadModel(list: string, slot: number, name: string, on
   if (list !== "root\\nam_amp" && list !== "root\\nam_drive") throw new Error("only NAM models can be read back off the pedal, not IRs");
   if (!demoList(list).names[slot]) throw new Error("that slot is empty");
   return null; // the browser demo has no file to copy; the caller adds a stand-in to its demo library
+}
+
+/** Rename the preset in `slot`, keeping its sound and place. Confirmed on a pedal over USB 2026-12-28. */
+export async function renamePreset(slot: number, name: string): Promise<ValueChange[]> {
+  if (inTauri()) return invoke<ValueChange[]>("rename_preset", { slot, name });
+  const t = need();
+  const list = [...(t.get("root\\presets")?.value as string[])];
+  const old = list[slot];
+  if (!old) throw new Error("that preset slot is empty");
+  if (!name || name.length > 32) throw new Error("a preset name must be 1 to 32 characters");
+  if (list.some((n, i) => i !== slot && n.toLowerCase() === name.toLowerCase())) throw new Error(`a preset called "${name}" already exists`);
+  list[slot] = name;
+  const kept = demoSaved.get(old);
+  if (kept) { demoSaved.delete(old); demoSaved.set(name, kept); }
+  const changes: ValueChange[] = [{ path: "root\\presets", value: list }];
+  if (t.get(PRESET)?.value === old) changes.push({ path: PRESET, value: name });
+  t.apply(changes);
+  return changes;
 }
 
 /** Delete the preset in `slot`, leaving it empty. On the pedal it is a blank-record write, confirmed 2026-12-05. */
@@ -571,7 +618,7 @@ export async function disconnect(): Promise<void> {
   if (inTauri()) await invoke("disconnect");
 }
 
-/** The connection types this build can open (the iPad and Android builds have no USB; Android has no Bluetooth). */
+/** The connection types this build can open (the iPad and Android builds have no USB). */
 export async function availableSources(): Promise<string[]> {
   const all = ["usb", "ble", "wifi", "sim"];
   return inTauri() ? invoke<string[]>("available_sources").then((s) => (Array.isArray(s) ? s : all)).catch(() => all) : all;
@@ -591,7 +638,7 @@ export async function clearDiagnostics(): Promise<void> {
   if (inTauri()) await invoke<void>("diagnostics_clear");
 }
 
-/** Whether the start screen should include Bluetooth in its first scan (release builds). */
+/** Whether the start screen should include Bluetooth in its first scan (release builds; on Android once it is allowed and on). */
 export async function bluetoothDefault(): Promise<boolean> {
   return inTauri() ? invoke<boolean>("bluetooth_default").catch(() => false) : false;
 }
@@ -699,9 +746,12 @@ export async function openBluetoothMidi(closed?: () => void): Promise<void> {
 /** Peak levels in dB per channel (-110 is silence); `null` where the pedal reports nothing for a channel. */
 export interface Meters { inputs: (number | null)[]; outputs: (number | null)[]; /** Pedal changes found by the same read (the pedal gives each change to the first read). */ changes?: ValueChange[] }
 
-/** One read of the pedal's level meters. The browser demo has no pedal, so it returns a slow made-up signal. */
+/** One read of the pedal's level meters. The browser demo has no pedal, so it returns a slow made-up signal in which each preset has its own loudness and its Level moves the output. */
 export async function readMeters(now = Date.now()): Promise<Meters> {
   if (inTauri()) return invoke<Meters>("read_meters");
   const wave = (t: number, f: number, lo: number, hi: number) => lo + (hi - lo) * (0.5 + 0.5 * Math.sin((2 * Math.PI * t * f) / 1000));
-  return { inputs: [wave(now, 0.7, -40, -8), null], outputs: [wave(now, 0.5, -34, -4), wave(now, 0.43, -36, -5)] };
+  const slot = Math.max(0, ((demo?.get("root\\presets")?.value as string[] | undefined) ?? []).indexOf(String(demo?.get(PRESET)?.value)));
+  const level = Number(demo?.get("root\\app\\output\\pst\\level")?.value ?? 0);
+  const out = (db: number) => Math.min(0, Math.max(-110, db + [0, 5, -4, 2, -7, 3][slot % 6] + level));
+  return { inputs: [wave(now, 0.7, -24, -14), null], outputs: [out(wave(now, 0.5, -28, -20)), out(wave(now, 0.43, -29, -21))] };
 }

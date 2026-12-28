@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -14,7 +15,23 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// btleplug's Android half is Java source inside the Rust crate. It is compiled from the crate that Cargo.lock pins, so
+// it always matches the Rust half and there is no copy to keep up to date.
+val btleplugJava: File = run {
+    val metadata = providers.exec {
+        workingDir(file("../../.."))
+        commandLine("cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", "aarch64-linux-android")
+    }.standardOutput.asText.get()
+    @Suppress("UNCHECKED_CAST")
+    val packages = (JsonSlurper().parseText(metadata) as Map<String, Any>)["packages"] as List<Map<String, Any>>
+    val manifest = packages.single { it["name"] == "btleplug" }["manifest_path"] as String
+    File(manifest).resolveSibling("src/droidplug/java/src/main/java").also {
+        check(it.isDirectory) { "btleplug has no Java sources at $it" }
+    }
+}
+
 android {
+    sourceSets.getByName("main").java.srcDir(btleplugJava)
     compileSdk = 37
     namespace = "app.stompcontrol.desktop"
     defaultConfig {

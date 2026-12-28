@@ -362,6 +362,12 @@ impl Tree {
             },
             // Only plain value items are writable. Structural items (blocks, folders, modules,
             // assigns, the master/NAM pickers…) are never written by value.
+            Kind::Item { item_type } if item_type == "color" => match value.as_str() {
+                Some(s) if s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                    Ok(value.clone())
+                }
+                _ => reject("a colour must be six hexadecimal digits"),
+            },
             Kind::Item { item_type } if WRITABLE_ITEM_TYPES.contains(&item_type.as_str()) => {
                 if matches!(value, Value::String(_) | Value::Number(_) | Value::Bool(_)) {
                     Ok(value.clone())
@@ -560,6 +566,11 @@ mod tests {
         assert!(t
             .validate_write("root\\app\\output\\pst\\color", &json!("FF0000"))
             .is_ok());
+        for bad in [json!("#FF0000"), json!("red"), json!(12), json!("")] {
+            assert!(is_rejected(
+                t.validate_write("root\\app\\output\\pst\\color", &bad)
+            ));
+        }
     }
 
     #[test]

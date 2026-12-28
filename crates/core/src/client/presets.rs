@@ -260,6 +260,65 @@ impl<T: Transport> Client<T> {
         Ok((slot, changes))
     }
 
+    /// Rename the stored preset in `slot`, keeping its sound and place. The request is the one that renames a model (a
+    /// 128-byte name record at chunk -1), which is also the record a preset delete blanks; VoidX's own preset rename was
+    /// never captured, but the pedal took this one (`WriteKind::PresetRename`, confirmed over USB 2026-12-28). The list is read back and nothing but this
+    /// slot may differ. A renamed active preset is selected again under its new name, or a later save would store the old
+    /// name as a new preset; that reloads it, so the caller makes sure there are no unsaved edits.
+    pub fn rename_preset(
+        &mut self,
+        tree: &mut Tree,
+        slot: usize,
+        name: &str,
+    ) -> Result<Vec<(String, Value)>> {
+        let name = name.trim();
+        let mut expect = preset_names(tree);
+        let old = match expect.get(slot) {
+            Some(n) if !n.is_empty() => n.clone(),
+            _ => return Err(Error::Rejected("that preset slot is empty".into())),
+        };
+        if name.is_empty() || name.len() > 32 || name.chars().any(char::is_control) {
+            return Err(Error::Rejected(
+                "a preset name must be 1 to 32 characters".into(),
+            ));
+        }
+        if expect
+            .iter()
+            .enumerate()
+            .any(|(i, p)| i != slot && p.eq_ignore_ascii_case(name))
+        {
+            return Err(Error::Rejected(format!(
+                "a preset called {name:?} already exists"
+            )));
+        }
+        if old == name {
+            return Ok(Vec::new());
+        }
+        let active = self.read_value("root\\app\\preset")?.as_str() == Some(old.as_str());
+        expect[slot] = name.to_string();
+        self.exchange(&[super::models::rename_line("root\\presets", slot, name)])?;
+        let mut changes = Vec::new();
+        let mut tries = 0;
+        loop {
+            changes.extend(self.refresh_changes(tree, "root\\presets")?);
+            tries += 1;
+            if preset_names(tree) == expect {
+                break;
+            }
+            if tries >= STORE_POLLS {
+                return Err(Error::Rejected(
+                    "the pedal did not rename that preset: check the pedal before trying again"
+                        .into(),
+                ));
+            }
+            std::thread::sleep(STORE_POLL_EVERY);
+        }
+        if active {
+            changes.extend(self.select_preset(tree, name)?);
+        }
+        Ok(changes)
+    }
+
     /// Delete the preset in `slot`, leaving the slot empty (the pedal does not shift later presets up).
     /// The request is what VoidX sent, captured through the recording proxy on 2026-12-05:
     /// `dwrite root\presets:{"index":i,"chunk":-1,"value":"<256 hex zeros>"}`, i.e. a blank 128-byte

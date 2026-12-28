@@ -6,14 +6,16 @@
   import { SETLIST_MAX_BYTES } from "../lib/transfer";
   import { readZip } from "../lib/zip";
   import { missingModels, type DiffRow, type SnapshotDiff } from "../lib/snapshot";
+  import PresetsPane from "./PresetsPane.svelte";
   import TemplatesPane from "./TemplatesPane.svelte";
+  import LevelMatchPane from "./LevelMatchPane.svelte";
   import ModelManager from "./ModelManager.svelte";
   import { models } from "../lib/models.svelte";
   import { currentPreset, presetLabel, presetList } from "../lib/model";
 import { t, tn } from "../lib/i18n.svelte";
 
   /** Effects (templates): kept in this app only; recalling one writes ordinary values to the pedal. */
-  const TABS = $derived<[LibraryTab, string][]>([["library", t("library.tab.snapshots")], ["changes", t("library.tab.changes")], ["setlists", t("library.tab.setlists")], ["models", t("library.mm.title")], ["tone3000", "TONE3000"], ["templates", t("library.tab.effects")]]);
+  const TABS = $derived<[LibraryTab, string][]>([["presets", t("library.tab.presets")], ["library", t("library.tab.snapshots")], ["changes", t("library.tab.changes")], ["setlists", t("library.tab.setlists")], ["models", t("library.mm.title")], ["tone3000", "TONE3000"], ["templates", t("library.tab.effects")], ...(store.unconfirmedUi ? [["levels", t("library.tab.levels")] as [LibraryTab, string]] : [])]);
   const MAX_ROWS = 60;
   const fail = (e: unknown) => (sheet.error = e instanceof Error ? e.message : String(e));
   const fmt = (v: unknown) => (v === undefined ? "–" : typeof v === "number" ? String(Math.round(v * 1000) / 1000) : String(v));
@@ -97,7 +99,7 @@ import { t, tn } from "../lib/i18n.svelte";
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (sheet.open && sheet.tab !== "models" && sheet.tab !== "tone3000" && e.key === "Escape") { e.preventDefault(); if (big !== null) big = null; else sheet.close(); } }} />
+<svelte:window onkeydown={(e) => { if (sheet.open && !e.defaultPrevented && sheet.tab !== "models" && sheet.tab !== "tone3000" && e.key === "Escape") { e.preventDefault(); if (big !== null) big = null; else sheet.close(); } }} />
 
 {#if sheet.open && (store.tree || sheet.tab === "models")}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -168,8 +170,12 @@ import { t, tn } from "../lib/i18n.svelte";
 
         {:else if sheet.tab === "models" || sheet.tab === "tone3000"}
           <ModelManager />
+        {:else if sheet.tab === "presets"}
+          <PresetsPane />
         {:else if sheet.tab === "templates"}
           <TemplatesPane />
+        {:else if sheet.tab === "levels"}
+          <LevelMatchPane />
         {:else if sheet.tab === "changes"}
           <div class="bar">
             <span data-testid="ls-changes-title"><b>{currentPreset(store.tree!)}</b>: {store.dirty ? t("library.changesEdited") : t("library.changesSame")}</span>

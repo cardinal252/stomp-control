@@ -1,6 +1,7 @@
 //! Tauri shell: owns the device session and exposes read-only commands to the UI.
 //! All protocol logic lives in `stomp-core`; this file is glue.
 
+mod bluetooth;
 mod bluetooth_midi;
 mod bridge;
 mod device;
@@ -30,7 +31,6 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-#[cfg(not(target_os = "android"))]
 use stomp_core::ble::BleTransport;
 use stomp_core::net::TcpTransport;
 use stomp_core::policy::{TUNER_ON, TUNER_REF};
@@ -52,6 +52,7 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
+        .plugin(bluetooth::plugin())
         .manage(Units::default())
         .manage(TunerPoll::default())
         .manage(bridge::BridgeState::default())
@@ -116,6 +117,7 @@ pub fn run() {
             swap_presets,
             store_preset,
             delete_preset,
+            rename_preset,
             upload_ir,
             upload_model,
             rename_model,
@@ -124,6 +126,7 @@ pub fn run() {
             download_model,
             assign_knob,
             assign_controller,
+            bluetooth::bluetooth_prepare,
             bluetooth_midi::bluetooth_midi_kind,
             bluetooth_midi::bluetooth_midi_open,
             bridge::bridge_ports,

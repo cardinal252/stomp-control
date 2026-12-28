@@ -202,6 +202,46 @@ fn move_and_delete_preset_need_allow_write_and_numeric_slots() {
 }
 
 #[test]
+fn rename_preset_and_preset_colour_need_allow_write_and_report_what_changed() {
+    let addr = serve();
+    let run = |flags: &[&str], cmd: &[&str]| {
+        let mut a = vec!["--wifi", addr.as_str()];
+        a.extend_from_slice(flags);
+        a.extend_from_slice(cmd);
+        ctl(&a)
+    };
+    for cmd in [
+        &["rename-preset", "1", "New Name"][..],
+        &["preset-colour", "00b6ff"][..],
+        &["rename-model", "vxamp", "0", "X"][..],
+    ] {
+        assert_eq!(run(&[], cmd).status.code(), Some(3), "{cmd:?}");
+    }
+    // the 2.5.3 lists are untried on a pedal, so they need --experimental as well
+    let vx = &["rename-model", "vxamp", "0", "X"];
+    assert_eq!(run(&EXP[..1], vx).status.code(), Some(3));
+    let o = run(&EXP[..1], &["rename-preset", "1", "New Name"]);
+    let out = text(&o.stdout);
+    assert!(o.status.success(), "{out} {}", text(&o.stderr));
+    assert!(
+        out.contains("slot 1:") && out.contains("-> \"New Name\""),
+        "{out}"
+    );
+    assert!(!run(&EXP, &["rename-preset", "x", "Name"]).status.success());
+
+    let o = run(&EXP[..1], &["preset-colour", "00b6ff"]);
+    let out = text(&o.stdout);
+    assert!(o.status.success(), "{out} {}", text(&o.stderr));
+    assert!(
+        out.contains("now holds \"00b6ff\"") && out.contains("restored"),
+        "{out}"
+    );
+    let o = run(&EXP, &["preset-colour", "00b6ff", "keep"]);
+    assert!(text(&o.stdout).contains("left as it is"));
+    assert!(!run(&EXP, &["preset-colour", "blue"]).status.success());
+}
+
+#[test]
 fn move_and_delete_preset_report_what_changed_on_the_simulated_pedal() {
     let addr = serve();
     let run = |cmd: &[&str]| {
@@ -658,4 +698,62 @@ fn sweep_needs_a_port() {
         "{}",
         text(&o.stderr)
     );
+}
+
+/// A preset file made from the simulated pedal's tree, with a few values changed.
+fn preset_file(name: &str) -> std::path::PathBuf {
+    use stomp_core::{Kind, Tree};
+    let t = Tree::from_browse(FIXTURE).unwrap();
+    let (mut values, mut models) = (serde_json::Map::new(), serde_json::Map::new());
+    for n in t.iter().filter(|n| n.path.starts_with("root\\app\\")) {
+        match n.kind {
+            Kind::Float { .. } | Kind::Enum { .. } if !n.is_read_only() => {
+                values.insert(n.path.clone(), n.value.clone());
+            }
+            Kind::PList { .. } => {
+                models.insert(n.path.clone(), n.value.clone());
+            }
+            _ => {}
+        }
+    }
+    values.insert("root\\app\\output\\pst\\level".into(), (-4.5).into());
+    let file = serde_json::json!({"format": "stompstation-preset", "version": 1, "name": "From file",
+        "router": t.get("root\\app\\router").unwrap().value, "values": values, "models": models});
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("{name}-{}.stomppreset.json", std::process::id()));
+    std::fs::write(&path, file.to_string()).unwrap();
+    path
+}
+
+#[test]
+fn restore_test_puts_a_preset_file_back_compares_it_and_cleans_up() {
+    let addr = serve();
+    let path = preset_file("restore");
+    let f = path.to_str().unwrap();
+    // importing is not confirmed on a pedal: both flags are needed, `check` needs none
+    for flags in [&[][..], &["--allow-write"], &["--experimental"]] {
+        let o = ctl(&[&["--wifi", &addr][..], flags, &["restore-test", f]].concat());
+        assert_eq!(o.status.code(), Some(3), "{flags:?}");
+    }
+    let o = ctl(&["--wifi", &addr, "restore-test", f, "check"]);
+    assert!(o.status.success(), "{}", text(&o.stderr));
+    assert!(text(&o.stdout).contains("nothing was written"));
+
+    let ex = ["--wifi", &addr, "--allow-write", "--experimental"];
+    let o = ctl(&[&ex[..], &["restore-test", f]].concat());
+    let out = text(&o.stdout);
+    assert!(o.status.success(), "{out}{}", text(&o.stderr));
+    assert_eq!(out.matches("PASS").count(), 4, "{out}");
+    assert!(!out.contains("FAIL") && !out.contains("left "), "{out}");
+
+    let o = ctl(&[&ex[..], &["restore-test", f, "keep"]].concat());
+    let out = text(&o.stdout);
+    assert!(o.status.success(), "{out}");
+    assert!(out.contains("delete-preset"), "{out}");
+
+    let o = ctl(&[&ex[..], &["restore-test", "/no/such/file"]].concat());
+    assert_eq!(o.status.code(), Some(1));
+    let o = ctl(&[&ex[..], &["restore-test", f, "nonsense"]].concat());
+    assert_eq!(o.status.code(), Some(2));
+    let _ = std::fs::remove_file(path);
 }

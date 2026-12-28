@@ -31,7 +31,12 @@ pub struct SimDevice {
     /// The device challenge presented in the token line (fixed for the connection), as the real pedal
     /// does. Any stable 16-hex value works; the client hashes the password against exactly this.
     challenge: String,
+    /// When set, the level meters move as if someone were playing (see [`SimDevice::with_signal`]).
+    signal: bool,
 }
+
+const METERS: &str = "root\\sys\\_meters";
+const PRESET_LEVEL: &str = "root\\app\\output\\pst\\level";
 
 impl SimDevice {
     pub fn from_browse(browse_text: &str) -> Result<Self> {
@@ -47,7 +52,43 @@ impl SimDevice {
             enforce_lock: false,
             authed: false,
             challenge: "5A17C0DE5A17C0DE".to_string(),
+            signal: false,
         })
+    }
+
+    /// Make the level meters move as if a guitar were being played, so level matching can be tried without a pedal:
+    /// each preset has its own loudness and its Level moves the output by as many dB. Made up, and off by default so
+    /// tests that read the whole tree see fixed values. How a real pedal's meters follow its Level is not known.
+    pub fn with_signal(mut self) -> Self {
+        self.signal = true;
+        self
+    }
+
+    fn play(&mut self) {
+        let slot = self
+            .tree
+            .get(PRESET)
+            .and_then(|n| n.value.as_str())
+            .and_then(|p| {
+                let names = self.tree.strings("root\\presets")?;
+                names.iter().position(|n| n == p)
+            })
+            .unwrap_or(0);
+        let level = self
+            .tree
+            .get(PRESET_LEVEL)
+            .and_then(|n| n.value.as_f64())
+            .unwrap_or(0.0);
+        let wobble = 3.0 * (self.frames_handled as f64 * 0.9).sin();
+        let out = -24.0 + [0.0, 5.0, -4.0, 2.0, -7.0, 3.0][slot % 6] + level + wobble;
+        for (meter, db) in [
+            ("_in0", -18.0 + wobble),
+            ("_out0", out),
+            ("_out1", out - 1.0),
+        ] {
+            self.tree
+                .set_value(&format!("{METERS}\\{meter}"), json!(db.clamp(-110.0, 0.0)));
+        }
     }
 
     /// Make the simulator enforce its lock password like a real firmware-2.5.3 pedal (see
@@ -144,6 +185,9 @@ impl SimDevice {
                     out.extend(self.tree.subtree(rest).map(|n| n.to_line()));
                 }
                 "read" => {
+                    if self.signal && rest.starts_with(METERS) {
+                        self.play();
+                    }
                     let locked = self.locked();
                     out.extend(self.tree.subtree(rest).map(|n| {
                         // A locked pedal reads its password back empty (confirmed on hardware).
@@ -251,6 +295,9 @@ impl SimDevice {
                 // A save names the preset being saved (VoidX sends `{"value":"<name>","save":"save"}`); "" is
                 // accepted as "the current one".
                 Some(name) if save && (name.is_empty() || current.as_str() == Some(name)) => {
+                    if let Some(active) = current.as_str().filter(|n| !n.is_empty()) {
+                        self.keep_sound(active);
+                    }
                     self.saves += 1
                 }
                 // Save as (captured from VoidX): a save under an unused name stores the current state in the
@@ -348,6 +395,17 @@ impl SimDevice {
         }
     }
 
+    /// Keep the current `root\\app` state as what `name` loads, as a save does on the pedal.
+    fn keep_sound(&mut self, name: &str) {
+        let content: Vec<(String, Value)> = self
+            .tree
+            .subtree("root\\app")
+            .filter(|n| n.path != PRESET)
+            .map(|n| (n.path.clone(), n.value.clone()))
+            .collect();
+        self.stored.insert(name.to_string(), content);
+    }
+
     /// Store the current `root\\app` state under a new name in the first empty slot.
     fn save_as(&mut self, name: &str) -> bool {
         let Some(mut list) = self
@@ -363,15 +421,9 @@ impl SimDevice {
         let Some(slot) = list.iter().position(|p| p.as_str() == Some("")) else {
             return false;
         };
-        let content: Vec<(String, Value)> = self
-            .tree
-            .subtree("root\\app")
-            .filter(|n| n.path != PRESET)
-            .map(|n| (n.path.clone(), n.value.clone()))
-            .collect();
         list[slot] = json!(name);
         self.tree.set_value("root\\presets", Value::Array(list));
-        self.stored.insert(name.to_string(), content);
+        self.keep_sound(name);
         self.tree.set_value(PRESET, json!(name));
         self.saves += 1;
         true
@@ -379,8 +431,8 @@ impl SimDevice {
 
     /// `dwrite root\presets:{"index":i,"chunk":-1,"value":"<zeros>"}`: a blank record empties the slot
     /// (confirmed on the pedal 2026-12-05, which does not shift later presets) and forgets what was
-    /// stored under that name. Echoes the request without the value, like the pedal. Anything else is
-    /// ignored.
+    /// stored under that name. A record holding a name renames the slot, as the pedal did 2026-12-28. The active
+    /// preset's node keeps the old name here, the harder case for the client; what the pedal's does was not looked at. Echoes the request without the value, like the pedal. Anything else is ignored.
     fn dwrite(&mut self, path: &str, body: Option<&str>) -> Option<String> {
         if MODEL_LISTS.contains(&path) {
             return self.dwrite_model(path, body);
@@ -394,6 +446,30 @@ impl SimDevice {
             .get("value")
             .and_then(Value::as_str)
             .is_some_and(|z| !z.is_empty() && z.bytes().all(|b| b == b'0'));
+        let name: String = v
+            .get("value")
+            .and_then(Value::as_str)
+            .map(|h| {
+                let bytes: Vec<u8> = (0..h.len() / 2)
+                    .map_while(|k| u8::from_str_radix(h.get(2 * k..2 * k + 2)?, 16).ok())
+                    .take_while(|b| *b != 0)
+                    .collect();
+                String::from_utf8_lossy(&bytes).into_owned()
+            })
+            .unwrap_or_default();
+        if !blank && !name.is_empty() && v.get("chunk").and_then(Value::as_i64) == Some(-1) {
+            let mut list = self.tree.get(path)?.value.as_array()?.clone();
+            if let Some(old) = list.get(i).and_then(Value::as_str).map(String::from) {
+                if !old.is_empty() {
+                    // A preset never saved here sounds as `load_preset` makes it, by slot, so only a kept sound moves.
+                    if let Some(sound) = self.stored.remove(&old) {
+                        self.stored.insert(name.clone(), sound);
+                    }
+                    list[i] = json!(name);
+                    self.tree.set_value(path, Value::Array(list));
+                }
+            }
+        }
         if blank {
             let mut list = self.tree.get(path)?.value.as_array()?.clone();
             if let Some(name) = list.get(i).and_then(Value::as_str).map(String::from) {
@@ -622,7 +698,14 @@ impl SimDevice {
 }
 
 /// Lists of models and IRs that VoidX fills with `dwrite` (chunks of a file).
-const MODEL_LISTS: [&str; 3] = ["root\\nam_amp", "root\\nam_drive", "root\\ir_list"];
+const MODEL_LISTS: [&str; 6] = [
+    "root\\nam_amp",
+    "root\\nam_drive",
+    "root\\ir_list",
+    crate::policy::PNAM_AMP_LIST,
+    crate::policy::PNAM_DRIVE_LIST,
+    crate::policy::VXAMP_LIST,
+];
 const PRESET: &str = "root\\app\\preset";
 
 impl Transport for SimDevice {
@@ -914,5 +997,46 @@ mod tests {
         // no router in the tree: the fixed-slot probe just says "no"
         let mut e = SimDevice::from_browse("root\\a:{\"type\":\"array\",\"value\":1}").unwrap();
         assert!(req(&mut e, "write root\\a:{\"value\":2}").starts_with("root\\a:"));
+    }
+
+    #[test]
+    fn a_plain_save_is_what_the_preset_loads_next_time() {
+        let mut d = SimDevice::from_browse(FX).unwrap();
+        let names = d.tree().strings("root\\presets").unwrap();
+        let (a, b) = (names[0].clone(), names[1].clone());
+        let select = |d: &mut SimDevice, n: &str| {
+            d.handle_frame(&format!("write {PRESET}:{}", json!({ "value": n })));
+        };
+        let level = |d: &SimDevice| d.tree().get(PRESET_LEVEL).unwrap().value.as_f64();
+        select(&mut d, &a);
+        d.handle_frame(&format!("write {PRESET_LEVEL}:{{\"value\":-3.5}}"));
+        d.handle_frame(&format!(
+            "write {PRESET}:{{\"value\":{},\"save\":\"save\"}}",
+            json!(a)
+        ));
+        select(&mut d, &b);
+        assert_ne!(level(&d), Some(-3.5));
+        select(&mut d, &a);
+        assert_eq!(level(&d), Some(-3.5));
+    }
+
+    #[test]
+    fn the_playing_signal_is_opt_in_and_follows_the_preset_level() {
+        let out = |d: &mut SimDevice| {
+            d.handle_frame(&format!("read {METERS}"));
+            d.tree()
+                .get(&format!("{METERS}\\_out0"))
+                .unwrap()
+                .value
+                .as_f64()
+                .unwrap()
+        };
+        let mut quiet = SimDevice::from_browse(FX).unwrap();
+        assert_eq!(out(&mut quiet), out(&mut quiet));
+        let playing = || SimDevice::from_browse(FX).unwrap().with_signal();
+        let (mut a, mut b) = (playing(), playing());
+        a.handle_frame(&format!("write {PRESET_LEVEL}:{{\"value\":0}}"));
+        b.handle_frame(&format!("write {PRESET_LEVEL}:{{\"value\":6}}"));
+        assert!((out(&mut b) - out(&mut a) - 6.0).abs() < 1e-9);
     }
 }

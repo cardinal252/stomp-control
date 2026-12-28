@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hardwareBlock, hardwareWritable, TUNER_ON, TUNER_REF, HEADPHONES, LOCK_PASSWORD } from "./policy";
+import { PNAM_AMP_LIST, PNAM_DRIVE_LIST, PRESET_COLOR, VXAMP_LIST, hardwareBlock, hardwareWritable, TUNER_ON, TUNER_REF, HEADPHONES, LOCK_PASSWORD } from "./policy";
 
 describe("hardware write policy (mirrors stomp_core::policy)", () => {
   it("the simulator may write anything", () => {
@@ -45,6 +45,18 @@ describe("knob assignment and preset store", () => {
       for (const leaf of ["src", "opt1_address", "lnk2\\lnk", "lnk3\\max"]) expect(hardwareBlock(src, "value", `root\\app\\output\\pst\\ctl2\\${leaf}`), leaf).toContain("simulator only");
     }
     expect(hardwareBlock("usb", "value", "root\\app\\gate\\threshold")).toBeNull();
+  });
+});
+
+describe("preset rename, preset colour and the 2.5.3 lists", () => {
+  it("rename and colour are allowed (confirmed over USB 2026-12-28), the lists are simulator only until tried", () => {
+    expect(hardwareBlock("sim", "presetRename")).toBeNull();
+    expect(hardwareBlock("sim", "value", PRESET_COLOR)).toBeNull();
+    for (const src of ["usb", "ble", "wifi"]) {
+      expect(hardwareBlock(src, "presetRename")).toBeNull();
+      expect(hardwareBlock(src, "value", PRESET_COLOR)).toBeNull();
+      for (const l of [PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST]) expect(hardwareBlock(src, "modelEdit", l), l).toContain("simulator only");
+    }
   });
 });
 

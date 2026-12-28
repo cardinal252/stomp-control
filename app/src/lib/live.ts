@@ -1,3 +1,4 @@
+import { PRESET_COLOR } from "./policy";
 import { footswitchCount, isEditable, presetList, type Node, type Tree } from "./model";
 import { blockName } from "./blocks";
 import { linkTargets, type ParamTarget } from "./midimap";
@@ -84,7 +85,7 @@ export function bankSwitches(tree: Tree, current: string) {
 }
 
 /** The loaded preset's LED colour (`Preset Color`, `RRGGBB`). */
-export const PRESET_COLOR = "root\\app\\output\\pst\\color";
+export { PRESET_COLOR };
 
 /**
  * The loaded preset's LED colour as `#rrggbb`, and whether text on it should be dark (a light colour such as yellow);

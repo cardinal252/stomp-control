@@ -55,6 +55,9 @@ pub enum WriteKind {
     /// Captured from VoidX through the recording proxy 2026-12-09 on the amp list, and confirmed on a pedal over USB the
     /// same day on the amp, IR and drive lists.
     ModelEdit,
+    /// Renaming a stored preset (`Client::rename_preset`: a `dwrite` of a name record, as for models). Confirmed on the
+    /// pedal over USB 2026-12-28 on a throwaway preset, active and not: only its slot changed and its sound was the same.
+    PresetRename,
     /// Installing firmware on a pedal in update mode (`Client::firmware_update_with`). The wire format was recorded from
     /// VoidX over USB 2026-12-08; our own sender has not been tried on a pedal, so it is simulator only until it has.
     FirmwareUpdate,
@@ -81,6 +84,22 @@ pub const WIFI_PASSWORD: &str = "root\\sys\\wifi\\password";
 pub const HEADPHONES: &str = "root\\settings\\misc\\headp";
 pub const TUNER_ON: &str = "root\\settings\\tuner\\on_off";
 pub const TUNER_REF: &str = "root\\settings\\tuner\\tuner\\ref";
+
+/// The loaded preset's footswitch LED colour (`RRGGBB`), an ordinary value under `root\\app`. Confirmed on the pedal over
+/// USB 2026-12-28: held, restored, and kept by a save.
+pub const PRESET_COLOR: &str = "root\\app\\output\\pst\\color";
+
+/// The lists firmware 2.5.3 added: Parametric NAM amps and drives, and VxAmp models.
+pub const PNAM_AMP_LIST: &str = "root\\pnam_list";
+pub const PNAM_DRIVE_LIST: &str = "root\\pnam_drive";
+pub const VXAMP_LIST: &str = "root\\vxamp_list";
+
+/// The lists of models and IRs whose edits have not been tried on a pedal (the amp, drive and IR lists have).
+fn is_unconfirmed_list(path: &str) -> bool {
+    [PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST]
+        .iter()
+        .any(|l| path.eq_ignore_ascii_case(l))
+}
 
 fn is_simulator(source: &str) -> bool {
     source == "sim"
@@ -146,7 +165,11 @@ pub fn hardware_write_allowed(source: &str, kind: WriteKind, path: &str) -> Resu
         WriteKind::ModelUpload => Ok(()),
         // Confirmed on the pedal over USB 2026-12-09 on the amp, IR and drive lists (throwaway models: rename, a one-slot
         // swap, a longer move and back, delete; every other slot unchanged, data byte-identical afterwards).
+        WriteKind::ModelEdit if is_unconfirmed_list(path) => {
+            refuse("editing the parametric and VxAmp lists")
+        }
         WriteKind::ModelEdit => Ok(()),
+        WriteKind::PresetRename => Ok(()),
         WriteKind::FirmwareUpdate => refuse("installing firmware"),
         WriteKind::Action => refuse("settings actions"),
         WriteKind::ValueBatch => Ok(()),
@@ -196,6 +219,7 @@ mod tests {
             WriteKind::PresetDelete,
             WriteKind::ModelUpload,
             WriteKind::ModelEdit,
+            WriteKind::PresetRename,
             WriteKind::IrUpload,
             WriteKind::FirmwareUpdate,
             WriteKind::Action,
@@ -255,6 +279,12 @@ mod tests {
             for list in ["root\\nam_amp", "root\\ir_list", "root\\nam_drive"] {
                 assert!(hardware_write_allowed(src, WriteKind::ModelEdit, list).is_ok());
             }
+            // the lists firmware 2.5.3 added are untried
+            for list in [PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST] {
+                assert!(hardware_write_allowed(src, WriteKind::ModelEdit, list).is_err());
+            }
+            assert!(hardware_write_allowed(src, WriteKind::PresetRename, "").is_ok());
+            assert!(hardware_write_allowed(src, WriteKind::Value, PRESET_COLOR).is_ok());
             for k in [
                 WriteKind::KnobAssign,
                 WriteKind::MidiSend,

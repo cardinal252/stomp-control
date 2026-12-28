@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Rename a preset**, from its menu in the preset list or in the Library. Tried on a real pedal over USB.
+- **Change a preset's LED colour**, under the preset list or in the Library. Tried on a real pedal over USB.
+- **Library > Presets**: the presets stored on the pedal, to load, rename, copy or delete ([guide](docs/guide/presets-library.md)).
+- **Captures and IRs** lists the pedal's parametric amps, parametric drives and VxAmp models (firmware 2.5.3). They can be seen and chosen; sending files to these lists is not possible yet.
+
 ## 1.0.6 - 2026-12-24
 
 ### Added

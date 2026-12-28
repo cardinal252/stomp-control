@@ -27,12 +27,11 @@ fn export_names_are_safe_and_never_overwrite() {
 
 #[test]
 fn bluetooth_is_scanned_on_open_only_in_release_builds() {
-    assert!(bluetooth_default_for(None, true, false));
-    assert!(!bluetooth_default_for(None, false, false)); // debug
-    assert!(!bluetooth_default_for(None, true, true)); // android
-    assert!(!bluetooth_default_for(Some("0"), true, false));
-    assert!(bluetooth_default_for(Some("1"), false, false));
-    assert!(bluetooth_default_for(Some("other"), true, false));
+    assert!(bluetooth_default_for(None, true));
+    assert!(!bluetooth_default_for(None, false)); // debug
+    assert!(!bluetooth_default_for(Some("0"), true));
+    assert!(bluetooth_default_for(Some("1"), false));
+    assert!(bluetooth_default_for(Some("other"), true));
 }
 
 use super::*;
@@ -148,6 +147,9 @@ fn preset_and_chain_commands_work_in_the_simulator() {
     assert!(store_preset_in(Some(&mut s), "Mine", None).is_err());
     assert!(store_preset_in(Some(&mut s), "Other", Some(0)).is_err());
     assert!(store_preset_in(Some(&mut s), "Far", Some(50)).is_ok());
+    let ch = rename_preset_in(Some(&mut s), 50, "Farther").unwrap();
+    assert!(ch.iter().any(|c| c.path == "root\\presets"));
+    assert!(rename_preset_in(Some(&mut s), 50, "Mine").is_err());
     let ch = delete_preset_in(Some(&mut s), 50).unwrap();
     assert!(ch.iter().any(|c| c.path == "root\\presets"));
     assert!(delete_preset_in(Some(&mut s), 50).is_err());
@@ -998,7 +1000,7 @@ fn scanning_without_bluetooth_lists_usb_and_wifi_only() {
         .iter()
         .all(|d| d.source == "usb" || d.source == "wifi"));
     // the default follows the build type and platform (an unset override)
-    let _ = bluetooth_default();
+    let _ = bluetooth_default_here();
 }
 
 #[test]

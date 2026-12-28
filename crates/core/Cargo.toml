@@ -8,7 +8,7 @@ description = "Protocol, node tree and transports for the StompStation PRO"
 [features]
 default = ["serial"]
 serial = ["dep:serialport"]
-ble = ["dep:btleplug", "dep:tokio", "dep:futures", "dep:uuid"]
+ble = ["dep:btleplug", "dep:tokio", "dep:futures", "dep:uuid", "dep:jni"]
 wifi = ["dep:mdns-sd", "dep:if-addrs"]
 
 [dependencies]
@@ -23,3 +23,7 @@ futures = { version = "0.3", optional = true }
 uuid = { version = "1", optional = true }
 mdns-sd = { version = "0.23.0", optional = true }
 if-addrs = { version = "0.16", optional = true }
+
+# btleplug's Android half is started with a JNI environment (ble.rs); the version must be the one btleplug uses.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.22", optional = true }
