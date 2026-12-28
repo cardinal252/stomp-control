@@ -641,6 +641,7 @@ export class AppStore {
    * Choose the amp's capture from a MIDI bridge rule (`model:amp`; what `value` means is in midiactions.ts), in the
    * picker the amp is using: the parametric list while its type is Parametric NAM. Live like the bridge's other
    * changes: the preset is not marked edited and there is no undo step, so choosing a preset brings back its own.
+   * Works in Live mode although Live locks editing; with the padlock closed in the editor it is refused.
    */
   async runModelAction(value: number): Promise<void> {
     const tree = this.tree;
@@ -792,9 +793,11 @@ export class AppStore {
     });
   }
 
-  /** Choose a model/IR by name. `live` (the MIDI bridge) leaves the preset unmarked and records no undo step. */
+  /** Choose a model/IR by name. `live` (the MIDI bridge's amp capture) leaves the preset unmarked, records no undo step
+   *  and is let through in Live mode, by the backend command that takes only the amp's picker while locked. */
   async selectModel(path: string, name: string, live = false) {
-    if (!this.requireEditing("change models")) return;
+    const inLive = live && this.view === "live";
+    if (!inLive && !this.requireEditing("change models")) return;
     const blocked = hardwareBlock(this.source, "model", path);
     if (blocked) { this.notice = blocked; return; }
     const tree = this.tree;
@@ -803,7 +806,7 @@ export class AppStore {
     await this.#exclusive(async () => {
       this.#showValue(tree, path, name);
       try {
-        this.#applyChanges(await this.#api.selectModel(path, name));
+        this.#applyChanges(await (inLive ? this.#api.selectLiveAmp(path, name) : this.#api.selectModel(path, name)));
         if (live) return;
         this.dirty = true;
         if (!this.#undo.replaying) { this.history.record(path, previous, name, pathLabel(tree, path)); this.#undo.recorded(); }

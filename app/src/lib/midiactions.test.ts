@@ -100,6 +100,22 @@ describe("choosing the amp capture over the bridge", () => {
     await settle();
     expect(now()).toBe(slots()[2]);
   });
+  it("works in Live mode, which locks editing, and leaves the lock as it was", async () => {
+    store.enterLive();
+    expect(store.editing).toBe(false);
+    const locked = vi.spyOn(api, "selectModel"), open = vi.spyOn(api, "selectLiveAmp");
+    fire(4); await settle();
+    expect(now()).toBe(slots()[3]);
+    expect(open).toHaveBeenCalledWith(AMP, slots()[3]);
+    expect(store.editing).toBe(false);
+    expect(store.dirty).toBe(false);
+    // an ordinary model choice stays locked in Live
+    locked.mockClear();
+    await store.selectModel(AMP, slots()[0]);
+    expect(now()).toBe(slots()[3]);
+    expect(locked).not.toHaveBeenCalled();
+    store.exitLive();
+  });
   it("says when the slot is empty, and changes nothing while editing is locked", async () => {
     const before = now();
     fire(slots().indexOf("") + 1); await settle();

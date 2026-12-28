@@ -230,6 +230,11 @@ export async function selectModel(path: string, name: string): Promise<ValueChan
   return [{ path, value: v }];
 }
 
+/** Live's amp capture by CC: the amp's own picker, the one model choice the backend takes while editing is locked. */
+export async function selectLiveAmp(path: string, name: string): Promise<ValueChange[]> {
+  return inTauri() ? invoke<ValueChange[]>("select_live_amp", { path, name }) : selectModel(path, name);
+}
+
 /** Write a whole new chain list. */
 export async function setChain(value: unknown): Promise<ValueChange[]> {
   if (inTauri()) return invoke<ValueChange[]>("set_chain", { value });
