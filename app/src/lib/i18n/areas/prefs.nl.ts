@@ -212,7 +212,7 @@ export const nlPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.viewNote": "Een schermactie werkt ook op een druk, voor het pedaal op het scherm. Ze verandert alleen wat deze app toont en schrijft niets naar het pedaal, behalve dat het sluiten van het stemapparaat het stemapparaat van het pedaal uitzet, zoals Klaar. Zolang er een vraag open staat, wacht ze.",
   "prefs.bridge.modelActions": "Captures",
   "prefs.bridge.model.amp": "Ampcapture op CC-waarde (1-60 plek, 61 volgende, 62 vorige)",
-  "prefs.bridge.modelNote": "De ampcapture-actie leest de waarde van de CC: 1 tot 60 laadt die plek uit de lijst van het pedaal, 61 de volgende capture en 62 de vorige; lege plekken worden overgeslagen. 0 en 63 of meer doen niets. Ze werkt live, net als een parameterregel: de preset geldt niet als bewerkt, en een preset kiezen brengt zijn eigen capture terug. Bewerken moet ontgrendeld zijn.",
+  "prefs.bridge.modelNote": "De ampcapture-actie leest de waarde van de CC: 1 tot 60 laadt die plek uit de lijst van het pedaal, 61 de volgende capture en 62 de vorige; lege plekken worden overgeslagen. 0 en 63 of meer doen niets. Ze werkt live, net als een parameterregel: de preset geldt niet als bewerkt, en een preset kiezen brengt zijn eigen capture terug. Ze werkt ook in de Live-modus; in de editor moet bewerken ontgrendeld zijn.",
   "prefs.bridge.numberAria": "Nummer",
   "prefs.bridge.learn": "Leren",
   "prefs.bridge.listening": "Luistert…",

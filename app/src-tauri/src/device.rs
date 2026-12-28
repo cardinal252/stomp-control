@@ -379,13 +379,44 @@ pub(crate) fn select_model_in(
     path: &str,
     name: &str,
 ) -> Result<Vec<ValueChange>, String> {
-    let s = editable(session)?;
+    select_model_on(editable(session)?, path, name)
+}
+
+fn select_model_on(s: &mut Session, path: &str, name: &str) -> Result<Vec<ValueChange>, String> {
     hardware_write_allowed(&s.source, WriteKind::Model, path)?;
     Ok(changes(
         s.client
             .select_model(&mut s.tree, path, name)
             .map_err(|e| note_link(s, e))?,
     ))
+}
+
+/// The amp's two capture pickers (NAM and Parametric NAM): all that [`select_live_amp_in`] may set.
+const AMP_PICKERS: [&str; 2] = ["root\\app\\amp\\model", "root\\app\\amp\\pmodel"];
+
+/// Live mode's amp capture by CC (the MIDI bridge's `model:amp`): choose the amp's capture while the editing lock is
+/// on. Any other picker is refused; the hardware write policy and validation apply as in [`select_model_in`].
+pub(crate) fn select_live_amp_in(
+    session: Option<&mut Session>,
+    path: &str,
+    name: &str,
+) -> Result<Vec<ValueChange>, String> {
+    let s = session.ok_or("not connected")?;
+    if !AMP_PICKERS.contains(&path) {
+        return Err("only the amp's capture can be chosen in Live".into());
+    }
+    select_model_on(s, path, name)
+}
+
+/// The one model choice that works while editing is locked (see [`select_live_amp_in`]).
+#[tauri::command]
+pub async fn select_live_amp<R: Runtime>(
+    path: String,
+    name: String,
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<Vec<ValueChange>, String> {
+    with_session(app, unit, move |s| select_live_amp_in(s, &path, &name)).await
 }
 
 #[tauri::command]
@@ -1017,7 +1048,7 @@ pub async fn write_value<R: Runtime>(
     with_session(app, unit, move |s| write_in_changes(s, &path, &value)).await
 }
 
-/// Live mode's Tap blocks: the one chain write that works while editing is locked (see `write_live_block_in`).
+/// Live mode's Tap blocks: the one parameter write that works while editing is locked (see `write_live_block_in`).
 #[tauri::command]
 pub async fn write_live_block<R: Runtime>(
     path: String,

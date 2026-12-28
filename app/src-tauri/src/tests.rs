@@ -385,6 +385,35 @@ fn tuner_power_and_reference_work_on_usb_and_while_locked_but_nothing_else_does(
 }
 
 #[test]
+fn the_amp_capture_can_be_chosen_while_locked_but_no_other_picker() {
+    let mut s = session();
+    s.editing = false; // Live locks editing
+    let amp = "root\\app\\amp\\model";
+    let ch = select_live_amp_in(Some(&mut s), amp, "CR - Cali").unwrap();
+    assert!(ch
+        .iter()
+        .any(|c| c.path == amp && c.value == json!("CR - Cali")));
+    assert!(select_live_amp_in(Some(&mut s), amp, "Nope").is_err());
+    assert!(
+        select_model_in(Some(&mut s), amp, "CR - Cali").is_err(),
+        "the ordinary choice stays locked"
+    );
+    for other in [
+        "root\\app\\drive\\model",
+        "root\\app\\amp\\nam2\\model",
+        "root\\app\\preset",
+    ] {
+        let e = select_live_amp_in(Some(&mut s), other, "CR - Cali").unwrap_err();
+        assert!(e.contains("only the amp's capture"), "{other}: {e}");
+    }
+    assert!(!s.editing);
+    assert_eq!(
+        select_live_amp_in(None, amp, "CR - Cali").unwrap_err(),
+        "not connected"
+    );
+}
+
+#[test]
 fn live_block_taps_work_while_locked_but_only_on_block_switches() {
     let mut s = session();
     s.source = "usb".into();

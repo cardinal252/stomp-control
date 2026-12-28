@@ -212,7 +212,7 @@ export const frPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.viewNote": "Une action d'écran se déclenche aussi sur un appui, pour la pédale à l'écran. Elle change seulement ce que l'app affiche et n'écrit rien sur la pédale, sauf que fermer l'accordeur éteint celui de la pédale, comme OK. Elle attend tant qu'une question est ouverte.",
   "prefs.bridge.modelActions": "Captures",
   "prefs.bridge.model.amp": "Capture d'ampli selon la valeur CC (1-60 emplacement, 61 suivante, 62 précédente)",
-  "prefs.bridge.modelNote": "L'action de capture d'ampli lit la valeur du CC : de 1 à 60, elle charge cet emplacement de la liste de la pédale, 61 la capture suivante et 62 la précédente, en sautant les emplacements vides. 0 et 63 ou plus ne font rien. Elle agit en direct comme une règle de paramètre : le preset n'est pas marqué comme modifié, et choisir un preset rétablit sa propre capture. L'édition doit être déverrouillée.",
+  "prefs.bridge.modelNote": "L'action de capture d'ampli lit la valeur du CC : de 1 à 60, elle charge cet emplacement de la liste de la pédale, 61 la capture suivante et 62 la précédente, en sautant les emplacements vides. 0 et 63 ou plus ne font rien. Elle agit en direct comme une règle de paramètre : le preset n'est pas marqué comme modifié, et choisir un preset rétablit sa propre capture. Elle fonctionne aussi en mode Live ; dans l'éditeur, l'édition doit être déverrouillée.",
   "prefs.bridge.numberAria": "Numéro",
   "prefs.bridge.learn": "Apprendre",
   "prefs.bridge.listening": "À l'écoute…",

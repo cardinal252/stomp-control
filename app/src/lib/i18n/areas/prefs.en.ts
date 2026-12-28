@@ -211,7 +211,7 @@ export const enPrefs = {
   "prefs.bridge.viewNote": "A screen action runs on a press too, on the pedal on screen. It only changes what this app shows and writes nothing to the pedal, except that closing the tuner turns the pedal's tuner off, as Done does. It waits while a question is open.",
   "prefs.bridge.modelActions": "Captures",
   "prefs.bridge.model.amp": "Amp capture by CC value (1-60 slot, 61 next, 62 previous)",
-  "prefs.bridge.modelNote": "The amp capture action reads the CC's value: 1 to 60 loads that slot of the pedal's list, 61 the next capture and 62 the previous one, skipping empty slots. 0 and 63 or more do nothing. It is live like a parameter rule: the preset is not marked edited, and choosing a preset brings back its own capture. Editing must be unlocked.",
+  "prefs.bridge.modelNote": "The amp capture action reads the CC's value: 1 to 60 loads that slot of the pedal's list, 61 the next capture and 62 the previous one, skipping empty slots. 0 and 63 or more do nothing. It is live like a parameter rule: the preset is not marked edited, and choosing a preset brings back its own capture. It works in Live mode too; in the editor, editing must be unlocked.",
   "prefs.bridge.numberAria": "Number",
   "prefs.bridge.learn": "Learn",
   "prefs.bridge.listening": "Listening…",

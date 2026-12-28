@@ -212,7 +212,7 @@ export const esPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.viewNote": "Una acción de pantalla también se ejecuta con una pulsación, en el pedal que está en pantalla. Solo cambia lo que muestra la app y no escribe nada en el pedal, salvo que cerrar el afinador apaga el del pedal, como Listo. Espera mientras haya una pregunta abierta.",
   "prefs.bridge.modelActions": "Capturas",
   "prefs.bridge.model.amp": "Captura de ampli por valor CC (1-60 posición, 61 siguiente, 62 anterior)",
-  "prefs.bridge.modelNote": "La acción de captura de ampli lee el valor del CC: de 1 a 60 carga esa posición de la lista del pedal, 61 la captura siguiente y 62 la anterior, saltando las posiciones vacías. 0 y 63 o más no hacen nada. Actúa en vivo como una regla de parámetro: el preset no se marca como editado, y elegir un preset recupera su propia captura. La edición debe estar desbloqueada.",
+  "prefs.bridge.modelNote": "La acción de captura de ampli lee el valor del CC: de 1 a 60 carga esa posición de la lista del pedal, 61 la captura siguiente y 62 la anterior, saltando las posiciones vacías. 0 y 63 o más no hacen nada. Actúa en vivo como una regla de parámetro: el preset no se marca como editado, y elegir un preset recupera su propia captura. También funciona en el modo Live; en el editor, la edición debe estar desbloqueada.",
   "prefs.bridge.numberAria": "Número",
   "prefs.bridge.learn": "Aprender",
   "prefs.bridge.listening": "Escuchando…",

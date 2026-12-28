@@ -212,7 +212,7 @@ export const itPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.viewNote": "Anche un'azione di schermata si attiva con una pressione, sulla pedaliera mostrata. Cambia solo ciò che mostra l'app e non scrive nulla sulla pedaliera, tranne che chiudere l'accordatore lo spegne sulla pedaliera, come Fatto. Aspetta finché è aperta una domanda.",
   "prefs.bridge.modelActions": "Capture",
   "prefs.bridge.model.amp": "Capture dell'ampli dal valore CC (1-60 posizione, 61 successiva, 62 precedente)",
-  "prefs.bridge.modelNote": "L'azione della capture dell'ampli legge il valore del CC: da 1 a 60 carica quella posizione dell'elenco della pedaliera, 61 la capture successiva e 62 la precedente, saltando le posizioni vuote. 0 e da 63 in su non fanno nulla. È dal vivo come una regola di parametro: il preset non risulta modificato e scegliere un preset riporta la sua capture. La modifica deve essere sbloccata.",
+  "prefs.bridge.modelNote": "L'azione della capture dell'ampli legge il valore del CC: da 1 a 60 carica quella posizione dell'elenco della pedaliera, 61 la capture successiva e 62 la precedente, saltando le posizioni vuote. 0 e da 63 in su non fanno nulla. È dal vivo come una regola di parametro: il preset non risulta modificato e scegliere un preset riporta la sua capture. Funziona anche in modalità Live; nell'editor la modifica deve essere sbloccata.",
   "prefs.bridge.numberAria": "Numero",
   "prefs.bridge.learn": "Impara",
   "prefs.bridge.listening": "In ascolto…",

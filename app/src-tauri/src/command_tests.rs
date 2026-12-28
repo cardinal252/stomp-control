@@ -162,7 +162,10 @@ fn the_device_commands_reach_the_session() {
         run(save_preset(None, h())).unwrap_err(),
         "editing is not enabled"
     );
-    // ...except Live's block taps
+    // ...except Live's amp capture by CC and block taps
+    let amp = "root\\app\\amp\\model";
+    let c = run(select_live_amp(amp.into(), "CR - Cali".into(), None, h())).unwrap();
+    assert!(c.iter().any(|c| c.path == amp));
     let w = run(write_live_block(
         "root\\app\\gate\\on_off".into(),
         json!("ON"),

@@ -212,7 +212,7 @@ export const dePrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.viewNote": "Auch eine Bildschirm-Aktion läuft auf Tastendruck, für das Pedal auf dem Bildschirm. Sie ändert nur, was diese App zeigt, und schreibt nichts auf das Pedal; nur das Schließen des Stimmgeräts schaltet dessen Stimmgerät aus, wie Fertig. Solange eine Frage offen ist, wartet sie.",
   "prefs.bridge.modelActions": "Captures",
   "prefs.bridge.model.amp": "Amp-Capture nach CC-Wert (1-60 Platz, 61 nächstes, 62 vorheriges)",
-  "prefs.bridge.modelNote": "Die Amp-Capture-Aktion liest den Wert des CC: 1 bis 60 lädt diesen Platz der Liste im Pedal, 61 das nächste Capture und 62 das vorherige; leere Plätze werden übersprungen. 0 und ab 63 passiert nichts. Sie wirkt live wie eine Parameter-Regel: Das Preset gilt nicht als bearbeitet, und die Wahl eines Presets bringt dessen eigenes Capture zurück. Die Bearbeitung muss entsperrt sein.",
+  "prefs.bridge.modelNote": "Die Amp-Capture-Aktion liest den Wert des CC: 1 bis 60 lädt diesen Platz der Liste im Pedal, 61 das nächste Capture und 62 das vorherige; leere Plätze werden übersprungen. 0 und ab 63 passiert nichts. Sie wirkt live wie eine Parameter-Regel: Das Preset gilt nicht als bearbeitet, und die Wahl eines Presets bringt dessen eigenes Capture zurück. Sie wirkt auch im Live-Modus; im Editor muss die Bearbeitung entsperrt sein.",
   "prefs.bridge.numberAria": "Nummer",
   "prefs.bridge.learn": "Lernen",
   "prefs.bridge.listening": "Lausche…",

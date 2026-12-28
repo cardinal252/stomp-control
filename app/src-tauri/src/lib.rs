@@ -111,6 +111,7 @@ pub fn run() {
             set_editing,
             select_preset,
             select_model,
+            select_live_amp,
             set_chain,
             save_preset,
             move_preset,

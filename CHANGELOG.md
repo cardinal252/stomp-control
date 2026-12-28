@@ -6,7 +6,7 @@
 - **Input panel** ([guide](docs/guide/editing.md#input-gain)): click the **IN** tile in the grid for each input's digital gain beside its level after the gain. The PRO's two input gains can now be changed on a real pedal, and an AMP Station's gains and pads too (untried).
 - `stompctl input-gain-test`: a check of writing the input gains and putting them back.
 - **MIDI bridge: Toggle** ([guide](docs/guide/settings-midi.md)): each press of a footswitch flips a parameter between its two percentages, and every parameter on the same switch flips together.
-- **MIDI bridge: amp capture by CC value** ([guide](docs/guide/settings-midi.md)): one CC chooses the amp's capture within the preset. Values 1 to 60 load that slot, 61 the next capture and 62 the previous one.
+- **MIDI bridge: amp capture by CC value** ([guide](docs/guide/settings-midi.md)): one CC chooses the amp's capture within the preset. Values 1 to 60 load that slot, 61 the next capture and 62 the previous one. It works in Live mode too.
 
 ### Changed
 - **More works on a real pedal, ahead of testing** ([list](docs/guide/limits.md#allowed-but-not-tried-on-a-pedal-yet)): applying and importing snapshots, the settings behind Volume, Wah, Virtual Capo and Dual Detune, renaming, deleting and reordering parametric and VxAmp models, ground lift, encoder direction, MIDI address, expression calibration and global controller settings. With Development features on: Library > Levels, and setting, changing or removing the pedal password (USB and Wi-Fi). Installing firmware, the MIDI test and assigning the Live knobs are still refused.
