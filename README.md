@@ -48,6 +48,7 @@ Building from source, running the tests and the command-line tool are covered in
 
 - **Input panel:** click the **IN** tile for each input's gain beside its level ([guide](docs/guide/editing.md#input-gain)). The PRO's gains were tried on a pedal over USB, not from the panel itself.
 - **MIDI bridge: Toggle:** each press of a footswitch flips a parameter, or several together, between two settings ([guide](docs/guide/settings-midi.md)). Not yet tried with a real controller.
+- **MIDI bridge: change the amp by CC:** one CC chooses the amp's capture within the preset: values 1 to 60 for the slot, 61 for the next, 62 for the previous ([guide](docs/guide/settings-midi.md)). Not yet tried with a real controller or on a pedal.
 - **MIDI bridge percentages follow the knob's own curve.** Check rules you have already set: on curved parameters the values in between change.
 - **More works on a real pedal, but nobody has tried it on one yet:** snapshots and preset import, Volume, Wah, Virtual Capo and Dual Detune, the parametric and VxAmp lists, and most remaining settings. With *Development features* on, also evening out preset levels and the pedal password. **Back up your pedal first**; see [what is untested](docs/guide/limits.md#allowed-but-not-tried-on-a-pedal-yet).
 
