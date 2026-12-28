@@ -19,7 +19,7 @@ Five TCP loopback tests exercise production TcpTransport: delayed chunks, real i
 Commands:
 - cargo test -p stomp-core --test wire_faults
 - cargo test -p stomp-core --features ble fault_
-- cargo test -p stompstation-control --lib fault_
+- cargo test -p stompstation-control --lib (the session tests are now in `app/src-tauri/src/lifecycle_proof_tests.rs`)
 
 Not covered: 90 s total deadline, real BLE OS calls, USB unplug, cancellation of actual connect-in-progress, hardware soak. No claim of passing until CI or local execution.
 

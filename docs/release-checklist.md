@@ -16,7 +16,7 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] The `publish` job of the tag run publishes the release when every build succeeded (and sets Latest when it is the highest version); if any build failed it stays a draft: fix, re-run the failed jobs, and the job publishes. Otherwise publish the draft by hand (the feed is `releases/latest/download/latest.json`; a draft is invisible to it). The feed follows whichever release GitHub marks "Latest", which goes to the most recently *published* one: `latest.yml` re-marks the highest version as Latest whenever a release is published (0.9.0 was missed once because 0.7.7 was published after it); still check `gh release list` shows the new one as Latest
 - [ ] With no pedal connected, the connection screen offers the new version (Download, then Install and restart or Later); nothing installs or restarts without a click. Unverified until a real release has been through this
 - [ ] From the previous version: Settings > About > Updates > Check now offers the new one; Install and restart relaunches into it. Unverified until a real release has been through this
-- [ ] iPad and Android do not self-update (TestFlight and the APK are manual)
+- [ ] iPad and Android do not self-update (the App Store, TestFlight and the APK are separate)
 
 ## Connect
 - [ ] After connecting over Wi-Fi once, restart the app: the address box shows that address. With mDNS blocked (or the pedal's announcement not heard) and USB unplugged, the start screen still lists the pedal (last address or sweep); the diagnostics log has the `sweep of ... pedal(s)` line
@@ -57,7 +57,7 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Do not delete or move the model the active preset uses (never tried)
 - [ ] Info panel: set a name, tags and note on a library file; the list shows the name; sending uses it by default
 - [ ] Settings > About > Unit report: save and copy; open the file and check it holds no key, password or Wi-Fi value
-- [ ] Connect screen > *Trouble connecting?* > unit report over USB, Bluetooth and Wi-Fi with no unit connected: the report names the unit or says what failed, and holds no key, password or Wi-Fi value
+- [ ] Connect screen > *Having trouble connecting?* > unit report over USB, Bluetooth and Wi-Fi with no unit connected: the report names the unit or says what failed, and holds no key, password or Wi-Fi value
 
 ## Hidden or refused on hardware (Settings > About > Development features off)
 - [ ] No Live knob assignment and no factory reset in Settings
@@ -66,6 +66,11 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] On a throwaway preset: save a delay as an effect template, change its values, recall the template onto Delay and Delay 2 and check the values came back; place one from Add effect into an empty slot, save, reselect the preset and check it held
 - [ ] Turning Development features on shows the hidden ones (knob assignment, factory reset, whole-setup backup, firmware card); they are unconfirmed: do not use them on a pedal you care about
 - [ ] **Unlock a locked pedal** (Development features on; USB or Wi-Fi — Bluetooth cannot, no challenge), new in 1.0.3 and not yet confirmed: with VoidX set a throwaway password and lock the pedal; our Device card shows it locked — enter the password and unlock; confirm the pedal is usable (read a value, make one allowed edit); with VoidX remove the password. Setting, changing or removing the password in our app stays refused on a real pedal. If unlock fails, revert `WriteKind::Unlock` to `refuse(...)` in `policy.rs` and the `"unlock"` early return in `policy.ts` (see [write-policy.md](write-policy.md))
+
+## Input panel and MIDI bridge Toggle (new since 1.0.7, unverified on a pedal from the app)
+- [ ] PRO: change each input's gain in the Input panel (the IN tile) and in Settings; the sound follows, the other input does not move, and the value is still there after reconnecting. Put it back. Repeat over Wi-Fi and Bluetooth
+- [ ] Input panel: the cable dots follow plugging and unplugging, and the meter goes red when the input is clearly too loud
+- [ ] MIDI bridge with a real controller: a **Toggle** rule switches a block once per press (a footswitch that sends 127 each time), and an expression pedal feels even across a frequency or time knob
 
 ## Read-only information (new, unverified on a pedal)
 - [ ] Level meters (top bar, wide window): with a guitar plugged into input 1, the IN 1 bar moves and the peak marker holds for about 2 s; note which bar moves for each jack and whether OUT 1 and OUT 2 match the outputs. Over Wi-Fi and Bluetooth the bars update about 2 to 3 times a second and writes feel no slower
@@ -111,4 +116,4 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Two pedals at once (USB + Wi-Fi, or two over Wi-Fi): add the second from the pedals menu, connect it, switch back and forth (each keeps its own preset); connecting the same pedal again as a third is refused; a MIDI bridge rule for each pedal moves only its own pedal; a setlist song with a preset for the other pedal changes both; removing either pedal from the menu disconnects it and leaves the other working
 
 ## Platforms not covered by this checklist
-iPad (Bluetooth or Wi-Fi), Windows and Linux are built in CI but untested on hardware. The Android APK is built in CI and has run on an emulator only, never on a device ([android.md](android.md)). Languages other than English are machine-made drafts ([i18n.md](i18n.md)); switch Settings > Theme > Language to one and check the footer and Live for clipped text if the UI changed.
+Windows and Linux are built in CI but untested on hardware; on iOS only Bluetooth has been tried on a device (December 2026). The Android APK is built in CI and has run on an emulator only, never on a device ([android.md](android.md)). Languages other than English are machine-made drafts ([i18n.md](i18n.md)); switch Settings > Theme > Language to one and check the footer and Live for clipped text if the UI changed.

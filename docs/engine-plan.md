@@ -1,8 +1,8 @@
 # Plan: drive the RigForge sound engine from this app's UI
 
-Status: proposal, revision 3 (2026-12-07). Decisions recorded below. Nothing here is built. Based on reading both codebases; RigForge was not built or run for this plan.
+Status: proposal, revision 3 (2026-12-07). Decisions recorded below. Only the parts under Progress are built. Based on reading both codebases; RigForge was not built or run for this plan.
 
-## Progress (branch `device-model`)
+## Progress (merged to `main`)
 
 - Done: neutral model and capability types, graph operations and fit checks (`app/src/lib/device/types.ts`, `graph.ts`), the pedal adapter over the existing tree (`pedal.ts`), a fake backend with arbitrary limits (`fake.ts`), conformance and limits tests, and `store.capabilities` / `store.deviceModel()` (read only). No behaviour change; all existing tests pass.
 - Done (chain edits, first part): neutral edits by block id (`edit.ts`: remove, insert, move, parallel, series), a general graph implementation with capability checks (long branches and nesting on graph devices), the pedal translation (`pedalEdit`), and the store routing remove, parallel-lane and leave-parallel through it (`store.applyChainEdit` for new callers). Known difference: the pedal's slot shifting steps blocks over the locked amp slot (existing `chain.ts` behaviour), the general edit keeps their order; tests pin this.
@@ -40,7 +40,7 @@ Define one TypeScript interface (mirrored by Rust DTOs) that the store and compo
 | `chain.fixedSlots` | amp, delay, reverb | none | lock and hide drag only for blocks marked fixed |
 | `block.instanceLimit` | per type | per type, soft (CPU) | "Available n of m" only when finite |
 | `params.writeGranularity` | batch of 16 per frame | any | write coalescing rate comes from here (today `WRITE_INTERVAL_MS`) |
-| `assets.upload` / `assets.select` | IR upload only; model select unconfirmed | both | show or hide the control; read-only when absent |
+| `assets.upload` / `assets.select` | both (model select and NAM upload confirmed 2026-12-09) | both | show or hide the control; read-only when absent |
 | `presets.*` | name, save, save as, move, delete | same plus scenes | per-operation flags |
 | `controllers.slots` | 3 global + 3 per preset | open-ended | mapping UI sized from this |
 | `latency` / `cpu` meter | no | yes | show a meter when present |

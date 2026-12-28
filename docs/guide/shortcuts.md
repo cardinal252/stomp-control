@@ -8,7 +8,7 @@ Back to the [guide index](README.md). On macOS use Cmd where this page says Ctrl
 |---|---|
 | Ctrl/Cmd+Z | Undo the last edit. Left to the text field while you are typing in one. |
 | Ctrl/Cmd+Shift+Z (or Ctrl+Y) | Redo. |
-| Ctrl/Cmd+K | Open the command palette: type to find an action, a block in the chain or a preset; Up/Down choose, Enter runs it, Esc closes. Actions that write are listed but greyed with the reason while editing is locked. |
+| Ctrl/Cmd+K | Open the command palette: type to find an action, a block in the chain or a preset (Tap tempo, the tuner, Live mode, Captures and IRs and Settings are there too); Up/Down choose, Enter runs it, Esc closes. Actions that write are listed but greyed with the reason while editing is locked. |
 | Ctrl/Cmd+S | Save the current preset on the pedal. |
 | Ctrl/Cmd+Shift+B | Flip between the saved preset (A) and your edits (B). |
 | B, or Shift+Enter, on a focused chain block | Turn the block on or off. Double-clicking a block does the same. |
@@ -49,5 +49,17 @@ Back to the [guide index](README.md). On macOS use Cmd where this page says Ctrl
 |---|---|
 | Left / Right, Page Up / Page Down | With a setlist in Live: previous or next song. Without one: previous or next preset. |
 | Esc | Close the Notes view, then leave Live. In the Library, close the note editor first, then the sheet. In the tuner, close it. With an EQ band menu open, close only the menu. |
+
+## Touch
+
+| Gesture | What it does |
+|---|---|
+| Hold a dial, slider, fader or knob | Type its value. |
+| Hold a block, then drag | Move it. Let go without moving for its menu. |
+| Hold a preset | Its menu. |
+| Swipe in from the left edge | Open the presets on phones and narrow windows (in Live, on every screen size). Swipe left to put them away. |
+| Swipe up on the bottom bar | On phones and narrow windows, show the volume and level sliders. Swipe down to fold them. |
+| Pinch in the Faces view | Zoom the plates. |
+| Hold a pedal in Live's Stomp view | A menu to hide it in this preset. |
 
 Undo, redo, save and A/B work only on the main editing screen: they are ignored in Settings, Live and the tuner, while a dialog is open, and while a sheet (the Library or Captures and IRs) is open.

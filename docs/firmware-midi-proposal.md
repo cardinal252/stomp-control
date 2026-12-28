@@ -6,7 +6,7 @@ A plan for moving what the app's MIDI bridge does onto the pedal itself, so a MI
 
 ## Where MIDI stands today
 - **Pedal: fixed maps and six controllers.** The tree has a CC map (`root\_ccN`: block on/off, volume, preset up/down), a per-preset program-change map (`root\cpst`), a clock control (`root\midi_tempo`), a channel (`root\settings\misc\midi_a`) and six controllers (`mctrl`). Each controller listens to one CC (32-127) and moves up to three parameters between a min and a max percent ([protocol.md](protocol.md), "Key facts"; [settings-midi.md](guide/settings-midi.md)).
-- **App bridge: unlimited rules, but only with a computer.** The bridge ([`crates/core/src/bridge.rs`](../crates/core/src/bridge.rs)) holds a list of rules, each `{channel or any, CC, target path, min %, max %}`, listens on the computer's MIDI ports, and writes each match over the editing link. Measured costs and limits ([write-policy.md](write-policy.md)): a checked write takes about 21 ms over USB, and the bridge sends what has built up every 40 ms as one frame of up to 16 writes (a frame also took about 21 ms, over USB and Wi-Fi; Bluetooth is untested), but it works only while the app is open and connected, live-only (never saved), and two controllers on the same channel cannot be told apart because the app sees no port identity.
+- **App bridge: unlimited rules, but only with a computer.** The bridge ([`crates/core/src/bridge.rs`](../crates/core/src/bridge.rs)) holds a list of rules, each `{channel or any, trigger (CC, 14-bit CC, note, pitch bend or pressure), target path, min %, max %, toggle}`, or an app action such as the next song, listens on the computer's MIDI ports, and writes each match over the editing link. Measured costs and limits ([write-policy.md](write-policy.md)): a checked write takes about 21 ms over USB, and the bridge sends what has built up every 40 ms as one frame of up to 16 writes (a frame also took about 21 ms, over USB and Wi-Fi; Bluetooth is untested), but it works only while the app is open and connected, live-only (never saved), and two controllers on the same channel cannot be told apart because the app sees no port identity.
 - **No MIDI out.** Nothing the pedal does comes back as MIDI.
 
 The gap: the bridge is the useful behaviour (any CC to any parameter, ranges, inversion, learn, several controllers), and it is the part that cannot work at a gig without a laptop or iPad attached.
@@ -36,12 +36,12 @@ Each link is the app's `BridgeRule` with a few additions:
 | `cc` | 0-127 (not limited to 32-127 as `mctrl` is) | wider than `mctrl`, same as bridge |
 | `target` | node path of a writable float or enum | yes |
 | `min`, `max` | percent of the target's range; `min > max` inverts | yes |
-| `mode` | `absolute` (default), `toggle`, `momentary`, `relative` | new; the bridge is absolute only |
+| `mode` | `absolute` (default), `toggle`, `momentary`, `relative` | the bridge has absolute and, since December 2026, toggle; the other two are new |
 | `curve` | `linear` (default), `log`, `exp` | new |
 | `enable` | per-link on/off, so a table can be edited without deleting | new |
 
 Value rules copy the bridge so behaviour on the pedal matches what users already tried in the app:
-- **Float**: `min + (max - min) × (value / 127)` percent of the node's own range, then written.
+- **Float**: `min + (max - min) × (value / 127)` percent of the knob's travel, following the node's own curve (as the bridge now does), then written.
 - **ON/OFF switch**: on at half (value ≥ 64) or more, off below. `toggle` flips on each value ≥ 64 instead (for a footswitch that sends 127 on press and 0 on release); `momentary` follows the value.
 - **Other enums**: spread evenly over the options. `relative` steps to the next or previous option instead (for an encoder).
 - **Out of range data** is clamped; a value is never written outside the node's own min and max.
@@ -78,7 +78,7 @@ The app's bridge cannot tell two same-channel controllers apart because MIDI mes
 - **Pedal channel** (`midi_a`) is the default for links; a link with its own `channel` overrides it, so one pedal can answer on several channels at once.
 
 ### F. Program change and preset recall
-The bridge handles only control change; the pedal also needs to follow program change so a table is useful at all:
+In the bridge a program change can only step setlists; the pedal also needs to follow program change so a table is useful at all:
 - Keep the existing `root\cpst` map byte-identical.
 - Add **bank select** (CC 0, with CC 32 for the low byte) so all 60 slots are reachable; the firmware owns how banks map to the pedal's bank-of-three layout.
 - The link table is swapped when the preset changes, atomically with the preset load: no link from the old preset acts on the new preset's parameters (a half-loaded state is never visible).

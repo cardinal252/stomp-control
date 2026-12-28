@@ -3,12 +3,15 @@
 ## Unreleased
 
 ### Added
+- **Input panel** ([guide](docs/guide/editing.md#input-gain)): click the **IN** tile in the grid for each input's digital gain beside its level after the gain. The PRO's two input gains can now be changed on a real pedal; an AMP Station's gains and pads are still simulator only.
+- `stompctl input-gain-test`: a check of writing the input gains and putting them back.
 - **MIDI bridge: Toggle** ([guide](docs/guide/settings-midi.md)): each press of a footswitch flips a parameter between its two percentages, and every parameter on the same switch flips together.
 
 ### Changed
 - **MIDI bridge: percentages follow the knob's own curve**, so 50% is the middle of its travel, as on screen. Rules from 0 to 100% still reach the same ends, but on curved parameters (attack, rate, frequency and similar) the values in between, and any other minimum or maximum, now give a different number: check rules you have already set.
 
 ### Unverified
+- The input gains were written to a PRO over USB with the command-line tool, not from the app's own panel, and not over Wi-Fi or Bluetooth.
 - Toggle and the curve have been tried in automated tests only, not with a real MIDI controller or on a pedal.
 
 ## 1.0.7 - 2026-12-28
