@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Tree, type RawNode } from "./model";
-import { buildUnitReport, reportFileName, safeValue, REDACTED } from "./unitReport";
+import { buildUnitReport, nodeLine, reportFileName, safeValue, REDACTED } from "./unitReport";
 
 const SECRETS = ["AAAA-BBBB-LICENCE-KEY-1234", "hunter2-pedal-pw", "MyHomeNetwork", "wifi-pass-9", "ABCDEF0123456789ABCDEF012345", "My Secret Alias", "Song For Anna"];
 
@@ -65,5 +65,37 @@ describe("unit report", () => {
   it("names the file after the unit and firmware, with no id", () => {
     expect(reportFileName(tree())).toBe("stompstation-core-1.1.2-report.txt");
     expect(reportFileName(tree("StompStation PRO"))).toBe("stompstation-pro-1.1.2-report.txt");
+  });
+
+  it("still makes a report, and a file name, for a unit that answered almost nothing", () => {
+    const empty = new Tree([]);
+    const text = buildUnitReport({ tree: empty, source: null });
+    for (const line of ["app: unknown\n", "connected over: unknown", "unit name: (not reported)", "firmware: (not reported)", "hardware: (not reported)", "nodes: 0"]) expect(text).toContain(line);
+    expect(text).not.toContain("note from the user");
+    expect(reportFileName(empty)).toBe("unit-report.txt");
+    // what the unit said for `info` is used when its tree has no name
+    const info = { name: "StompStation", version: "2.5.3 (beta)/x" };
+    const named = buildUnitReport({ tree: empty, source: "wifi", info, platform: "macOS", problems: ["browse timed out"] });
+    for (const line of ["unit name: StompStation", "app: unknown (macOS)", "- browse timed out"]) expect(named).toContain(line);
+    expect(reportFileName(empty, info)).toBe("stompstation-2.5.3betax-report.txt");
+    expect(reportFileName(empty, { name: "***", version: "" })).toBe("unit-report.txt");
+  });
+
+  it("cuts a long list of unreadable lines short, with or without the reasons", () => {
+    const skipped = Array.from({ length: 201 }, (_, i) => `root\\x${i}`);
+    const why = buildUnitReport({ tree: tree(), source: "usb", skipped, skipReasons: skipped.map(() => "bad") });
+    expect(why).toContain("- root\\x199: bad\n- ...");
+    expect(why).not.toContain("root\\x200");
+    const paths = buildUnitReport({ tree: tree(), source: "usb", skipped });
+    expect(paths).toContain("root\\x199 ...");
+    expect(paths).not.toContain("root\\x200");
+  });
+
+  it("hides a preset name held as text and a secret's default", () => {
+    expect(safeValue({ path: "root\\app\\preset", value: "Song For Anna" })).toBe("(preset name removed)");
+    expect(safeValue({ path: "root\\app\\preset", value: "" })).toBe("");
+    expect(safeValue({ path: "root\\presets", value: ["Song For Anna", "B"] })).toEqual(["preset 1", "preset 2"]);
+    const line = nodeLine(new Tree([{ path: "root\\sys\\pwd", meta: { desc: "Password", value: "", def: "hunter2" } }]).get("root\\sys\\pwd")!);
+    expect(line).not.toContain("hunter2");
   });
 });
