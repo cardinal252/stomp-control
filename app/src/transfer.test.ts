@@ -14,6 +14,11 @@ describe("bridge rules file", () => {
     expect(text).not.toMatch(/port/i);
     expect(parseBridgeRules(text)).toEqual([rule(), rule({ channel: 3, cc: 7, min: 10, max: 60 })]);
   });
+  it("carries the pedal a rule acts on, and leaves the default one out", () => {
+    const text = serializeBridgeRules([rule({ unit: "b" }), rule({ unit: "a" })]);
+    expect(parseBridgeRules(text)).toEqual([rule({ unit: "b" }), rule()]);
+    expect(text.match(/"unit"/g)).toHaveLength(1);
+  });
   it("drops bad rules, clamps ranges and ignores unknown fields", () => {
     const text = JSON.stringify({ format: "stompstation-bridge-rules", version: 1, rules: [
       { channel: 99, cc: 5, target: "a", min: -20, max: 500, extra: "x" }, { cc: 300, target: "a", min: 0, max: 1 }, { cc: 1, target: 5, min: 0, max: 1 }, null,

@@ -35,8 +35,8 @@ export const setlistsFileName = (names: string[]) =>
 // ---- MIDI bridge rules ----
 /** The rules only: the MIDI port is a name that differs from device to device, so it stays behind. */
 export function serializeBridgeRules(rules: BridgeRule[]): string {
-  // `kind` and `toggle` are written only when they are not the plain case (a control change that is followed), so files from before it existed are unchanged.
-  const clean = rules.map((r) => ({ channel: r.channel, cc: r.cc, ...(r.kind && r.kind !== "cc" ? { kind: r.kind } : {}), target: r.target, min: r.min, max: r.max, ...(r.toggle ? { toggle: true } : {}) }));
+  // `kind`, `toggle` and `unit` are written only when they are not the plain case (a control change that is followed, on the default pedal), so files from before they existed are unchanged.
+  const clean = rules.map((r) => ({ channel: r.channel, cc: r.cc, ...(r.kind && r.kind !== "cc" ? { kind: r.kind } : {}), target: r.target, min: r.min, max: r.max, ...(r.toggle ? { toggle: true } : {}), ...(r.unit && r.unit !== DEFAULT_UNIT ? { unit: r.unit } : {}) }));
   return JSON.stringify({ format: BRIDGE_FORMAT, version: 1, rules: clean }, null, 2) + "\n";
 }
 
