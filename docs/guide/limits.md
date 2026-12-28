@@ -1,6 +1,6 @@
 # Known limits and what has been tried
 
-Back to the [guide index](README.md). The app sends only the writes that have been tried on a real pedal. Everything else works in the demo and the built-in simulator, and is refused (with a reason) on a real connection. This page is the user-facing summary; the full record, with dates and test details, is in [write-policy.md](../write-policy.md).
+Back to the [guide index](README.md). The app sends only the kinds of write that have been tried on a real pedal, with a few exceptions marked below. Everything else works in the demo and the built-in simulator, and is refused (with a reason) on a real connection. This page is the user-facing summary; the full record, with dates and test details, is in [write-policy.md](../write-policy.md).
 
 ## Sent to a real pedal
 
@@ -29,14 +29,27 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 
 ## Demo and simulator only
 
-- Applying a snapshot, creating a preset from one, and importing a preset file.
-- Evening out preset levels (Library > Levels).
-- Renaming, deleting and reordering parametric amps, parametric drives and VxAmp models (firmware 2.5.3). They are listed, but no file can be sent to those lists or copied off them.
-- Every other pedal setting under Settings: ground lift, encoder direction, the controllers' own rows and expression pedal calibration, the MIDI address and the tuner's level.
-- Installing firmware from a file (behind Development features).
-- Setting, changing or removing the pedal password.
-- Editing the CC and program numbers on Settings > MIDI (editable on screen; the app refuses the writes on a real pedal).
-- The MIDI test message (visible; sending is refused on a real pedal), the Settings > Chain actions (clear chain, load default: they only say "Not enabled yet." for now), assigning the Live knobs and the factory reset. **Development features** in Settings > About shows the last two on a real pedal's screen, but the pedal's own protections still refuse them.
+Checked against the code on 2026-12-28. These work in the demo and the simulator. On a real pedal the app refuses them and says why, over USB, Bluetooth and Wi-Fi alike.
+
+| What | Where |
+|---|---|
+| Applying a snapshot, creating a preset from one, and importing a preset file as a new preset | Library, and **Import…** above the preset list |
+| Evening out preset levels | Library > Levels (on a real pedal, shown only with Development features) |
+| Renaming, deleting and reordering parametric amps, parametric drives and VxAmp models (firmware 2.5.3) | Library > Captures and IRs |
+| Setting, changing or removing the pedal password (unlocking is allowed) | Settings > Device (on a real pedal, shown only with Development features) |
+| Ground lift, encoder direction, the pedal's MIDI address, the tuner's level and expression pedal calibration | Settings |
+| A global controller's source, learn mode and address, edited directly (**Assign a CC** is allowed) | Settings > Controllers |
+| Changing the CC and program numbers | Settings > MIDI |
+| The MIDI test message | Settings > MIDI |
+| Assigning the Live knobs F1 to F4 | Settings > MIDI (on a real pedal, shown only with Development features) |
+| Installing firmware from a file | Settings > About (needs Development features, in the demo too) |
+| An AMP Station's input gains and pads | The Input panel |
+
+**Partly done on a real pedal:** adding **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** from the Add effect window places the block, but the app does not write the settings that make it that effect; it says so when you add one. In the demo it writes them too.
+
+**Not working anywhere yet:** clear chain, load default and factory reset in Settings > Chain. The app has the buttons, but they send nothing, in the demo or on a pedal.
+
+No file can be sent to the parametric amp, parametric drive and VxAmp lists, or copied off them, in the demo or on a pedal.
 
 ## Not yet tried on a real pedal
 

@@ -85,7 +85,7 @@ Tried in iPhone and iPad simulators and desktop browsers with the demo only so f
 
 ## New in 1.0.2
 
-- **Unlock a locked pedal** from Settings > Device: enter the password to use a pedal that has one ([guide](docs/guide/limits.md)). Simulator only so far; not yet enabled on a real pedal.
+- **Unlock a locked pedal** from Settings > Device: enter the password to use a pedal that has one ([guide](docs/guide/limits.md)). Simulator only in this version; allowed on a real pedal since 1.0.3.
 - A settings layout fix so the section list fits on narrow windows.
 
 ## New in 1.0.1
