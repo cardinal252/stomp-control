@@ -47,6 +47,8 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Right-click a preset, Save as...: it lands in the first empty slot and becomes active; the original is unchanged
 - [ ] Drag a preset to a new place and onto an empty slot; the list read back from the pedal matches
 - [ ] Change a parameter on a ZZ preset and Save; select another preset and back: the change is kept
+- [ ] New in 1.0.7, unverified from the app: rename a ZZ preset while it is loaded and again while another is; only its name changes, a save afterwards makes no second preset, and a setlist song that used it follows. Repeat over Wi-Fi and Bluetooth
+- [ ] New in 1.0.7, unverified from the app: change a ZZ preset's LED colour under the preset list and in Library > Presets; the footswitch LED matches, and after Save, another preset and back the colour is kept
 - [ ] Right-click, Delete a ZZ preset: the slot is empty, later presets did not move, another preset is active
 
 ## Models and IRs on the pedal (amp, drive and IR lists confirmed over USB 2026-12-09 with throwaway entries)
@@ -99,6 +101,9 @@ and the factory reset stay hidden: if those two show with Development features o
 
 ## Bluetooth (repeat briefly)
 - [ ] Connect via Bluetooth, change a parameter, select a preset, open the tuner
+
+## Android (a real phone; never tried)
+- [ ] New in 1.0.7: press *Also look over Bluetooth*: the app asks for the permission, finds the pedal and connects. Refuse it once, and switch Bluetooth off once: the start screen says what to do. The rest is in [android.md](android.md)
 
 ## Other units (only if one is at hand; none is owned by the developer)
 - [ ] StompStation Core: start screen lists it over Bluetooth within 6 s; connect over USB and Bluetooth (after "Found", the screen says the link can take up to 30 s, not "still looking"); presets numbered without banks; diagnostics log has `unit` lines and no `assign` line skipped; Captures and IRs > On the pedal shows "Used by N presets"

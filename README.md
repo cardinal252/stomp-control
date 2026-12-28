@@ -42,6 +42,13 @@ This is the browser build, which only offers the demo; the desktop and iPad apps
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.7
+
+- **Rename presets and change their LED colour**, from the preset list or the Library ([guide](docs/guide/presets-library.md)). Tried on a real pedal over USB only.
+- **Library > Presets:** the presets stored on the pedal, to load, rename, copy or delete ([guide](docs/guide/presets-library.md)).
+- **Parametric amps, parametric drives and VxAmp models** are listed under Captures and IRs (firmware 2.5.3). Files cannot be sent to them yet.
+- **Bluetooth on Android** ([Android](docs/android.md)). Tried between emulators only, never on a real phone or with a real pedal.
+
 ## New in 1.0.6
 
 Tried in iPhone and iPad simulators and desktop browsers with the demo only so far, not on a real phone, tablet or pedal.

@@ -12,6 +12,7 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 | Chain edits: move, add, replace, remove | Allowed. |
 | Save the current preset | Tried over USB (2026-12-05); confirmed on a real pedal by the maintainer (2026-12-17). |
 | Save as, new preset, reorder, delete | Tried over USB; saving presets confirmed by the maintainer (2026-12-17). |
+| Rename a preset; change its LED colour | Tried over USB (2026-12-28) on a throwaway preset with the command-line tool. Not tried from the app's own screens, over Wi-Fi or Bluetooth, and the LED itself has not been checked by eye. |
 | Parallel routing | Allowed, and reasonably well tested on a real pedal (reported 2026-12-17). |
 | Connecting over Wi-Fi | Works on a real pedal (reported 2026-12-17). |
 | Wi-Fi join (Settings > Device) | The app's own join was tried on a pedal (2026-12-05) and the user reported it worked. Only the `DISCONNECTED` and `CONNECTED` states are known. |
@@ -27,12 +28,15 @@ Back to the [guide index](README.md). The app sends only the writes that have be
 
 - Applying a snapshot, creating a preset from one, and importing a preset file.
 - Evening out preset levels (Library > Levels).
+- Renaming, deleting and reordering parametric amps, parametric drives and VxAmp models (firmware 2.5.3). They are listed, but no file can be sent to those lists or copied off them.
 - The whole-setup backup and restore (behind Development features).
 - The pedal password (Settings > Device): on a real pedal the app can now unlock a locked pedal (over USB or Wi-Fi; Bluetooth does not report the needed challenge), enabled ahead of a controlled hardware test. Setting, changing and removing a password stay refused on a real pedal (simulator and demo only) until their own test.
 - Editing the CC and program numbers on Settings > MIDI (editable on screen; the app refuses the writes on a real pedal).
 - The MIDI test message (visible; sending is refused on a real pedal), the Settings > Chain actions (clear chain, load default: they only say "Not enabled yet." for now), assigning the Live knobs and the factory reset. **Development features** in Settings > About shows the last two on a real pedal's screen, but the pedal's own protections still refuse them.
 
 ## Not yet tried on a real pedal
+
+New in 1.0.7: Library > Presets and the rename and colour controls have been tried in a desktop browser with the demo only; the writes behind them were tried on a pedal over USB. The parametric and VxAmp lists were empty on that pedal, so they have been seen filled in the simulator only.
 
 New in 1.0.6: the phone menu, the roomier phone editor, the layout for phones on their side, the swipes and the header shared with Live have been tried in iPhone and iPad simulators and desktop browsers with the demo only, not on a real phone or tablet. They add no new kind of write to the pedal. A tap on a block in Live now always switches it, with no button to turn that on first; this has been tried with the demo only, not on a real pedal.
 
