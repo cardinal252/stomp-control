@@ -167,7 +167,7 @@ export const nlChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.mismatch": "De twee wachtwoorden komen niet overeen. Er is niets verstuurd.",
   "chrome.lock.saved": "Het pedaalwachtwoord is ingesteld.",
   "chrome.lock.removed": "Het pedaalwachtwoord is verwijderd.",
-  "chrome.lock.note": "Het wachtwoord instellen, wijzigen en verwijderen kan voorlopig alleen in de demo en simulator. Deze app bewaart of toont het wachtwoord niet.",
+  "chrome.lock.note": "Het wachtwoord instellen, wijzigen en verwijderen is nog niet op een echte pedaal geprobeerd. Deze app bewaart of toont het wachtwoord niet: schrijf het op.",
   "chrome.dock.resize": "Editor vergroten of verkleinen",
   "chrome.dock.restore": "Editorgrootte herstellen",
   "chrome.dock.expand": "Editor uitvouwen",

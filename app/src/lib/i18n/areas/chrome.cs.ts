@@ -167,7 +167,7 @@ export const csChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.mismatch": "Hesla se neshodují. Nic nebylo odesláno.",
   "chrome.lock.saved": "Heslo pedálu je nastaveno.",
   "chrome.lock.removed": "Heslo pedálu je odebráno.",
-  "chrome.lock.note": "Nastavení, změna a odebrání hesla zatím fungují jen v demu a simulátoru. Aplikace heslo neukládá ani nezobrazuje.",
+  "chrome.lock.note": "Nastavení, změna a odebrání hesla zatím nebyly vyzkoušeny na skutečném pedálu. Aplikace heslo neukládá ani nezobrazuje: poznamenej si ho.",
   "chrome.dock.resize": "Změnit velikost editoru",
   "chrome.dock.restore": "Obnovit velikost editoru",
   "chrome.dock.expand": "Rozbalit editor",

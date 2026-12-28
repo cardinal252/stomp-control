@@ -26,7 +26,7 @@ Parameters can be shown as dials, as above, as sliders, or on faceplates. Choose
 
 ![Desktop: preset list, signal chain and parameter sliders](../screenshots/main.png)
 
-On a real pedal, adding **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** places the block without the settings that make it that effect, and the app tells you so; see [Known limits](limits.md#demo-and-simulator-only).
+Adding **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** places a block and writes the settings that make it that effect. Those settings have not been tried on a real pedal, and version 1.0.7 does not send them; see [Known limits](limits.md#allowed-but-not-tried-on-a-pedal-yet).
 
 **Typing a value.** Press and hold any dial, slider, fader or faceplate knob for half a second without moving, and its value opens for typing.
 
@@ -52,7 +52,7 @@ The **IN** tile at the start of the signal chain opens the Input panel (in the G
 
 The two inputs are one stereo pair; with one jack plugged in, the pedal feeds it to both. The gains belong to the whole pedal, not to one preset, so changing them does not mark the preset as edited. The same gains are in Settings > Input and output. The pedal measures its input before the gain, so the panel works out the level by adding the gain to that reading; the small meters in the top bar show the reading as it is.
 
-Changing both gains was tried on a StompStation PRO over USB (2026-12-28), with the command-line tool rather than from this panel, and not over Wi-Fi or Bluetooth. On an AMP Station the gains and pads cannot be changed from the app yet.
+Changing both gains was tried on a StompStation PRO over USB (2026-12-28), with the command-line tool rather than from this panel, and not over Wi-Fi or Bluetooth. Changing an AMP Station's gains and pads has not been tried on one.
 
 ## Master and Global EQ
 

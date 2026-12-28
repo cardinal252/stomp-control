@@ -194,6 +194,10 @@ export function validateWrite(tree: Tree, path: string, value: unknown): unknown
     return value;
   }
   if (!isEditable(node)) throw new Error(`${path}: not writable`);
+  if (/^root\\settings\\misc\\ctl\d+\\(src|lrn|opt1_address)$/i.test(path)) { // a controller never set up holds leftover memory (mirror of Rust)
+    const src = tree.get(path.replace(/[^\\]+$/, "src"));
+    if (!src || !(src.meta.options as unknown[] | undefined)?.includes(src.value)) throw new Error(`${path}: this controller has not been set up, set it up in VoidX first`);
+  }
   if (node.type === "float") {
     const x = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
     if (typeof x !== "number" || !Number.isFinite(x)) throw new Error(`${path}: not a finite number`);

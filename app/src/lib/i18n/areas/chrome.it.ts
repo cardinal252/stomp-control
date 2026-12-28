@@ -167,7 +167,7 @@ export const itChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.mismatch": "Le due password non coincidono. Non è stato inviato nulla.",
   "chrome.lock.saved": "La password del pedale è impostata.",
   "chrome.lock.removed": "La password del pedale è stata rimossa.",
-  "chrome.lock.note": "Per ora impostare, cambiare e rimuovere la password funziona solo nella demo e nel simulatore. L'app non salva né mostra la password.",
+  "chrome.lock.note": "Impostare, cambiare e rimuovere la password non è ancora stato provato su un pedale reale. L'app non salva né mostra la password: annotala.",
   "chrome.dock.resize": "Ridimensiona l'editor",
   "chrome.dock.restore": "Ripristina la dimensione dell'editor",
   "chrome.dock.expand": "Espandi l'editor",

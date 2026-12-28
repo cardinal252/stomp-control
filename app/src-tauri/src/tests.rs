@@ -569,62 +569,64 @@ fn joining_wifi_is_allowed_everywhere_but_other_system_writes_still_are_not() {
 }
 
 #[test]
-fn the_lock_password_is_simulator_only_and_needs_editing() {
+fn the_lock_password_needs_development_features_on_a_pedal_and_editing() {
     let mut s = session();
     s.source = "sim".into();
     assert!(!has_lock_password_in(Some(&mut s)).unwrap());
     // the simulator has no token line, so lock state is unknown (locked/unlocked are tested in core)
     assert_eq!(pedal_lock_state_in(Some(&mut s)).unwrap(), "unknown");
     assert_eq!(pedal_lock_state_in(None).unwrap_err(), "not connected");
-    assert!(set_lock_password_in(Some(&mut s), Some("throwaway")).unwrap());
-    let e = set_lock_password_in(Some(&mut s), Some("bad\r\nthrow")).unwrap_err();
+    assert!(set_lock_password_in(Some(&mut s), Some("throwaway"), false).unwrap());
+    let e = set_lock_password_in(Some(&mut s), Some("bad\r\nthrow"), false).unwrap_err();
     assert!(!e.contains("throw"), "{e}");
-    assert!(set_lock_password_in(Some(&mut s), Some("")).is_err());
+    assert!(set_lock_password_in(Some(&mut s), Some(""), false).is_err());
     s.editing = false;
     assert_eq!(
-        set_lock_password_in(Some(&mut s), None).unwrap_err(),
+        set_lock_password_in(Some(&mut s), None, false).unwrap_err(),
         "editing is not enabled"
     );
     s.editing = true;
     for src in ["usb", "ble", "wifi"] {
         s.source = src.into();
         for p in [Some("other"), None] {
-            let e = set_lock_password_in(Some(&mut s), p).unwrap_err();
-            assert!(e.contains("simulator"), "{src}: {e}");
+            let e = set_lock_password_in(Some(&mut s), p, false).unwrap_err();
+            let why = if src == "ble" {
+                "USB or Wi-Fi"
+            } else {
+                "Development features"
+            };
+            assert!(e.contains(why), "{src}: {e}");
         }
         assert!(
             has_lock_password_in(Some(&mut s)).unwrap(),
             "{src}: untouched"
         );
     }
+    s.source = "ble".into();
+    assert!(set_lock_password_in(Some(&mut s), Some("other"), true).is_err());
+    for src in ["usb", "wifi"] {
+        s.source = src.into();
+        assert!(set_lock_password_in(Some(&mut s), Some("other"), true).unwrap());
+        assert!(!set_lock_password_in(Some(&mut s), None, true).unwrap());
+    }
     s.source = "sim".into();
-    assert!(!set_lock_password_in(Some(&mut s), None).unwrap());
+    assert!(!set_lock_password_in(Some(&mut s), None, false).unwrap());
     assert_eq!(
-        set_lock_password_in(None, None).unwrap_err(),
+        set_lock_password_in(None, None, false).unwrap_err(),
         "not connected"
     );
 }
 
 #[test]
-fn unlocking_is_allowed_on_hardware_while_changing_the_password_is_not() {
+fn unlocking_is_allowed_on_hardware() {
     let mut s = session();
     s.source = "sim".into();
     s.editing = true;
-    assert!(set_lock_password_in(Some(&mut s), Some("green room")).unwrap());
+    assert!(set_lock_password_in(Some(&mut s), Some("green room"), false).unwrap());
     for src in ["usb", "ble", "wifi"] {
         s.source = src.into();
-        // Setting or removing the password stays simulator-only on a real pedal.
-        for p in [Some("other"), None] {
-            assert!(
-                set_lock_password_in(Some(&mut s), p)
-                    .unwrap_err()
-                    .contains("simulator"),
-                "{src}: set/remove must stay refused"
-            );
-        }
-        // Unlocking a locked pedal is allowed: the gate passes and the right password proves it (the
-        // simulator reports a challenge; a real Bluetooth link would not, so there it would fail at
-        // the handshake rather than at the gate).
+        // The gate passes and the right password proves it (the simulator reports a challenge; a real Bluetooth
+        // link would not, so there it would fail at the handshake rather than at the gate).
         assert!(
             unlock_pedal_in(Some(&mut s), "green room").unwrap(),
             "{src}: should unlock"

@@ -82,15 +82,13 @@ export interface PickerEntry {
   desc: string;
   /** Values (relative to the inserted block) written after it is placed. */
   sets?: [string, string | number][];
-  /** The extra writes are only done on the simulator for now (see store.addBlock). */
-  simOnly?: boolean;
 }
 
 const e = (label: string, desc: string, extra: Partial<PickerEntry> = {}): PickerEntry => ({ label, desc, ...extra });
 const exp = (label: string, on: string, off: string) =>
-  e(label, "Expression", { sets: [[`${on}\\on_off`, "ON"], [`${off}\\on_off`, "OFF"]], simOnly: true });
+  e(label, "Expression", { sets: [[`${on}\\on_off`, "ON"], [`${off}\\on_off`, "OFF"]] });
 
-const pitch = (label: string, sets: [string, string | number][]) => e(label, "Poly Pitch", { sets, simOnly: true });
+const pitch = (label: string, sets: [string, string | number][]) => e(label, "Poly Pitch", { sets });
 
 export const PICKER: PickerEntry[] = [
   e("Noise Gate", "Gate"), e("Compressor", "Compressor"), e("Dynamic Comp", "Dynamic Comp"),

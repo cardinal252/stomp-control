@@ -856,36 +856,40 @@ pub(crate) fn wifi_state_in(session: Option<&mut Session>) -> Result<String, Str
     s.client.wifi_state().map_err(|e| note_link(s, e))
 }
 
-/// Set the pedal's lock password, or remove it (`None`). Refused on a real pedal by `hardware_write_allowed`
-/// (a `root\sys\pwd` write); unlocking a locked pedal is allowed separately (`unlock_pedal_in`). Editing must be
-/// on. Returns whether a password is set, never the value.
+/// Set the pedal's lock password, or remove it (`None`). On a real pedal it needs Development features
+/// (`development`, sent by the page) and is never allowed over Bluetooth (`WriteKind::LockPassword`); untried on a
+/// pedal. Editing must be on. Returns whether a password is set, never the value.
 pub(crate) fn set_lock_password_in(
     session: Option<&mut Session>,
     password: Option<&str>,
+    development: bool,
 ) -> Result<bool, String> {
     let s = session.ok_or("not connected")?;
-    hardware_write_allowed(
-        &s.source,
-        WriteKind::Value,
-        stomp_core::client::LOCK_PASSWORD,
-    )?;
+    hardware_write_allowed(&s.source, WriteKind::LockPassword, "")?;
+    if s.source != "sim" && !development {
+        return Err(
+            "changing the pedal password needs Development features (Settings > About)".into(),
+        );
+    }
     require_editing(s)?;
     match password {
         Some(p) => s.client.set_lock_password(p),
         None => s.client.clear_lock_password(),
     }
     .map_err(|e| note_link(s, e))?;
-    s.client.has_lock_password().map_err(|e| note_link(s, e))
+    // The client has confirmed the change; a locked pedal reads its password back empty, so it is not asked again.
+    Ok(password.is_some())
 }
 
 #[tauri::command]
 pub async fn set_lock_password<R: Runtime>(
     password: Option<String>,
+    development: Option<bool>,
     unit: Option<String>,
     app: AppHandle<R>,
 ) -> Result<bool, String> {
     with_session(app, unit, move |s| {
-        set_lock_password_in(s, password.as_deref())
+        set_lock_password_in(s, password.as_deref(), development.unwrap_or(false))
     })
     .await
 }
@@ -893,8 +897,7 @@ pub async fn set_lock_password<R: Runtime>(
 /// Prove the pedal's lock password so a locked pedal can be used, then keep the session
 /// authenticated. Allowed on a real pedal (a login, not a settings write; `WriteKind::Unlock`),
 /// pending a controlled hardware test — see docs/write-policy.md. Needs the reply's challenge, which
-/// Bluetooth does not report, so it works over USB and Wi-Fi only. Setting or removing the password
-/// stays refused. Returns whether the pedal is now authenticated. The password is never stored,
+/// Bluetooth does not report, so it works over USB and Wi-Fi only. Returns whether the pedal is now authenticated. The password is never stored,
 /// returned or logged.
 pub(crate) fn unlock_pedal_in(
     session: Option<&mut Session>,
@@ -943,6 +946,8 @@ pub(crate) fn pedal_lock_state_in(session: Option<&mut Session>) -> Result<Strin
     let s = session.ok_or("not connected")?;
     Ok(
         match s.client.pedal_lock_state().map_err(|e| note_link(s, e))? {
+            // This connection has already proved the password.
+            LockState::Locked if s.client.is_authenticated() => "unlocked",
             LockState::Locked => "locked",
             LockState::Unlocked => "unlocked",
             LockState::Unknown => "unknown",

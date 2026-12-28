@@ -167,7 +167,7 @@ export const frChrome: Record<keyof typeof enChrome, string> = {
   "chrome.lock.mismatch": "Les deux mots de passe ne correspondent pas. Rien n'a été envoyé.",
   "chrome.lock.saved": "Le mot de passe de la pédale est défini.",
   "chrome.lock.removed": "Le mot de passe de la pédale est supprimé.",
-  "chrome.lock.note": "Pour l'instant, définir, modifier et supprimer le mot de passe ne fonctionne que dans la démo et le simulateur. Cette app n'enregistre ni n'affiche le mot de passe.",
+  "chrome.lock.note": "Définir, modifier et supprimer le mot de passe n'a pas encore été essayé sur une vraie pédale. Cette app n'enregistre ni n'affiche le mot de passe : notez-le.",
   "chrome.dock.resize": "Redimensionner l'éditeur",
   "chrome.dock.restore": "Rétablir la taille de l'éditeur",
   "chrome.dock.expand": "Agrandir l'éditeur",

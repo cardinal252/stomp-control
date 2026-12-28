@@ -245,7 +245,7 @@ export class UndoCompare {
 
   /**
    * Make the current preset sound like `snap` (only what differs). Leaves the preset edited so it can be undone,
-   * compared or saved. Simulator only until it has been tried on a pedal: see docs/write-policy.md.
+   * compared or saved. Allowed on a pedal but not yet tried on one: see docs/write-policy.md.
    */
   async applySnapshot(snap: Snapshot): Promise<boolean> {
     const h = this.#host;

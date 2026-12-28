@@ -110,7 +110,7 @@ export class Templates {
     if (!pe) { h.setNotice(tr("library.cannotPlace", { label: entry.template.label })); return false; }
     const had = new Set(parseChain(tree)?.slots ?? []);
     // The picker entry's own settings (mode, folder switches) are part of the template, so they are not applied twice.
-    if (!(await h.addBlock(slot, { ...pe, sets: undefined, simOnly: false }, wire))) return false;
+    if (!(await h.addBlock(slot, { ...pe, sets: undefined }, wire))) return false;
     const now = h.tree();
     const added = (now ? parseChain(now)?.slots ?? [] : []).find((p) => p && !had.has(p));
     if (!added) return false;

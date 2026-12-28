@@ -152,10 +152,9 @@ describe("snapshots", () => {
     expect(store.canUndo).toBe(false);
   });
 
-  it("is refused on a pedal until it has been tried on one", async () => {
+  it("is allowed on a pedal", async () => {
     store.source = "usb";
-    expect(await store.applySnapshot(captureSnapshot(store.tree!, { name: "X" }))).toBe(false);
-    expect(store.notice).toMatch(/simulator only/);
+    expect(await store.applySnapshot(captureSnapshot(store.tree!, { name: "X" }))).toBe(true);
     store.source = "sim";
   });
 

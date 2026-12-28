@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Library > Levels: measure each preset's output while playing, then even out their Level (simulator only for now).
+  // Library > Levels: measure each preset's output while playing, then even out their Level (not yet tried on a pedal).
   import { onDestroy } from "svelte";
   import { store } from "../lib/store.svelte";
   import { presetList } from "../lib/model";

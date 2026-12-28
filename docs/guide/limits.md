@@ -1,6 +1,6 @@
 # Known limits and what has been tried
 
-Back to the [guide index](README.md). The app sends only the kinds of write that have been tried on a real pedal, with a few exceptions marked below. Everything else works in the demo and the built-in simulator, and is refused (with a reason) on a real connection. This page is the user-facing summary; the full record, with dates and test details, is in [write-policy.md](../write-policy.md).
+Back to the [guide index](README.md). The app sends the kinds of write that have been tried on a real pedal, and [some that have not](#allowed-but-not-tried-on-a-pedal-yet). A few are refused on a real connection, with a reason. This page is the user-facing summary; the full record, with dates and test details, is in [write-policy.md](../write-policy.md).
 
 ## Sent to a real pedal
 
@@ -13,7 +13,7 @@ Back to the [guide index](README.md). The app sends only the kinds of write that
 | Save the current preset | Tried over USB (2026-12-05); confirmed on a real pedal by the maintainer (2026-12-17). |
 | Save as, new preset, reorder, delete | Tried over USB; saving presets confirmed by the maintainer (2026-12-17). |
 | Rename a preset; change its LED colour | Tried over USB (2026-12-28) on a throwaway preset with the command-line tool. Not tried from the app's own screens, over Wi-Fi or Bluetooth, and the LED itself has not been checked by eye. |
-| The PRO's two input gains | Tried over USB (2026-12-28) with the command-line tool. Not tried from the app's own screens, over Wi-Fi or Bluetooth. An AMP Station's gains and pads are refused. |
+| The PRO's two input gains | Tried over USB (2026-12-28) with the command-line tool. Not tried from the app's own screens, over Wi-Fi or Bluetooth. |
 | Headphone mode (Stereo or Mono / L) | Tried over USB (2026-12-08). What Mono / L sounds like has not been checked. |
 | Unlocking a pedal that has a password | Allowed over USB and Wi-Fi ahead of its test; not yet confirmed on a real pedal. |
 | Parallel routing | Allowed, and reasonably well tested on a real pedal (reported 2026-12-17). |
@@ -27,27 +27,34 @@ Back to the [guide index](README.md). The app sends only the kinds of write that
 | MIDI into the pedal's 3.5 mm jack | Not tried here. The app cannot send to it; the pedal's own CC and program change maps, and what a CC does through a controller, are unconfirmed. Its 3.5 mm MIDI output has no settings. |
 | Global EQ | Tried on a real pedal by the author (firmware 2.2.4). |
 
-## Demo and simulator only
+## Allowed but not tried on a pedal yet
 
-Checked against the code on 2026-12-28. These work in the demo and the simulator. On a real pedal the app refuses them and says why, over USB, Bluetooth and Wi-Fi alike.
+Not in version 1.0.7; they come with the next release. The app sends these to a real pedal over USB, Bluetooth and Wi-Fi (except where the table says otherwise), but **nobody has tried them on one yet**. Make a whole-pedal backup first (Settings > Device), try them on a preset you can lose, and [tell us](troubleshooting.md) how it went.
 
 | What | Where |
 |---|---|
 | Applying a snapshot, creating a preset from one, and importing a preset file as a new preset | Library, and **Import…** above the preset list |
-| Evening out preset levels | Library > Levels (on a real pedal, shown only with Development features) |
+| The settings that make a block **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** | Add effect |
 | Renaming, deleting and reordering parametric amps, parametric drives and VxAmp models (firmware 2.5.3) | Library > Captures and IRs |
-| Setting, changing or removing the pedal password (unlocking is allowed) | Settings > Device (on a real pedal, shown only with Development features) |
-| Ground lift, encoder direction, the pedal's MIDI address, the tuner's level and expression pedal calibration | Settings |
-| A global controller's source, learn mode and address, edited directly (**Assign a CC** is allowed) | Settings > Controllers |
-| Changing the CC and program numbers | Settings > MIDI |
-| The MIDI test message | Settings > MIDI |
-| Assigning the Live knobs F1 to F4 | Settings > MIDI (on a real pedal, shown only with Development features) |
-| Installing firmware from a file | Settings > About (needs Development features, in the demo too) |
+| Ground lift, encoder direction, the pedal's MIDI address and expression pedal calibration | Settings |
+| A global controller's source, learn mode and address. A controller that was never set up is refused: set it up in VoidX first | Settings > Controllers |
 | An AMP Station's input gains and pads | The Input panel |
+| Evening out preset levels. It saves the presets you tick | Library > Levels (needs Development features) |
+| Setting, changing or removing the pedal password, over USB or Wi-Fi only | Settings > Device (needs Development features) |
 
-**Partly done on a real pedal:** adding **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** from the Add effect window places the block, but the app does not write the settings that make it that effect; it says so when you add one. In the demo it writes them too.
+**Before you set a password:** the app does not keep it, and cannot unlock a pedal over Bluetooth. Write it down.
 
-**Not working anywhere yet:** clear chain, load default and factory reset in Settings > Chain. The app has the buttons, but they send nothing, in the demo or on a pedal.
+## Demo and simulator only
+
+Checked against the code on 2026-12-28. On a real pedal the app refuses these and says why.
+
+| What | Where | Why |
+|---|---|---|
+| Installing firmware from a file | Settings > About (needs Development features, in the demo too) | A failed install could leave a pedal unusable. Use the vendor's guide. |
+| The MIDI test message | Settings > MIDI | A pedal takes MIDI on its own input, which the app cannot reach. |
+| Assigning the Live knobs F1 to F4 | Settings > MIDI (on a real pedal, shown only with Development features) | How the pedal stores them is not known. |
+
+**Not working anywhere yet**, in the demo or on a pedal: clear chain, load default and factory reset in Settings > Chain, and changing a CC number in Settings > MIDI. The app shows the controls, but they send nothing.
 
 No file can be sent to the parametric amp, parametric drive and VxAmp lists, or copied off them, in the demo or on a pedal.
 

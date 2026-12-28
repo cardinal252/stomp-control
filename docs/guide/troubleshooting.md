@@ -19,7 +19,7 @@ Back to the [guide index](README.md).
 
 **The pedal is locked with a password.** Turn on Settings > About > Development features, then enter the password in Settings > Device (USB or Wi-Fi only; not yet confirmed on a real pedal). See [Settings](settings-midi.md#settings).
 
-**A change was refused, with a message about the pedal.** Some writes are only allowed in the demo and simulator until they have been tried on a real pedal, such as applying a snapshot or changing the pedal's ground lift. The message names the reason. [Known limits](limits.md) lists what is allowed.
+**A change was refused, with a message about the pedal.** Some things only work in the demo and simulator, such as installing firmware or sending a MIDI test message. The message names the reason. [Known limits](limits.md) lists what is allowed.
 
 **Changes from the MIDI bridge disappeared.** That is by design: the bridge never saves. Choosing a preset again brings back what is stored. Use **Save** to keep an edit.
 

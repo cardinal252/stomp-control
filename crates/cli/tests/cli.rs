@@ -217,9 +217,9 @@ fn rename_preset_and_preset_colour_need_allow_write_and_report_what_changed() {
     ] {
         assert_eq!(run(&[], cmd).status.code(), Some(3), "{cmd:?}");
     }
-    // the 2.5.3 lists are untried on a pedal, so they need --experimental as well
+    // the 2.5.3 lists pass the gate since 2026-12-28; the simulated pedal's is empty, so the slot is refused instead
     let vx = &["rename-model", "vxamp", "0", "X"];
-    assert_eq!(run(&EXP[..1], vx).status.code(), Some(3));
+    assert_eq!(run(&EXP[..1], vx).status.code(), Some(1));
     let o = run(&EXP[..1], &["rename-preset", "1", "New Name"]);
     let out = text(&o.stdout);
     assert!(o.status.success(), "{out} {}", text(&o.stderr));
