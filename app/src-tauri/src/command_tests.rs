@@ -85,6 +85,7 @@ fn the_device_commands_reach_the_session() {
         h()
     ))
     .is_ok());
+    assert!(run(rename_preset(50, "Renamed".into(), None, h())).is_ok());
     assert!(run(delete_preset(50, None, h())).is_ok());
     assert!(run(select_model(
         "root\\app\\amp\\model".into(),

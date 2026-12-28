@@ -9,6 +9,7 @@ Screenshots are from the built-in demo (`pnpm dev`), which runs against the simu
 Right-click a preset in the list (or long-press it on a touch screen) for its menu. Editing must be unlocked for anything that changes the pedal's stored presets.
 
 - **Switch to this preset** loads it. If the current preset has unsaved edits you are asked whether to save them, discard them, or cancel.
+- **Rename…** changes the name and keeps the sound and the slot; songs in your setlists follow it. Save or discard your edits first if it is the loaded preset. Tried on a real pedal over USB only.
 - **Save as…** stores a copy of the sound, including any unsaved edits, under a new name in the first empty slot, and switches to it.
 - **Delete…** empties the slot after a confirmation. Later presets do not shift, and the last remaining preset cannot be deleted.
 - **Create a preset here…** (on an empty slot, or just click it) asks for a name first and starts a blank preset there, not a copy of the current sound.
@@ -34,6 +35,7 @@ The toolbar's undo and redo arrows and **A/B** button sit at the top left, and t
 ![Toolbar: undo, redo and A/B](../screenshots/undo-ab.png)
 
 - **Undo / redo** (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) step back through your edits to the current preset, including chain changes. **A/B** flips the pedal between the preset as saved and your edits without storing anything. Cmd/Ctrl+S saves.
+- **Presets** (a Library tab) lists the presets stored on the pedal, to load, rename, copy or delete. For the loaded one, **Preset colour** sets the footswitch LED colour (also under the preset list); save the preset to keep it. Tried on a real pedal over USB only.
 - **Snapshots** are the sound of a preset (every parameter, the chain and the captures), kept on this computer. Keep the current sound, add a note, compare a snapshot with the preset on screen, apply it to the current preset, create a new preset from it, or export it to a `.stomppreset.json` file and import it again. **Settings > Device > Back up whole pedal…** saves every preset to one file, which the Library can import.
 - **Changes** lists what differs from the saved preset.
 - **Effects** (a Library tab): effect templates, the settings of one effect such as a delay, kept from a block's **Templates** menu and recalled onto the same kind of effect in any preset, or added from **Add effect…**. The tab renames, exports, imports and deletes them. Templates are kept in the app, not on the pedal: recalling one sends the effect's settings as ordinary parameter changes, so it works on a real pedal too (not yet tried on one).

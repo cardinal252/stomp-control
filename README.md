@@ -30,7 +30,7 @@ opened, right-click it and choose **Open**; on Windows, choose **More info → R
 
 1. Quit VoidX-Control first if it is talking to the pedal; the pedal accepts one connection at a time.
 2. Connect over **USB** (desktop only), **Bluetooth** (the app asks for Bluetooth permission the first time) or **Wi-Fi**
-   (Android has Wi-Fi only; the pedal and your computer, iPad or phone must be on the same network; the app finds the pedal automatically, or you can
+   (Android has Wi-Fi and Bluetooth, no USB; for Wi-Fi, the pedal and your computer, iPad or phone must be on the same network; the app finds the pedal automatically, or you can
    type its address as `host:port`, which the app remembers. iPadOS asks for Local Network permission the first time).
    There is also a built-in **demo** that needs no pedal.
 3. Editing starts unlocked; the padlock in the bottom bar locks it again. Over USB, Bluetooth or Wi-Fi the app only sends the

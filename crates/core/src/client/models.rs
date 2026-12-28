@@ -8,10 +8,14 @@
 use super::*;
 use crate::irfile::{IR_CHUNK, IR_LIST};
 use crate::namfile::{NAM_AMP_LIST, NAM_CHUNK, NAM_DRIVE_LIST, NAM_SLOT};
+use crate::policy::{PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST};
 use std::io::Read;
 
 fn is_list(list: &str) -> bool {
-    matches!(list, NAM_AMP_LIST | NAM_DRIVE_LIST | IR_LIST)
+    matches!(
+        list,
+        NAM_AMP_LIST | NAM_DRIVE_LIST | IR_LIST | PNAM_AMP_LIST | PNAM_DRIVE_LIST | VXAMP_LIST
+    )
 }
 
 fn names(tree: &Tree, list: &str) -> Result<Vec<String>> {

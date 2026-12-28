@@ -7,11 +7,14 @@ import * as t3k from "./tone3000";
 import { store } from "./store.svelte";
 import { loadModelNotes, saveModelNotes, type ModelNote } from "./library";
 import type { LibraryItem, ListTab, T3kModel, T3kPage, T3kSelection, T3kStatus, T3kTone } from "./tone3000";
+import { PNAM_AMP_LIST, PNAM_DRIVE_LIST, VXAMP_LIST } from "./policy";
 import { t } from "./i18n.svelte";
 
 export type ManagerTab = "tone3000" | "library" | "pedal";
-export type PedalKind = "amp" | "drive" | "ir";
-export const KIND_LIST: Record<PedalKind, string> = { amp: "root\\nam_amp", drive: "root\\nam_drive", ir: "root\\ir_list" };
+export type PedalKind = "amp" | "drive" | "ir" | "pamp" | "pdrive" | "vxamp";
+/** The kinds this app has files for. The others (firmware 2.5.3) are listed as the pedal has them; their file formats are not known. */
+export const FILE_KINDS: PedalKind[] = ["amp", "drive", "ir"];
+export const KIND_LIST: Record<PedalKind, string> = { amp: "root\\nam_amp", drive: "root\\nam_drive", ir: "root\\ir_list", pamp: PNAM_AMP_LIST, pdrive: PNAM_DRIVE_LIST, vxamp: VXAMP_LIST };
 const IR_LIST = "root\\ir_list", AMP_LIST = "root\\nam_amp", DRIVE_LIST = "root\\nam_drive";
 /** The pedal list a library model goes in unless told otherwise: drives and pedals to the drive list, everything else to amps. */
 const listFor = (i: LibraryItem) => (i.kind === "irs" ? IR_LIST : i.meta?.gear === "pedal" ? DRIVE_LIST : AMP_LIST);
@@ -450,7 +453,7 @@ class ModelManager {
     const item = this.items.find((i) => i.id === this.dragId);
     this.dragId = null;
     if (!item) return;
-    if ((item.kind === "irs") !== (list === KIND_LIST.ir)) { this.error = t("library.mm.dropWrongList"); return; }
+    if ((item.kind === "irs") !== (list === KIND_LIST.ir) || !FILE_KINDS.some((k) => KIND_LIST[k] === list)) { this.error = t("library.mm.dropWrongList"); return; }
     if (!this.emptySlots(list).includes(slot)) { this.error = t("library.mm.dropFull"); return; }
     this.startSend(item, list);
     this.send!.slot = slot;

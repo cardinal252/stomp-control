@@ -90,12 +90,13 @@
     if (problem) store.writeError = problem;
     else if (unreadable.length) store.writeError = t("library.zipUnreadable", { names: unreadable.join(", ") });
   }
-  function menuDo(act: "switch" | "create" | "saveas" | "delete" | "export") {
+  function menuDo(act: "switch" | "create" | "rename" | "saveas" | "delete" | "export") {
     const m = menu;
     menu = null;
     if (!m) return;
     if (act === "switch") void store.selectPreset(m.name);
     else if (act === "create") store.beginStore(m.index);
+    else if (act === "rename") store.beginRename(m.index);
     else if (act === "saveas") store.beginSaveAs(m.name);
     else if (act === "export") void store.exportPreset(m.name);
     else store.beginDelete(m.index);
@@ -159,6 +160,7 @@
     {:else}
       {#if menu.name !== current}<button type="button" role="menuitem" data-testid="pmenu-switch" onclick={() => menuDo("switch")}>{t("chrome.presets.switchTo")}</button>{/if}
       <button type="button" role="menuitem" data-testid="pmenu-export" onclick={() => menuDo("export")}>{t("chrome.presets.export")}</button>
+      <button type="button" role="menuitem" data-testid="pmenu-rename" onclick={() => menuDo("rename")}>{t("chrome.presets.rename")}</button>
       <button type="button" role="menuitem" data-testid="pmenu-saveas" onclick={() => menuDo("saveas")}>{t("chrome.presets.saveAs")}</button>
       <button type="button" role="menuitem" data-testid="pmenu-delete" class="danger" onclick={() => menuDo("delete")}>{t("chrome.presets.delete")}</button>
     {/if}

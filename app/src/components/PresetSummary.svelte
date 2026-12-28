@@ -1,13 +1,15 @@
 <script lang="ts">
   // What the loaded preset holds, under the preset list: volume, tempo, the footswitch LED colour and which
-  // blocks are on. Read-only; the colour is shown, never written (write-policy.md).
+  // blocks are on. Only the colour can be changed here.
   import { store } from "../lib/store.svelte";
   import { viewport } from "../lib/viewport.svelte";
   import { chainSlots, currentPreset, formatFloat, isBlockOn } from "../lib/model";
   import { blockName } from "../lib/blocks";
+  import PresetColour from "./PresetColour.svelte";
   import { t } from "../lib/i18n.svelte";
   import { loadSummaryShown, saveSummaryShown } from "../lib/prefs";
   let shown = $state(loadSummaryShown(!viewport.handset));
+  let colouring = $state(false);
   const setShown = (on: boolean) => { shown = on; saveSummaryShown(on); };
   const PST = "root\\app\\output\\pst";
   const info = $derived.by(() => {
@@ -36,8 +38,9 @@
     <dl>
       {#if info.level}<dt>{t("chrome.presets.detailLevel")}</dt><dd data-testid="sum-level">{info.level}</dd>{/if}
       {#if info.tempo}<dt>{t("chrome.presets.detailTempo")}</dt><dd data-testid="sum-tempo">{info.tempo}</dd>{/if}
-      {#if info.colour}<dt>{t("chrome.presets.detailLed")}</dt><dd data-testid="sum-led"><i style:background={info.colour} aria-hidden="true"></i>{info.colour}</dd>{/if}
+      {#if info.colour}<dt>{t("chrome.presets.detailLed")}</dt><dd data-testid="sum-led"><button type="button" class="led" aria-expanded={colouring} aria-label={t("chrome.presets.colour")} title={t("chrome.presets.colour")} data-testid="sum-colour" onclick={() => (colouring = !colouring)}><i style:background={info.colour} aria-hidden="true"></i>{info.colour}</button></dd>{/if}
     </dl>
+    {#if colouring && info.colour}<PresetColour />{/if}
     <p class="chain">{t("chrome.presets.detailChain", { on: info.on, total: info.blocks.length })}</p>
     <ul data-testid="sum-chain">
       {#each info.blocks as b, i (i)}<li class:off={!b.on}><i class="dot" aria-hidden="true"></i>{b.name}</li>{/each}
@@ -56,6 +59,7 @@
   dt { color: var(--muted); }
   dd { margin: 0; display: flex; align-items: center; gap: 6px; text-align: right; justify-content: flex-end; }
   dd i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--hairline); }
+  .led { display: inline-flex; align-items: center; gap: 6px; min-height: var(--size-touch); margin: -12px 0; padding: 0 4px; color: inherit; font: inherit; text-decoration: underline dotted; }
   .chain { margin: 0 0 4px; color: var(--muted); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
   li { display: flex; align-items: center; gap: 6px; min-width: 0; }

@@ -212,6 +212,11 @@ async fn exchange(
         match tokio::time::timeout(IDLE_TIMEOUT.min(left), notifications.next()).await {
             Err(_) => {
                 diag::log("ble", "no notification before the idle timeout");
+                // On Android the notifications do not end when the link drops, so ask.
+                if cfg!(target_os = "android") && !peripheral.is_connected().await.unwrap_or(false)
+                {
+                    return Err(link_lost("connection lost"));
+                }
                 return Err(Error::Timeout);
             }
             Ok(None) => return Err(link_lost("connection lost")),
@@ -227,8 +232,65 @@ async fn exchange(
     }
 }
 
-/// Find and connect to the first StompStation, with services discovered.
-async fn open() -> Result<(Peripheral, String)> {
+/// btleplug's Android half has been started ([`start_android`]); asking it for an adapter before that panics.
+#[cfg(target_os = "android")]
+static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Start btleplug on Android. Call it from a thread whose class loader sees the app's classes, once the user has
+/// allowed Bluetooth; calling it again does nothing.
+#[cfg(target_os = "android")]
+pub fn start_android(env: &mut jni::Env) -> Result<()> {
+    btleplug::platform::init(env).map_err(ble_err)?;
+    STARTED.store(true, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// Android ignores an app's sixth scan start within 30 s without an error: the scan just hears nothing.
+const SCAN_STARTS: usize = 5;
+const SCAN_STARTS_WINDOW: Duration = Duration::from_secs(31);
+
+/// How long to wait before starting a scan now, given the `ages` of the earlier starts, newest first.
+pub fn scan_start_wait(ages: &[Duration]) -> Duration {
+    ages.get(SCAN_STARTS - 1).map_or(Duration::ZERO, |age| {
+        SCAN_STARTS_WINDOW.saturating_sub(*age)
+    })
+}
+
+/// Android only: wait until another scan start is allowed, and count it.
+async fn wait_for_scan_start() {
+    static STARTS: std::sync::Mutex<Vec<std::time::Instant>> = std::sync::Mutex::new(Vec::new());
+    loop {
+        let wait = {
+            let mut starts = STARTS.lock().unwrap_or_else(|e| e.into_inner());
+            let ages: Vec<Duration> = starts.iter().map(|t| t.elapsed()).collect();
+            let wait = scan_start_wait(&ages);
+            if wait.is_zero() {
+                starts.insert(0, std::time::Instant::now());
+                starts.truncate(SCAN_STARTS);
+                return;
+            }
+            wait
+        };
+        diag::log(
+            "ble",
+            format!(
+                "waiting {} ms: Android allows {SCAN_STARTS} scans in 30 s",
+                wait.as_millis()
+            ),
+        );
+        tokio::time::sleep(wait).await;
+    }
+}
+
+/// The first Bluetooth adapter, scanning. There is no service filter: the PRO does not put the UART service in its
+/// advertisement, only its name.
+async fn start_scanning() -> Result<btleplug::platform::Adapter> {
+    #[cfg(target_os = "android")]
+    if !STARTED.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(Error::Protocol(
+            "bluetooth: not allowed or not started".into(),
+        ));
+    }
     let manager = Manager::new().await.map_err(ble_err)?;
     let adapter = manager
         .adapters()
@@ -237,11 +299,22 @@ async fn open() -> Result<(Peripheral, String)> {
         .into_iter()
         .next()
         .ok_or_else(|| Error::Protocol("no Bluetooth adapter".into()))?;
-    // No service filter: the PRO does not put the UART service in its advertisement, only its name.
+    if cfg!(target_os = "android") {
+        wait_for_scan_start().await;
+        // The adapter is one for the whole app here, so it still lists what earlier scans heard: a pedal that has
+        // since been switched off would be "found" at once.
+        adapter.clear_peripherals().await.map_err(ble_err)?;
+    }
     adapter
         .start_scan(ScanFilter::default())
         .await
         .map_err(ble_err)?;
+    Ok(adapter)
+}
+
+/// Find and connect to the first StompStation, with services discovered.
+async fn open() -> Result<(Peripheral, String)> {
+    let adapter = start_scanning().await?;
     diag::log("ble", "scanning for a StompStation (up to 30 s)");
     crate::progress::stage("Looking for the pedal over Bluetooth");
     let started = tokio::time::Instant::now();
@@ -308,18 +381,7 @@ pub fn scan_found(wait: Duration) -> Result<Vec<BleFound>> {
 }
 
 async fn scan_names(wait: Duration) -> Result<Vec<BleFound>> {
-    let manager = Manager::new().await.map_err(ble_err)?;
-    let adapter = manager
-        .adapters()
-        .await
-        .map_err(ble_err)?
-        .into_iter()
-        .next()
-        .ok_or_else(|| Error::Protocol("no Bluetooth adapter".into()))?;
-    adapter
-        .start_scan(ScanFilter::default())
-        .await
-        .map_err(ble_err)?;
+    let adapter = start_scanning().await?;
     let started = tokio::time::Instant::now();
     let mut names: Vec<BleFound> = Vec::new();
     let mut first_ms: Option<u128> = None;
@@ -450,6 +512,18 @@ mod tests {
         assert!(!scan_done(ms(3_000), wait, false));
         assert!(!scan_done(ms(5_900), wait, false));
         assert!(scan_done(ms(6_000), wait, false));
+    }
+
+    #[test]
+    fn a_sixth_scan_in_half_a_minute_waits_for_android() {
+        let s = Duration::from_secs;
+        assert_eq!(scan_start_wait(&[]), Duration::ZERO);
+        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(4)]), Duration::ZERO);
+        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(4), s(10)]), s(21));
+        assert_eq!(
+            scan_start_wait(&[s(1), s(2), s(3), s(4), s(40)]),
+            Duration::ZERO
+        );
     }
 
     #[test]

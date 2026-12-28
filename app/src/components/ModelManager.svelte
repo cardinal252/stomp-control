@@ -1,7 +1,7 @@
 <script lang="ts">
   import { store } from "../lib/store.svelte";
   import { viewport } from "../lib/viewport.svelte";
-  import { models } from "../lib/models.svelte";
+  import { FILE_KINDS, KIND_LIST, models, type PedalKind } from "../lib/models.svelte";
   import { creatorName, fmtBytes, formatLabel, gearLabel, licenseLabel, openLibraryFolder, openUrl, usable, type LibraryItem, type T3kTone } from "../lib/tone3000";
   import type { ListTab } from "../lib/tone3000";
   import { hardwareBlock } from "../lib/policy";
@@ -11,7 +11,12 @@
   import { presetsUsing, presetUseList, presetsWithMissing } from "../lib/presetUse";
 
   const LISTS = $derived<[ListTab, string][]>([["favorites", t("library.mm.favorites")], ["created", t("library.mm.created")], ["downloaded", t("library.mm.downloaded")]]);
-  const PEDAL_LISTS = $derived([["root\\nam_amp", t("library.mm.ampModels")], ["root\\nam_drive", t("library.mm.driveModels")], ["root\\ir_list", t("library.mm.irs")]] as const);
+  /** Every pedal list; the ones firmware 2.5.3 added only when the pedal has them. */
+  const PEDAL_LISTS = $derived.by(() => {
+    void store.rev;
+    const all: [PedalKind, string][] = [["amp", t("library.mm.ampModels")], ["drive", t("library.mm.driveModels")], ["pamp", t("library.mm.pampModels")], ["pdrive", t("library.mm.pdriveModels")], ["vxamp", t("library.mm.vxampModels")], ["ir", t("library.mm.irs")]];
+    return all.filter(([k]) => FILE_KINDS.includes(k) || !!store.tree?.get(KIND_LIST[k])).map(([k, label]) => [KIND_LIST[k], label, k] as const);
+  });
 
   const pedal = $derived.by(() => {
     void store.rev;
@@ -174,13 +179,14 @@
           {#if models.status?.configured}<p class="foot">{t("library.mm.poweredBy")} <b>TONE3000</b>. {t("library.mm.licenceNote")}</p>{/if}
 
         {:else}
-          {@const kind = models.kind}
-          {@const idx = kind === "amp" ? 0 : kind === "drive" ? 1 : 2}
+          {@const idx = Math.max(0, PEDAL_LISTS.findIndex((x) => x[2] === models.kind))}
+          {@const kind = PEDAL_LISTS[idx][2]}
+          {@const hasFiles = FILE_KINDS.includes(kind)}
           {@const p = pedal[idx]}
           {@const listPath = PEDAL_LISTS[idx][0]}
           {@const editBlock = editBlockFor(listPath)}
           {@const bkind = kind === "ir" ? "irs" : "models"}
-          {@const files = models.filesFor(kind)}
+          {@const files = hasFiles ? models.filesFor(kind) : []}
           {@const cands = models.bulkCandidates(bkind)}
           {@const tg = targetFor(listPath)}
           {@const q = models.filter.trim().toLowerCase()}
@@ -194,7 +200,7 @@
           {#if models.importNote}<p class="muted small" role="status" data-testid="mm-import-note">{models.importNote}</p>{/if}
           <div class="tabs kinds" role="tablist" aria-label={t("library.mm.title")}>
             {#each pedal as pk, pi (pk.label)}
-              {@const id = (["amp", "drive", "ir"] as const)[pi]}
+              {@const id = PEDAL_LISTS[pi][2]}
               <button type="button" role="tab" aria-selected={kind === id} class:on={kind === id} data-testid="mm-kind-{id}" onclick={() => models.setKind(id)}>{pk.label} <span class="muted small">{pk.used.length}/{pk.slots.length || "–"}</span></button>
             {/each}
           </div>
@@ -212,7 +218,7 @@
               <div class="sechead">
                 <h3>{t("library.mm.tabLibrary")} <span class="muted small">{files.length}</span></h3>
                 {#if models.selected.length}<button type="button" class="pill-btn" data-testid="mm-move-selected" onclick={() => models.startMove(models.selected.filter((id) => files.some((f) => f.id === id)))}>{t("library.mm.moveSelected", { n: models.selected.length })}</button>{/if}
-                {#if store.tree && !(models.bulk && models.bulk.kind === bkind)}
+                {#if hasFiles && store.tree && !(models.bulk && models.bulk.kind === bkind)}
                   {#if cands.length || sendBlock[bkind]}
                     <button type="button" class="pill-btn" disabled={!!sendBlock[bkind] || !cands.length || !!models.bulk} title={sendBlock[bkind] ?? undefined} data-testid="mm-bulk-start-{bkind}" onclick={() => models.startBulk(bkind, listPath)}>{models.hasPicked(bkind) ? t("library.mm.bulkSendSelected", { n: cands.length }) : t(bkind === "irs" ? "library.mm.bulkSend" : "library.mm.bulkSendModels", { n: cands.length })}</button>
                   {/if}
@@ -308,7 +314,7 @@
                 </li>
                   {/if}
                 {:else}
-                  <li class="muted">{t("library.mm.none")}</li>
+                  <li class="muted" data-testid="mm-none">{t(hasFiles ? "library.mm.none" : "library.mm.noFiles")}</li>
                 {/each}
               </ul>
             </section>{/if}
@@ -358,7 +364,7 @@
                         {:else if !hs || tools === key}
                         <span class="rowtools">
                           <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.mm.rename")} aria-label={t("library.mm.rename")} data-testid="mm-pedal-rename" onclick={() => models.startRename(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>{#if hs}{t("library.mm.rename")}{/if}</button>
-                          {#if kind !== "ir"}<button type="button" class="pill-btn ico sm" disabled={!store.tree || models.pedalBusy} title={t("library.mm.download")} aria-label={t("library.mm.download")} data-testid="mm-pedal-download" onclick={() => models.copyFromPedal(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>{#if hs}{t("library.mm.download")}{/if}</button>{/if}
+                          {#if hasFiles && kind !== "ir"}<button type="button" class="pill-btn ico sm" disabled={!store.tree || models.pedalBusy} title={t("library.mm.download")} aria-label={t("library.mm.download")} data-testid="mm-pedal-download" onclick={() => models.copyFromPedal(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>{#if hs}{t("library.mm.download")}{/if}</button>{/if}
                           <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.mm.pedalDelete")} aria-label={t("library.mm.pedalDelete")} data-testid="mm-pedal-delete" onclick={() => { models.rename = null; models.confirmPedalDelete = key; }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>{#if hs}{t("library.delete")}{/if}</button>
                         </span>
                         {/if}

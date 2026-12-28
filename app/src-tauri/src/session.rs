@@ -438,15 +438,12 @@ pub(crate) fn open_transport(source: &str, address: Option<&str>) -> Result<Boxe
         #[cfg(any(target_os = "ios", target_os = "android"))]
         "usb" => return Err("USB serial is not available on this platform".into()),
         // coverage: needs a real Bluetooth adapter and pedal
-        #[cfg(not(target_os = "android"))]
         "ble" => Box::new(BleTransport::connect_first().map_err(err)?),
-        #[cfg(target_os = "android")]
-        "ble" => return Err("Bluetooth is not available on this platform".into()),
         // `connect_blocking` has already found the pedal when no address was typed.
         "wifi" => Box::new(
             TcpTransport::connect(&wifi_address(address, &WifiMemory::default())?).map_err(err)?,
         ),
-        "sim" => Box::new(SimDevice::from_browse(SIM_TREE).map_err(err)?),
+        "sim" => Box::new(SimDevice::from_browse(SIM_TREE).map_err(err)?.with_signal()),
         other => return Err(format!("unknown source: {other}")),
     };
     Ok(transport)

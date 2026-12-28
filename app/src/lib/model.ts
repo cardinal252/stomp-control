@@ -189,6 +189,10 @@ export function isEditable(node: Node): boolean {
 export function validateWrite(tree: Tree, path: string, value: unknown): unknown {
   const node = tree.get(path);
   if (!node) throw new Error(`node not found: ${path}`);
+  if (node.type === "item" && node.meta.item_type === "color" && !isProtectedPath(path)) {
+    if (typeof value !== "string" || !/^[0-9a-f]{6}$/i.test(value)) throw new Error(`${path}: a colour must be six hexadecimal digits`);
+    return value;
+  }
   if (!isEditable(node)) throw new Error(`${path}: not writable`);
   if (node.type === "float") {
     const x = typeof value === "string" && value.trim() !== "" ? Number(value) : value;

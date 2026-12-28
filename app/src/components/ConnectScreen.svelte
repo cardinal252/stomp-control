@@ -8,7 +8,7 @@
   import UnitReport from "./UnitReport.svelte";
   import { fastest, signalLevel } from "../lib/transports";
   import { nicknameFor } from "../lib/prefs";
-  import { availableSources, bluetoothDefault, inTauri, scan, wifiLastAddress, type Discovered } from "../lib/api";
+  import { availableSources, bluetoothDefault, bluetoothPrepare, bluetoothProblem, inTauri, scan, wifiLastAddress, type Discovered } from "../lib/api";
   import { loadLastUnitHasWifi } from "../lib/prefs";
   const desktop = inTauri();
   let address = $state("");
@@ -39,9 +39,13 @@
   let scanning = $state(false);
   let scanned = $state(false);
   let withBluetooth = $state(false);
+  // Why Bluetooth was left out of the last look although it was asked for (Android: refused, switched off...).
+  let btProblem = $state("");
   async function rescan(bluetooth = withBluetooth, force = false) {
     if (scanning || (busy && !force)) return;
     scanning = true;
+    btProblem = bluetooth ? bluetoothProblem(await bluetoothPrepare().catch(() => "failed" as const)) : "";
+    bluetooth &&= !btProblem;
     withBluetooth = bluetooth;
     try { found = await scan(bluetooth, loadLastUnitHasWifi()); } catch { found = []; }
     scanned = true;
@@ -119,6 +123,7 @@
       {:else if scanned && !scanning}
         <p class="dim" data-testid="found-empty">{withBluetooth ? t("connect.emptyBt") : t("connect.emptyNoBt")}</p>
       {/if}
+      {#if btProblem}<p class="err" role="alert" data-testid="bt-problem">{btProblem}</p>{/if}
       {#if !withBluetooth}
         <button class="pill-btn wide" data-testid="scan-bluetooth" disabled={scanning || busy} onclick={() => rescan(true)}>{t("connect.alsoBluetooth")}</button>
       {/if}

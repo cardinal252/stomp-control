@@ -179,6 +179,62 @@ fn a_new_preset_goes_to_the_chosen_empty_slot_or_the_first_one() {
 }
 
 #[test]
+fn renaming_a_preset_changes_only_its_name_and_a_later_save_stays_in_its_slot() {
+    let (mut c, mut t) = sim_client();
+    let (slot, _) = c.store_preset(&mut t, "Mine", None).unwrap();
+    let before = names(&t);
+    // the active preset: it must be active under the new name, or a save would store a second preset
+    c.rename_preset(&mut t, slot, " Ours ").unwrap();
+    let mut expect = before.clone();
+    expect[slot] = "Ours".into();
+    assert_eq!(names(&t), expect);
+    assert_eq!(t.get("root\\app\\preset").unwrap().value, "Ours");
+    c.save_preset(&t).unwrap();
+    assert_eq!(names(&c.browse("root").unwrap()), expect);
+    // another preset: the active one stays loaded
+    let other = usize::from(slot == 0);
+    c.rename_preset(&mut t, other, "Elsewhere").unwrap();
+    assert_eq!(names(&t)[other], "Elsewhere");
+    assert_eq!(t.get("root\\app\\preset").unwrap().value, "Ours");
+    // refused before anything is sent: empty or missing slot, bad name, a name that is taken
+    let sent = c.transport.inner.frames_handled;
+    let empty = names(&t).iter().position(String::is_empty).unwrap();
+    assert!(c.rename_preset(&mut t, empty, "X").is_err());
+    assert!(c.rename_preset(&mut t, 9999, "X").is_err());
+    assert!(c.rename_preset(&mut t, slot, "  ").is_err());
+    assert!(c.rename_preset(&mut t, slot, &"x".repeat(33)).is_err());
+    assert!(c.rename_preset(&mut t, slot, "elsewhere").is_err());
+    assert!(c.rename_preset(&mut t, slot, "Ours").unwrap().is_empty());
+    assert_eq!(c.transport.inner.frames_handled, sent);
+    // only the case changes
+    c.rename_preset(&mut t, slot, "OURS").unwrap();
+    assert_eq!(names(&t)[slot], "OURS");
+}
+
+#[test]
+fn the_lists_of_firmware_2_5_3_can_be_edited_like_the_others() {
+    const FX253: &str = include_str!("../../../../tests/fixtures/pro_253_tree.txt");
+    let filled = FX253.replace(
+        "\"value\":[\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+        "\"value\":[\"One\",\"Two\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\"",
+    );
+    let mut c = Client::new(crate::sim::SimDevice::from_browse(&filled).unwrap());
+    let mut t = Tree::from_browse(&filled).unwrap();
+    for list in [
+        crate::policy::PNAM_AMP_LIST,
+        crate::policy::PNAM_DRIVE_LIST,
+        crate::policy::VXAMP_LIST,
+    ] {
+        c.rename_model(&mut t, list, 0, "Uno").unwrap();
+        c.move_model(&mut t, list, 0, 1).unwrap();
+        c.delete_model(&mut t, list, 0).unwrap();
+        assert_eq!(t.strings(list).unwrap()[..2], ["", "Uno"], "{list}");
+        // what these files look like is not known, so none is read back
+        assert!(c.download_model(&t, list, 1, &mut |_, _| {}).is_err());
+    }
+}
+
+#[test]
 fn deleting_a_preset_empties_its_slot_and_keeps_the_rest() {
     let (mut c, mut t) = sim_client();
     let before = names(&t);

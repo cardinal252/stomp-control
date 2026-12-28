@@ -108,16 +108,10 @@ pub(crate) fn scan_devices(bluetooth: bool, memory: &WifiMemory, patient: bool) 
     let memory = memory.clone();
     let wifi = std::thread::spawn(move || find_wifi(&memory, SCAN_WAIT, longest, sweep));
     // Bluetooth is only scanned on request: the first scan makes macOS ask for permission.
-    #[cfg(not(target_os = "android"))]
     let ble = bluetooth
         .then(|| std::thread::spawn(|| stomp_core::ble::scan_found(SCAN_WAIT).unwrap_or_default()))
         .map(|h| h.join().unwrap_or_default())
         .unwrap_or_default();
-    #[cfg(target_os = "android")]
-    let ble = {
-        let _ = bluetooth;
-        Vec::new()
-    };
     let wifi = wifi.join().unwrap_or_default();
     stomp_core::diag::log(
         "scan",
@@ -166,44 +160,46 @@ pub(crate) fn discovered(
 /// Should the start screen look over Bluetooth on its own? Yes in release builds on desktop and
 /// iOS (the bundle carries the usage string, the system asks once). Debug builds are often
 /// launched from another app (an IDE, Claude) whose permissions macOS checks instead, and an
-/// unlisted Bluetooth request aborts the process, so they wait for the button. Android has no
-/// Bluetooth path. `STOMPSTATION_BLUETOOTH=0|1` overrides.
-pub(crate) fn bluetooth_default_for(env: Option<&str>, release: bool, android: bool) -> bool {
+/// unlisted Bluetooth request aborts the process, so they wait for the button. Android asks
+/// for the permission when the button is pressed, so there it is yes once Bluetooth can be used
+/// (`bluetooth::prepare`). `STOMPSTATION_BLUETOOTH=0|1` overrides.
+pub(crate) fn bluetooth_default_for(env: Option<&str>, release: bool) -> bool {
     match env {
         Some("1") => true,
         Some("0") => false,
-        _ => release && !android,
+        _ => release,
     }
 }
 
 #[tauri::command]
-pub fn bluetooth_default() -> bool {
+pub async fn bluetooth_default<R: Runtime>(app: AppHandle<R>) -> bool {
+    if cfg!(target_os = "android") {
+        return bluetooth::prepare(&app, false).await == bluetooth::Readiness::Ready;
+    }
+    bluetooth_default_here()
+}
+
+/// [`bluetooth_default`] on desktop and iOS.
+pub(crate) fn bluetooth_default_here() -> bool {
     bluetooth_default_for(
         std::env::var("STOMPSTATION_BLUETOOTH").ok().as_deref(),
         !cfg!(debug_assertions),
-        cfg!(target_os = "android"),
     )
 }
 
-/// The `connect` sources this build can open: no USB serial on iOS and Android, no Bluetooth on Android.
-pub(crate) fn available_sources_for(mobile: bool, android: bool) -> Vec<&'static str> {
+/// The `connect` sources this build can open: no USB serial on iOS and Android.
+pub(crate) fn available_sources_for(mobile: bool) -> Vec<&'static str> {
     let mut v = Vec::new();
     if !mobile {
         v.push("usb");
     }
-    if !android {
-        v.push("ble");
-    }
-    v.extend(["wifi", "sim"]);
+    v.extend(["ble", "wifi", "sim"]);
     v
 }
 
 #[tauri::command]
 pub fn available_sources() -> Vec<&'static str> {
-    available_sources_for(
-        cfg!(any(target_os = "ios", target_os = "android")),
-        cfg!(target_os = "android"),
-    )
+    available_sources_for(cfg!(any(target_os = "ios", target_os = "android")))
 }
 
 /// Find the pedals that are available right now, for the start screen. The ports of pedals found on

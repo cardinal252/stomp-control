@@ -23,14 +23,16 @@ ureq = "3"
 sha2 = "0.11"
 base64 = "0.23"
 getrandom = "0.4"
-# Wi-Fi / Ethernet (TCP + mDNS discovery) works everywhere.
-stomp-core = { path = "../../crates/core", default-features = false, features = ["wifi"] }
+# Wi-Fi / Ethernet (TCP + mDNS discovery) and Bluetooth LE work everywhere.
+stomp-core = { path = "../../crates/core", default-features = false, features = ["wifi", "ble"] }
 
-# Bluetooth LE works everywhere except Android.
 [target.'cfg(not(target_os = "android"))'.dependencies]
-stomp-core = { path = "../../crates/core", default-features = false, features = ["ble"] }
 # MIDI input for the bridge (any CC to any parameter): CoreMIDI (macOS and iOS), WinMM and ALSA. Android has no backend.
 midir = "0.11"
+
+# Starts btleplug's Java half (src/bluetooth.rs); the same version as in stomp-core.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
 
 # Apple's Bluetooth MIDI screen (src/bluetooth_midi.rs).
 [target.'cfg(target_os = "ios")'.dependencies]

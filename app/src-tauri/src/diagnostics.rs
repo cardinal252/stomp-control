@@ -16,7 +16,11 @@ pub(crate) fn report_header() -> String {
         },
         std::env::consts::OS,
         std::env::consts::ARCH,
-        bluetooth_default(),
+        if cfg!(target_os = "android") {
+            "once allowed".to_string()
+        } else {
+            bluetooth_default_here().to_string()
+        },
     )
 }
 
@@ -156,11 +160,7 @@ mod source_tests {
 
     #[test]
     fn mobile_builds_do_not_offer_what_they_cannot_open() {
-        assert_eq!(
-            available_sources_for(false, false),
-            ["usb", "ble", "wifi", "sim"]
-        );
-        assert_eq!(available_sources_for(true, false), ["ble", "wifi", "sim"]); // iOS
-        assert_eq!(available_sources_for(true, true), ["wifi", "sim"]); // Android
+        assert_eq!(available_sources_for(false), ["usb", "ble", "wifi", "sim"]);
+        assert_eq!(available_sources_for(true), ["ble", "wifi", "sim"]);
     }
 }

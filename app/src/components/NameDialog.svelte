@@ -23,11 +23,11 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="scrim" onkeydown={key} data-testid="name-scrim">
     <div class="dlg" bind:this={box} role="dialog" aria-modal="true" aria-labelledby="nd-title" data-testid="name-dialog">
-      <div id="nd-title" class="title">{d.copyOf ? t("chrome.name.titleCopy", { name: d.copyOf }) : t("chrome.name.titleNew", { slot: label })}</div>
-      <div class="body">{d.copyOf ? t("chrome.name.bodyCopy", { slot: label }) : t("chrome.name.bodyNew")}</div>
+      <div id="nd-title" class="title">{d.renameOf ? t("chrome.name.titleRename", { name: d.renameOf }) : d.copyOf ? t("chrome.name.titleCopy", { name: d.copyOf }) : t("chrome.name.titleNew", { slot: label })}</div>
+      <div class="body">{d.renameOf ? t("chrome.name.bodyRename", { slot: label }) : d.copyOf ? t("chrome.name.bodyCopy", { slot: label }) : t("chrome.name.bodyNew")}</div>
       <label><span class="sr-only">{t("chrome.name.label")}</span><input type="text" maxlength="32" placeholder={t("chrome.name.label")} data-testid="name-input" bind:value /></label>
       <div class="btns">
-        <button type="button" class="b primary" disabled={!ok} data-testid="name-ok" onclick={() => store.confirmStore(value)}>{d.copyOf ? t("chrome.common.save") : t("chrome.name.create")}</button>
+        <button type="button" class="b primary" disabled={!ok} data-testid="name-ok" onclick={() => store.confirmStore(value)}>{d.renameOf ? t("chrome.name.rename") : d.copyOf ? t("chrome.common.save") : t("chrome.name.create")}</button>
         <button type="button" class="b" data-testid="name-cancel" onclick={() => store.cancelStore()}>{t("chrome.common.cancel")}</button>
       </div>
     </div>
@@ -35,7 +35,7 @@
 {/if}
 
 <style>
-  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 20; display: grid; place-items: center; }
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 45; display: grid; place-items: center; }
   .dlg { width: min(400px, 92vw); padding: 22px 22px 16px; border-radius: 14px; background: var(--color-surface); border: 1px solid var(--color-track); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65); }
   .title { font-size: 17px; font-weight: 600; }
   .body { margin: 8px 0 12px; color: var(--muted); line-height: 1.4; }

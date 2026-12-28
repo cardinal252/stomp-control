@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# btleplug's Java half, called only from Rust through JNI.
+-keep class com.nonpolynomial.** { *; }
+-keep class io.github.gedgygedgy.** { *; }
+# Its start is a Rust function found by this class and method name.
+-keep class app.stompcontrol.desktop.BluetoothPlugin { *; }
