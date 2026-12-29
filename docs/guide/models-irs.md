@@ -29,7 +29,7 @@ IRs must be 48 kHz mono; the first 2048 samples are used, as VoidX does. Capture
 
 ### On the pedal
 
-- **Use** loads a capture or IR into the preset you are editing. When more than one block could take it, **Use in** chooses which.
+- **Use** loads a capture or IR into the preset you are editing. When more than one block could take it, **Use in** chooses which. **In use** marks what the preset has loaded now; with the stereo IR on, that is both cab IRs.
 - With editing on, drag a row to reorder it, rename it (pencil) or delete it (bin, asks first).
 - The download button copies an amp or drive capture off the pedal into your library, in a folder called *From pedal*. IRs cannot be copied off.
 - On a PRO with firmware 2.5.3 or a Core (seen on 1.0.8), each capture or IR shows **Used by N presets** (hover for which), the delete question names those presets, and a warning above the list names any preset that uses a capture or IR no longer on the pedal; load that preset, choose another and save it to fix it. The pedal reports this when the app connects, so after you save, move, copy or delete a preset the counts are hidden until you reconnect. Older PRO firmware and the AMP Station do not report it.
