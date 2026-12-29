@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Faceplate knobs stay on the plate.** On an iPhone or in a narrow window, the Delay and Reverb faceplates in the editor lost their right-hand knobs off the edge; the display and the selector now sit above the knobs there. The Rotary's Stereo and Level knobs hung over the edge at every size. Checked in browsers and in iPhone and iPad simulators, not on a real one.
+
 ## 1.0.8 - 2026-12-28
 
 ### Added

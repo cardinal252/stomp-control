@@ -63,7 +63,7 @@ const PEDAL: Record<string, K[]> = {
   mod: [["rate\\rawdata", "RATE"], ["dpth", "DEPTH"], ["mix", "DRY-WET"], ["lvl", "LEVEL"]],
   mod_pre: [["rate\\rawdata", "RATE"], ["dpth", "DEPTH"], ["mix", "DRY-WET"], ["lvl", "LEVEL"]],
   dtchr: [["dtnl"], ["dtnr"], ["mix"], ["lvl", "LEVEL"]],
-  rotary: [["ratio"], ["stereo"], ["mix"], ["level"]],
+  rotary: [["ratio", "RATIO"], ["stereo"], ["mix"], ["level"]],
   vfold: [["vol", "VOLUME"], ["boost"]],
 };
 const TAG: Partial<Record<Category, string>> = { gate: "GATE", comp: "COMP", mod: "MOD", drive: "DRIVE", eq: "EQ", delay: "DELAY", reverb: "REVERB", expr: "PEDAL", pitch: "PITCH" };
