@@ -112,6 +112,123 @@ describe("Library > Presets", () => {
     expect(store.nameDialog).toBeNull();
   });
 
+  it("ticks some or all, exports them and deletes them after one question", async () => {
+    render(App);
+    librarySheet.show("presets");
+    await screen.findByTestId("pr-items");
+    const home = active(), stored = slots().filter(Boolean);
+    const [a, b] = stored.filter((n) => n !== home);
+    await fireEvent.click(screen.getByTestId("pr-select"));
+    const del = screen.getByTestId("pr-delete-picked") as HTMLButtonElement;
+    expect(del.disabled).toBe(true);
+    await fireEvent.click(within(row(a)).getByTestId("pr-check"));
+    await fireEvent.click(within(row(b)).getByTestId("pr-check"));
+    const out = vi.spyOn(store, "exportPresets").mockResolvedValue(null);
+    await fireEvent.click(screen.getByTestId("pr-export-picked"));
+    expect(new Set(out.mock.calls[0][0])).toEqual(new Set([a, b]));
+    await fireEvent.click(del);
+    expect(screen.getByTestId("delete-names").textContent).toContain(a);
+    expect(screen.queryByTestId("delete-active-note")).toBeNull();
+    await fireEvent.click(screen.getByTestId("delete-cancel"));
+    expect(slots().filter(Boolean)).toEqual(stored);
+    await fireEvent.click(del);
+    await fireEvent.click(screen.getByTestId("delete-confirm"));
+    await waitFor(() => expect(slots().filter(Boolean)).toEqual(stored.filter((n) => n !== a && n !== b)));
+    expect(active()).toBe(home);
+    expect(screen.getByTestId("pr-picked").textContent).toContain("0");
+  });
+
+  it("Select all takes what the search shows; deleting everything keeps the loaded preset", async () => {
+    render(App);
+    librarySheet.show("presets");
+    await screen.findByTestId("pr-items");
+    const home = active(), total = slots().filter(Boolean).length;
+    await fireEvent.click(screen.getByTestId("pr-select"));
+    await fireEvent.input(screen.getByTestId("pr-filter"), { target: { value: home } });
+    await fireEvent.click(screen.getByTestId("pr-all"));
+    await fireEvent.input(screen.getByTestId("pr-filter"), { target: { value: "" } });
+    expect(screen.getAllByTestId("pr-check").filter((c) => (c as HTMLInputElement).checked).length).toBeLessThan(total);
+    await fireEvent.click(screen.getByTestId("pr-all"));
+    expect(screen.getAllByTestId("pr-check").every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    await fireEvent.click(screen.getByTestId("pr-delete-picked"));
+    expect(screen.getByTestId("delete-kept-note").textContent).toContain(home);
+    await fireEvent.click(screen.getByTestId("delete-confirm"));
+    await waitFor(() => expect(slots().filter(Boolean)).toEqual([home]));
+    expect(active()).toBe(home);
+  });
+
+  it("deleting several with the loaded one among them ends on a preset that is still there; a failure stops the rest", async () => {
+    const home = active(), at = slots().indexOf(home);
+    const next = slots().findIndex((n, i) => i > at && !!n);
+    store.beginDeleteMany([at, next]);
+    expect(store.deleteDialog!.many).toHaveLength(2);
+    expect(await store.confirmDelete()).toBe(true);
+    expect(slots()).toContain(active());
+    expect(slots()[at]).toBe("");
+    // refused without editing, and nothing is asked
+    store.setEditing(false);
+    store.beginDeleteMany([slots().findIndex(Boolean)]);
+    expect(store.deleteDialog).toBeNull();
+    store.setEditing(true);
+    // a preset that is no longer in its slot when the answer comes is left alone
+    const before = [...slots()], slot = before.findIndex((n) => n && n !== active());
+    store.deleteDialog = { slot, name: "Gone", many: [{ slot, name: "Gone" }] };
+    expect(await store.confirmDelete()).toBe(false);
+    expect(slots()).toEqual(before);
+  });
+
+  it("moves a preset without dragging: into an empty slot, between others, or swapped", async () => {
+    render(App);
+    librarySheet.show("presets");
+    await screen.findByTestId("pr-items");
+    const start = [...slots()], a = start.find(Boolean)!, from = start.indexOf(a), empty = start.indexOf("");
+    const item = (i: number) => screen.getAllByTestId("pr-item")[i];
+    await fireEvent.click(within(row(a)).getByTestId("pr-move"));
+    expect(screen.getAllByTestId("pr-item")).toHaveLength(start.length);
+    expect(within(item(from)).queryByTestId("pr-move-here")).toBeNull();
+    await fireEvent.click(screen.getByTestId("pr-move-cancel"));
+    expect(slots()).toEqual(start);
+    // an empty slot takes it and nothing else shifts
+    await fireEvent.click(within(row(a)).getByTestId("pr-move"));
+    expect(within(item(empty)).queryByTestId("pr-swap")).toBeNull();
+    await fireEvent.click(within(item(empty)).getByTestId("pr-move-here"));
+    await waitFor(() => expect(slots()[empty]).toBe(a));
+    expect(slots().filter((n, i) => n !== start[i])).toHaveLength(2);
+    // swap back with a full slot, then move past it
+    const [x, y] = slots().map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
+    const [nx, ny] = [slots()[x], slots()[y]];
+    await fireEvent.click(within(row(nx)).getByTestId("pr-move"));
+    await fireEvent.click(within(item(y)).getByTestId("pr-swap"));
+    await waitFor(() => expect([slots()[x], slots()[y]]).toEqual([ny, nx]));
+    const want = [...slots()];
+    want.splice(y, 0, ...want.splice(x, 1));
+    await fireEvent.click(within(row(ny)).getByTestId("pr-move"));
+    await fireEvent.click(within(item(y)).getByTestId("pr-move-here"));
+    await waitFor(() => expect(slots()).toEqual(want));
+  });
+
+  it("restoring a backup explains itself, and the snapshots can be emptied", async () => {
+    render(App);
+    store.library = [];
+    librarySheet.showRestore();
+    expect((await screen.findByTestId("ls-guide")).textContent).toContain("first empty slot");
+    expect(screen.queryByTestId("ls-delete-all")).toBeNull();
+    await fireEvent.click(screen.getByTestId("ls-guide-close"));
+    expect(screen.queryByTestId("ls-guide")).toBeNull();
+    const text = JSON.stringify(store.currentSnapshot("One"));
+    await store.importPresetFiles([{ name: "a", text: async () => text }, { name: "b", text: async () => text }]);
+    await screen.findByTestId("ls-guide");
+    expect(store.library).toHaveLength(2);
+    await fireEvent.click(screen.getByTestId("ls-delete-all"));
+    expect(screen.getByTestId("ls-delete-all-ask").textContent).toContain("2");
+    await fireEvent.click(screen.getByTestId("ls-delete-all-no"));
+    expect(store.library).toHaveLength(2);
+    await fireEvent.click(screen.getByTestId("ls-delete-all"));
+    await fireEvent.click(screen.getByTestId("ls-delete-all-yes"));
+    expect(store.library).toHaveLength(0);
+    expect(screen.queryByTestId("ls-delete-all-ask")).toBeNull();
+  });
+
   it("the preset list's menu offers Rename", async () => {
     render(App);
     await fireEvent.contextMenu(screen.getAllByTestId("preset-item")[0]);

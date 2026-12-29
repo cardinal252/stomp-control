@@ -60,7 +60,7 @@ Building from source, running the tests and the command-line tool are covered in
 ## New in 1.0.7
 
 - **Rename presets and change their LED colour**, from the preset list or the Library ([guide](docs/guide/presets-library.md)). Tried on a real pedal over USB only.
-- **Library > Presets:** the presets stored on the pedal, to load, rename, copy or delete ([guide](docs/guide/presets-library.md)).
+- **Library > Presets:** the presets stored on the pedal, to load, rename, copy, move or delete, one or several at a time ([guide](docs/guide/presets-library.md)).
 - **Parametric amps, parametric drives and VxAmp models** are listed under Captures and IRs (firmware 2.5.3). Files cannot be sent to them yet.
 - **Bluetooth on Android** ([Android](docs/android.md)). Tried between emulators only, never on a real phone or with a real pedal.
 

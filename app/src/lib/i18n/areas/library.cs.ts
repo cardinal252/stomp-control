@@ -9,6 +9,11 @@ export const csLibrary: Record<keyof typeof enLibrary, string> = {
   "library.pr.help": "Presety uložené v pedálu. Barvu lze změnit jen u načteného presetu.",
   "library.pr.load": "Načíst",
   "library.pr.none": "Nenalezeny žádné presety.",
+  "library.pr.move": "Přesunout…",
+  "library.pr.moveNamed": "Přesunout {name}",
+  "library.pr.moving": "Kam má přijít „{name}“? „Přesunout sem“ posune presety mezi nimi; „Prohodit“ vymění oba.",
+  "library.pr.moveHere": "Přesunout sem",
+  "library.pr.swap": "Prohodit",
   "library.mm.pampModels": "Parametrické aparáty",
   "library.mm.pdriveModels": "Parametrické drivy",
   "library.mm.vxampModels": "VxAmp",
@@ -25,6 +30,13 @@ export const csLibrary: Record<keyof typeof enLibrary, string> = {
   "library.importFile": "Importovat soubor…",
   "library.ofTotal": "{n} z {total}",
   "library.snapshotHelp": "Snímek je zvuk jednoho presetu: všechny parametry, řetězec a záznamy. Ukládá se v tomto počítači; exportujte soubor, abyste ho mohli sdílet nebo bezpečně uschovat. Import přijímá i zálohu celého pedálu (vytvořenou v Nastavení > Zařízení).",
+  "library.restore.title": "Obnovení presetů ze zálohy",
+  "library.restore.import": "Stiskněte „{import}“ a vyberte soubor zálohy. Každý preset v něm se přidá do seznamu níže jako snímek uložený v aplikaci. Na pedálu se zatím nic nemění.",
+  "library.restore.create": "„{create}“ uloží snímek do pedálu jako nový preset do prvního prázdného slotu.",
+  "library.restore.apply": "„{apply}“ přenese jeho zvuk na právě načtený preset. Uložte preset, aby zůstal zachován.",
+  "library.deleteAll": "Smazat vše…",
+  "library.deleteAllAsk.one": "Smazat {count} snímek? Tuto akci nelze vrátit. Vašich souborů a presetů v pedálu se to netýká.",
+  "library.deleteAllAsk.other": "Smazat všech {count} snímků? Tuto akci nelze vrátit. Vašich souborů a presetů v pedálu se to netýká.",
   "library.appliedHead": "Použito “{name}”",
   "library.appliedBody.one": ": {count} hodnota. Uložte ji, nebo vraťte zpět.",
   "library.appliedBody.other": ": {count} hodnot. Uložte je, nebo vraťte zpět.",
@@ -377,6 +389,7 @@ export const csLibrary: Record<keyof typeof enLibrary, string> = {
 
 // Czech has a separate "few" form for counts 2-4; `.other` above covers 0 and 5+.
 export const csLibraryFew: Record<string, string> = {
+  "library.deleteAllAsk.few": "Smazat všechny {count} snímky? Tuto akci nelze vrátit. Vašich souborů a presetů v pedálu se to netýká.",
   "library.lv.measure.few": "Změřit {count} presety",
   "library.lv.apply.few": "Změnit a uložit {count} presety",
   "library.snapshotsAdded.few": "Do knihovny byly přidány {count} snímky.",

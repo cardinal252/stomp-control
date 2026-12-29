@@ -27,7 +27,7 @@ getrandom = "0.4"
 stomp-core = { path = "../../crates/core", default-features = false, features = ["wifi", "ble"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-# MIDI input for the bridge (any CC to any parameter): CoreMIDI (macOS and iOS), WinMM and ALSA. Android has no backend.
+# MIDI input for the bridge (any CC to any parameter): CoreMIDI (macOS and iOS), WinMM and ALSA. Android has no backend (src/android_midi.rs).
 midir = "0.11"
 
 # Starts btleplug's Java half (src/bluetooth.rs); the same version as in stomp-core.

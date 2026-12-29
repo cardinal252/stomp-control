@@ -23,12 +23,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use stomp_core::bridge_queue::FiredAction;
 use stomp_core::bridge_queue::{BridgeOut, BridgeTarget, Shared as CoreShared};
+use stomp_core::MidiParser;
 use stomp_core::{
     is_action_target, validate_rule, ActionRule, ActionTrigger, BridgeRule, MidiEvent, Trigger,
 };
-// Android has no MIDI input yet, so only a real port (and the tests) parse bytes.
-#[cfg(any(test, not(target_os = "android")))]
-use stomp_core::MidiParser;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// The shortest gap between two rounds of writes (the sliders send at most one write per 40 ms): a fast knob sweep
@@ -231,7 +229,6 @@ impl Shared {
     }
 
     /// Called for every event read from a port; cheap, takes no session lock.
-    #[cfg_attr(target_os = "android", allow(dead_code))] // no MIDI ports on Android yet
     pub fn on_event(&self, ev: &MidiEvent) {
         self.inner.on_event(ev);
     }
@@ -313,7 +310,6 @@ impl Lanes {
 
 /// Where a MIDI input hands what it reads.
 pub trait EventSink: Send + Sync + 'static {
-    #[cfg_attr(target_os = "android", allow(dead_code))] // no MIDI ports on Android yet
     fn on_event(&self, ev: &MidiEvent);
 }
 
@@ -479,18 +475,18 @@ fn connect<S: EventSink>(port: &str, sink: Arc<S>) -> Result<Conn, String> {
 }
 
 #[cfg(target_os = "android")]
-fn input_names() -> Result<Vec<String>, String> {
-    Err("MIDI input is not available on Android yet".into())
-}
+use crate::android_midi::input_names;
 
+/// The same through Android's own MIDI service (`android_midi.rs`).
 #[cfg(target_os = "android")]
-fn connect_at<S: EventSink>(_index: usize, _name: &str, _sink: Arc<S>) -> Result<Conn, String> {
-    Err("MIDI input is not available on Android yet".into())
-}
-
-#[cfg(all(test, target_os = "android"))]
-fn connect<S: EventSink>(_port: &str, _sink: Arc<S>) -> Result<Conn, String> {
-    Err("MIDI input is not available on Android yet".into())
+fn connect_at<S: EventSink>(index: usize, name: &str, sink: Arc<S>) -> Result<Conn, String> {
+    let mut parser = MidiParser::new();
+    crate::android_midi::open(index, name, move |bytes| {
+        for ev in parser.feed_all(bytes) {
+            sink.on_event(&ev);
+        }
+    })
+    .map(|c| Box::new(c) as Conn)
 }
 
 /// Turn what `unit`'s flush produced into events for the screen. Changes and actions say which unit they belong
@@ -1761,13 +1757,6 @@ mod tests {
         let _ = input_names();
         let r = connect("no such port (test)", Arc::new(Shared::default()));
         assert!(r.is_err());
-    }
-
-    #[cfg(target_os = "android")]
-    #[test]
-    fn android_has_no_midi_input_yet() {
-        assert!(input_names().is_err());
-        assert!(connect("x", Arc::new(Shared::default())).is_err());
     }
 
     #[test]

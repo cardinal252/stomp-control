@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **MIDI bridge on Android** ([Android](docs/android.md#midi-bridge)): USB MIDI controllers are listed in Settings > MIDI > MIDI bridge and work as on the other systems, also after unplugging and plugging back in. A Bluetooth MIDI controller shows only while another app has it connected.
+- **Library > Presets: Select** ([guide](docs/guide/presets-library.md)): tick some presets, or **Select all**, then export or delete them together. A pedal needs one preset, so deleting all of them keeps the loaded one.
+- **Library > Presets: Move** (the ⇅ button) puts a preset in another slot without dragging, which a finger cannot do there: into an empty slot, between two others, or swapped with one.
+- **Library > Snapshots: Delete all…** empties the list, after a question.
+
+### Changed
+- **Restoring a backup says what to do.** *Restore from a backup file…*, and importing a backup, now show the steps above the snapshots: choose the file, then create or apply a preset from each snapshot you want back.
+- Android asks for a faster Bluetooth connection, so reading the pedal should take less time.
+
+### Unverified
+- The faster Bluetooth connection has not been timed on a phone with a real pedal.
+- The Android MIDI bridge was tried on an emulator with a stand-in controller and the simulated pedal, not with a real controller or a phone.
+- Deleting several presets at once has not been tried on a real pedal; it repeats the single delete, which has.
+
 ## 1.0.9 - 2026-12-29
 
 ### Added

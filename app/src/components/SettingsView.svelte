@@ -177,7 +177,7 @@
               <div class="act"><button type="button" data-testid="backup-cancel" onclick={() => store.cancelBackup()}>{t("prefs.device.cancelBackup")}</button></div>
             {:else}
               <div class="act"><button type="button" data-testid="backup" disabled={store.busy} onclick={() => store.exportBackup().catch((e) => (store.writeError = e instanceof Error ? e.message : String(e)))}>{t("prefs.device.backupAll")}</button></div>
-              <div class="act"><button type="button" data-testid="backup-restore" onclick={() => librarySheet.show("library")}>{t("prefs.device.restoreFile")}</button></div>
+              <div class="act"><button type="button" data-testid="backup-restore" onclick={() => librarySheet.showRestore()}>{t("prefs.device.restoreFile")}</button></div>
             {/if}
           </div><p class="note">{t("prefs.device.backupNote", { file: ".stompbackup.json" })}</p></div>
           {#if store.devMode}<div><h3>{t("prefs.device.wholeSetup")}</h3><div class="card"><PortableBackup /></div><p class="note">{t("prefs.device.wholeNote", { file: ".stompbundle.json" })}</p></div>{/if}

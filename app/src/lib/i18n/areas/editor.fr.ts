@@ -176,6 +176,8 @@ export const frEditor: Record<keyof typeof enEditor, string> = {
   "editor.msg.busy": "La pédale est occupée ; réessaie dans un instant.",
   "editor.msg.created": "« {name} » créé.",
   "editor.msg.deleted": "« {name} » supprimé.",
+  "editor.msg.deletedMany.one": "{count} preset supprimé.",
+  "editor.msg.deletedMany.other": "{count} presets supprimés.",
   "editor.msg.lastPreset": "Le dernier preset ne peut pas être supprimé.",
   "editor.msg.lostConnection": "Connexion perdue : {why}",
   "editor.msg.nameLength": "Le nom d'un preset doit faire de 1 à 32 caractères.",

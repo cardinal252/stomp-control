@@ -70,6 +70,11 @@ export const csChrome: Record<keyof typeof enChrome, string> = {
   "chrome.delete.title": "Smazat „{name}“?",
   "chrome.delete.body": "Slot {slot} bude prázdný. Tuto akci nelze vrátit.",
   "chrome.delete.activeNote": "Je to aktivní preset, takže se poté vybere další.",
+  "chrome.delete.many.one": "Smazat {count} preset?",
+  "chrome.delete.many.other": "Smazat {count} presetů?",
+  "chrome.delete.manyBody": "Jejich sloty budou prázdné. Tuto akci nelze vrátit.",
+  "chrome.delete.manyKept": "„{name}“ zůstane: pedál potřebuje alespoň jeden preset.",
+  "chrome.delete.manyActive": "Je mezi nimi aktivní preset, takže se poté vybere jiný.",
   "chrome.error.writeFailed": "Zápis se nezdařil: {error}",
   "chrome.error.dismiss": "Zavřít chybu",
   "chrome.error.dismissMessage": "Zavřít zprávu",
@@ -232,4 +237,5 @@ export const csChrome: Record<keyof typeof enChrome, string> = {
 
 // Czech "few" plural forms (2–4). No counted keys in this area.
 export const csChromeFew: Record<string, string> = {
+  "chrome.delete.many.few": "Smazat {count} presety?",
 };

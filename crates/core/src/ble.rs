@@ -10,7 +10,9 @@ use crate::client::Transport;
 use crate::diag;
 use crate::error::{Error, Result};
 use crate::frame::{encode, FrameReader};
-use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter, WriteType};
+use btleplug::api::{
+    Central, ConnectionParameterPreset, Manager as _, Peripheral as _, ScanFilter, WriteType,
+};
 use btleplug::platform::{Manager, Peripheral};
 use futures::{FutureExt, StreamExt};
 use std::sync::mpsc;
@@ -471,6 +473,17 @@ impl Heard {
 
 async fn connect_peripheral(p: Peripheral, name: String) -> Result<(Peripheral, String)> {
     p.connect().await.map_err(ble_err)?;
+    if cfg!(target_os = "android") {
+        // Android starts a link at a relaxed pace, which makes reading the whole tree slow; ask for the quick one. It
+        // is only a request: refused, the link works as before.
+        match p
+            .request_connection_parameters(ConnectionParameterPreset::ThroughputOptimized)
+            .await
+        {
+            Ok(()) => diag::log("ble", "asked Android for a fast link"),
+            Err(e) => diag::log("ble", format!("no fast link: {e}")),
+        }
+    }
     diag::log("ble", "connected; discovering services");
     crate::progress::stage("Connected, setting up the link");
     p.discover_services().await.map_err(ble_err)?;

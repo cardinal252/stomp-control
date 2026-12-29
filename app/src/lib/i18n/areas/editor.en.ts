@@ -175,6 +175,8 @@ export const enEditor = {
   "editor.msg.busy": "The pedal is busy; try again in a moment.",
   "editor.msg.created": "Created “{name}”.",
   "editor.msg.deleted": "Deleted “{name}”.",
+  "editor.msg.deletedMany.one": "Deleted {count} preset.",
+  "editor.msg.deletedMany.other": "Deleted {count} presets.",
   "editor.msg.lastPreset": "The last preset cannot be deleted.",
   "editor.msg.lostConnection": "Lost connection: {why}",
   "editor.msg.nameLength": "A preset name must be 1 to 32 characters.",

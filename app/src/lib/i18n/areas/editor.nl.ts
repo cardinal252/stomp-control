@@ -176,6 +176,8 @@ export const nlEditor: Record<keyof typeof enEditor, string> = {
   "editor.msg.busy": "De pedal is bezig; probeer het zo opnieuw.",
   "editor.msg.created": "“{name}” aangemaakt.",
   "editor.msg.deleted": "“{name}” verwijderd.",
+  "editor.msg.deletedMany.one": "{count} preset verwijderd.",
+  "editor.msg.deletedMany.other": "{count} presets verwijderd.",
   "editor.msg.lastPreset": "De laatste preset kan niet worden verwijderd.",
   "editor.msg.lostConnection": "Verbinding verbroken: {why}",
   "editor.msg.nameLength": "Een presetnaam moet 1 tot 32 tekens lang zijn.",
