@@ -44,6 +44,11 @@ This is the browser build, which only offers the demo; the desktop apps enable U
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.9
+
+- **Faceplate knobs stay on the plate:** on an iPhone or in a narrow window, the Delay and Reverb show their display above the knobs instead of losing the right-hand ones off the edge, and the Rotary's knobs no longer hang over its side. Checked in iPhone and iPad simulators, not on a real one.
+- **MIDI bridge: recall effect templates** (with *Development features* on): a CC, note or program change recalls a saved effect template onto a block ([guide](docs/guide/settings-midi.md)). In Live mode it works with the simulator only. Not yet tried with a real controller or on a pedal.
+
 ## New in 1.0.8
 
 - **Input panel:** click the **IN** tile for each input's gain beside its level ([guide](docs/guide/editing.md#input-gain)). The PRO's gains were tried on a pedal over USB, not from the panel itself.
