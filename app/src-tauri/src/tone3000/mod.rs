@@ -20,6 +20,9 @@ const API: &str = "https://www.tone3000.com/api/v1";
 /// The redirect URI to register with TONE3000 is `http://127.0.0.1:47615/callback`.
 pub const CALLBACK_PORT: u16 = 47615;
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
+/// How long the iPad's sheet may take to come up.
+#[cfg(target_os = "ios")]
+const SIGN_IN_WAIT_FOR_SHEET: Duration = Duration::from_secs(10);
 /// A NAM model is a few MB at most; an IR is smaller. Anything bigger is not what we asked for.
 const MAX_DOWNLOAD_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -27,11 +30,12 @@ const MAX_DOWNLOAD_BYTES: u64 = 64 * 1024 * 1024;
 // Pure helpers (unit tested below)
 // ---------------------------------------------------------------------------------------------
 
-/// The publishable key (`client_id`). Read at run time, else baked in at build time; never committed.
+/// The publishable key (`client_id`). Read at run time, else baked in at build time; never committed. iPad builds need
+/// the `TAURI_` name: the Tauri CLI hands only variables with its own prefixes on to the build that Xcode runs.
 fn client_id() -> Option<String> {
     pick_client_id(
         std::env::var("TONE3000_CLIENT_ID").ok(),
-        option_env!("TONE3000_CLIENT_ID"),
+        option_env!("TONE3000_CLIENT_ID").or(option_env!("TAURI_TONE3000_CLIENT_ID")),
     )
 }
 
@@ -478,6 +482,7 @@ fn fetch_selection(http: &Http, token: &str, tone_id: u64) -> Result<Selection, 
     })
 }
 
+#[cfg(not(target_os = "ios"))]
 const SIGN_IN_WINDOW: &str = "tone3000";
 
 /// TONE3000's sign-in and tone browser open in a window of this app (it has no access to the app's own
@@ -511,6 +516,29 @@ fn open_sign_in<R: Runtime>(app: &AppHandle<R>, url: &str) -> Result<(), String>
     }
 }
 
+/// On iPad and iPhone the same pages open in a Safari sheet over the app. Done cancels the sign-in.
+#[cfg(target_os = "ios")]
+fn open_sign_in<R: Runtime>(app: &AppHandle<R>, url: &str) -> Result<(), String> {
+    let handle = app.clone();
+    ios::open(app, url, move || {
+        handle
+            .state::<Tone3000State>()
+            .cancel
+            .store(true, Ordering::SeqCst);
+    })
+}
+
+#[cfg(target_os = "android")]
+fn open_sign_in<R: Runtime>(_app: &AppHandle<R>, _url: &str) -> Result<(), String> {
+    Err("Signing in to TONE3000 is not available on this device yet.".into())
+}
+
+#[cfg(target_os = "ios")]
+fn close_sign_in<R: Runtime>(app: &AppHandle<R>) {
+    ios::close(app);
+}
+
+#[cfg(not(target_os = "ios"))]
 fn close_sign_in<R: Runtime>(app: &AppHandle<R>) {
     // coverage: needs a live window.
     if let Some(w) = app.get_webview_window(SIGN_IN_WINDOW) {
@@ -592,17 +620,7 @@ pub async fn tone3000_sign_in<R: Runtime>(
             &st,
             listener,
             SIGN_IN_TIMEOUT,
-            |url| {
-                #[cfg(not(any(target_os = "ios", target_os = "android")))]
-                return open_sign_in(&app2, url);
-                #[cfg(any(target_os = "ios", target_os = "android"))]
-                {
-                    let _ = url;
-                    return Err(
-                        "Signing in to TONE3000 is not available on this device yet.".into(),
-                    );
-                }
-            },
+            |url| open_sign_in(&app2, url),
             || close_sign_in(&app2),
             || base_dir(&app2),
         )
@@ -889,16 +907,26 @@ pub fn library_add_model<R: Runtime>(
     library::add_model_bytes(&library_dir(&base_dir(app)?), "From pedal", name, bytes)
 }
 
-/// Open a tone3000.com page in the system browser (the webview does not follow external links).
+/// Open a tone3000.com page in the system browser, or on iPad in a sheet (the webview does not follow external links).
 #[tauri::command]
-pub fn tone3000_open_url(url: String) -> Result<(), String> {
+pub async fn tone3000_open_url<R: Runtime>(app: AppHandle<R>, url: String) -> Result<(), String> {
     if !is_tone3000_page(&url) {
         return Err("Only tone3000.com pages can be opened from here.".into());
     }
     #[cfg(not(any(target_os = "ios", target_os = "android")))]
-    return open::that(&url).map_err(|e| e.to_string());
-    #[cfg(any(target_os = "ios", target_os = "android"))]
-    Err("Not available on this device.".into())
+    {
+        let _ = app;
+        open::that(&url).map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "ios")]
+    return tauri::async_runtime::spawn_blocking(move || ios::open(&app, &url, || {}))
+        .await
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        Err("Not available on this device.".into())
+    }
 }
 
 fn is_tone3000_page(url: &str) -> bool {
@@ -910,6 +938,8 @@ fn is_tone3000_page(url: &str) -> bool {
 
 mod callback;
 mod http;
+#[cfg(target_os = "ios")]
+mod ios;
 mod library;
 use callback::*;
 use http::*;

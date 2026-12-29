@@ -237,6 +237,9 @@ jobs:
           IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+          # TONE3000's publishable client id, under a TAURI_ name: the Tauri CLI passes only variables with its own
+          # prefixes on to the Rust build that Xcode runs, so plain TONE3000_CLIENT_ID would be dropped.
+          TAURI_TONE3000_CLIENT_ID: ${{ secrets.TONE3000_CLIENT_ID }}
         run: |
           pnpm tauri ios build --export-method app-store-connect --ci
 

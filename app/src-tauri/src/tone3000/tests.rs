@@ -919,8 +919,9 @@ fn library_files_are_deleted_with_their_source_and_only_inside_the_library() {
 
 #[test]
 fn only_tone3000_pages_open_and_the_rest_is_refused_before_any_browser_starts() {
-    assert!(tone3000_open_url("https://evil.example/".into()).is_err());
-    assert!(tone3000_open_url("https://www.tone3000.com/a b".into()).is_err());
+    assert!(!is_tone3000_page("https://evil.example/"));
+    assert!(!is_tone3000_page("https://www.tone3000.com/a b"));
+    assert!(is_tone3000_page("https://www.tone3000.com/tones/1"));
     assert!(sanitize("").eq("tone") && sanitize("...").eq("tone"));
     assert_eq!(origin("no-scheme/path"), "no-scheme");
 }
@@ -1165,7 +1166,7 @@ fn the_library_and_account_commands_work_on_an_empty_app_folder() {
     assert_eq!(e, "Sign in to TONE3000 first.");
     assert!(run(tone3000_tone(h(), 1)).is_err());
     assert!(run(tone3000_download(h(), 1, 2)).is_err());
-    assert!(tone3000_open_url("https://example.com/x".into()).is_err());
+    assert!(run(tone3000_open_url(h(), "https://example.com/x".into())).is_err());
 }
 
 #[test]
