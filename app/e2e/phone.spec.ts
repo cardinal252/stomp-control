@@ -303,3 +303,44 @@ test("the bottom bar's sliders stay usable at every width, with the presets list
     if (w >= 1024) expect((await box(page.getByTestId("bottom-bar"))).height, `one row at ${w} px`).toBeLessThan(70);
   }
 });
+
+/** Checks that every knob drawn on a plate is within its panel. */
+async function knobsOnPlate(plate: Locator, label: string) {
+  const { panel, knobs } = await plate.evaluate((el) => {
+    const r = (e: Element) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; };
+    return { panel: r(el.querySelector(".box")!), knobs: [...el.querySelectorAll('[data-testid="face-knob"], [data-testid="face-rotary-knob"]')].map(r) };
+  });
+  expect(knobs.length, label).toBeGreaterThan(3);
+  for (const k of knobs) {
+    expect(k.x, label).toBeGreaterThanOrEqual(panel.x - 1);
+    expect(k.x + k.width, label).toBeLessThanOrEqual(panel.x + panel.width + 1);
+    expect(k.y + k.height, label).toBeLessThanOrEqual(panel.y + panel.height + 1);
+  }
+  return { panel, knobs };
+}
+
+for (const [width, height] of [[375, 667], [402, 874], [500, 1100], [874, 402]]) {
+  test(`${width} x ${height}: the delay, reverb and rotary faceplates keep every knob on the plate`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => { localStorage.setItem("stomp.controlStyle", "faceplates"); localStorage.setItem("stomp.liveView", "stomp"); });
+    // The demo chain with a Rotary in its empty tenth slot.
+    await page.route("**/tree.json", async (route) => {
+      const tree = await (await route.fetch()).json();
+      tree.nodes.find((n: { path: string }) => n.path === "root\\app\\router").meta.value[0][18] = "root\\app\\rotary";
+      await route.fulfill({ json: tree });
+    });
+    await openDemo(page);
+    for (const name of ["Delay", "Reverb", "Rotary"]) {
+      await tile(page, name).first().click();
+      await expect(page.getByTestId("block-title")).toHaveText(name);
+      const { knobs } = await knobsOnPlate(page.getByTestId("faceplate"), `${name} in the editor`);
+      if (name !== "Rotary") for (const k of knobs.slice(1)) expect(k.width, "full size").toBeCloseTo(76, 0);
+    }
+    // The Stomp board scales the whole plate instead: the rotary stays beside the knobs, whatever the screen's width.
+    await page.getByTestId("live").click();
+    for (const id of ["delay", "reverb", "rotary"]) {
+      const { knobs } = await knobsOnPlate(page.locator(`[data-testid="stomp"][data-path="root\\\\app\\\\${id}"] [data-testid="faceplate"]`), `${id} on the board`);
+      if (id !== "rotary") expect(knobs[0].x + knobs[0].width, id).toBeLessThan(knobs[1].x);
+    }
+  });
+}

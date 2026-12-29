@@ -22,6 +22,10 @@ describe("faceFor", () => {
     expect(ampFamily("My own capture")).toBe("cali");
     expect(ampFamily(undefined)).toBeNull();
   });
+  it("the Rotary's legends are short enough for a two-column pedal (its first knob is really Drum-Horn Speed Ratio)", () => {
+    const f = faceFor(tree(), `${A}rotary`, "Rotary")!;
+    expect(f.knobs.map((k) => k.legend)).toEqual(["RATIO", "STEREO", "DRY-WET", "LEVEL"]);
+  });
   it("the amp has its five controls: gain, bass, middle, treble, volume", () => {
     const f = faceFor(tree(), `${A}amp`, "Amp")!;
     expect(f.kind).toBe("amp");

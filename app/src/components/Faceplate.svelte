@@ -404,9 +404,10 @@
   .head { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; height: 20px; }
   .head .gem { width: 12px; height: 12px; }
   .tag { font: 800 10px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .2em; }
-  .grid { flex: 1; display: grid; grid-template-columns: repeat(2, 1fr); align-content: center; justify-items: center; gap: 6px 0; }
+  /* minmax(0, ...): a long legend must not widen its column and push the next knob off the plate */
+  .grid { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; justify-items: center; gap: 6px 0; }
   .grid.one { grid-template-columns: 1fr; }
-  .grid.three { grid-template-columns: repeat(3, 1fr); flex: none; align-content: start; }
+  .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; align-content: start; }
   .cell.lone { grid-column: 1 / -1; }
   .tread { flex: 1; display: flex; margin-top: 4px; }
   .foot { margin: auto auto 0; width: 66px; height: 66px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: radial-gradient(circle at 38% 32%, var(--amp-chromeHi), var(--amp-chrome) 52%, var(--amp-chromeLo)); box-shadow: 0 5px 8px rgba(0,0,0,.5); }
@@ -467,11 +468,14 @@
   .dly .jackrow { gap: 40px; }
   .dly .box { width: 100%; height: auto; padding: 18px 20px 16px; gap: 6px; border-radius: 10px;
     background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,0) 30%, rgba(0,0,0,.22)), repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px), var(--cat); }
-  .dgrid { display: grid; grid-template-columns: 150px 1fr; gap: 10px; }
-  .dleft { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  /* Beside each other where both fit; in a narrow editor the display and the rotary go above the knobs, which keep their size.
+     Wrapping, not a media query: Faces and the Stomp board draw the plate at its full width on a phone too. */
+  .dgrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .dleft { flex: none; width: 150px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .dwin { align-self: stretch; height: 40px; box-sizing: border-box; padding: 7px 8px; border-radius: 4px; background: var(--amp-tolexLo); box-shadow: inset 0 2px 6px #000, 0 1px 0 rgba(255,255,255,.3); }
-  .dknobs { display: flex; flex-direction: column; gap: 4px; }
+  .dknobs { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .drow { position: relative; display: flex; justify-content: space-around; }
+  .drow > :global(.col) { min-width: 0; } /* on the narrowest phones the knobs move closer together */
   .dmod { position: absolute; left: 75%; bottom: 1px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; font: 600 8px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .12em; }
   .dmod i { width: 6px; height: 6px; border-radius: 50%; background: var(--amp-tolexLo); }
   .dmod.on i { background: var(--amp-jewelHi); box-shadow: 0 0 6px 1px rgba(229,40,30,.6); }
