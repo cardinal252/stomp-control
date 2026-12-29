@@ -83,6 +83,8 @@ Back up the whole pedal first, use a throwaway preset, and note each result in [
 - [ ] Input panel: the cable dots follow plugging and unplugging, and the meter goes red when the input is clearly too loud
 - [ ] MIDI bridge with a real controller: a **Toggle** rule switches a block once per press (a footswitch that sends 127 each time), and an expression pedal feels even across a frequency or time knob
 - [ ] MIDI bridge with a real controller: an **Amp capture by CC value** rule loads slots by number, 61 and 62 step on and back, a swept knob loads only the last one, and choosing a preset brings back its own capture; the same in Live mode, where the padlock stays closed. How long the sound drops while a capture loads is not known: note it
+- [ ] MIDI bridge with a real controller, Development features on: two rules recall two delay templates onto Delay (one CC, one program change); each press gives the right values, the preset is not marked edited, and choosing the preset again brings back what is stored. With Development features off a press only shows a notice
+- [ ] Before allowing effect templates in Live mode on a pedal (`WriteKind::LiveEffect`): in a test build that allows it, on a throwaway preset, recall two delay templates in turn in Live; read every value of the block back against the template, check that no other block changed, that choosing the preset again restores it, and that ordinary edits are still refused
 - [ ] iPhone held upright, pedal on 2.5.3: the six list names in Library > Captures and IRs do not overlap
 
 ## Read-only information (new, unverified on a pedal)

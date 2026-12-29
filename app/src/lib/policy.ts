@@ -3,11 +3,11 @@
  * the authority; this copy lets the UI explain "simulator only on this connection" instead of failing.
  * Most kinds were enabled after a controlled test on a pedal, some on the project owner's decision ahead of one
  * (2026-12-28); docs/write-policy.md says which. Still refused: installing firmware, MIDI test messages, Live knob
- * assignment, Settings actions, and `root\sys` values other than the Wi-Fi name and password.
+ * assignment, effect templates in Live mode, Settings actions, and `root\sys` values other than the Wi-Fi name and password.
  */
 import { t, type MessageKey } from "./i18n.svelte";
 
-export type WriteKind = "value" | "chain" | "model" | "presetSelect" | "presetSave" | "presetMove" | "presetStore" | "presetStoreAt" | "presetNew" | "presetDelete" | "knobAssign" | "controllerAssign" | "midiSend" | "modelUpload" | "modelEdit" | "irUpload" | "presetImport" | "firmwareUpdate" | "action" | "unlock" | "levelMatch" | "presetRename" | "lockPassword";
+export type WriteKind = "value" | "chain" | "model" | "presetSelect" | "presetSave" | "presetMove" | "presetStore" | "presetStoreAt" | "presetNew" | "presetDelete" | "knobAssign" | "controllerAssign" | "midiSend" | "modelUpload" | "modelEdit" | "irUpload" | "presetImport" | "firmwareUpdate" | "liveEffect" | "action" | "unlock" | "levelMatch" | "presetRename" | "lockPassword";
 
 export const HEADPHONES = "root\\settings\\misc\\headp"; // enabled 2026-12-08 after a controlled USB write test
 /** The PRO's two input digital gains: enabled 2026-12-28 after a controlled USB write test of each. An AMP Station's (under in1, in2) are untried. */
@@ -48,6 +48,7 @@ const WHAT: Record<Exclude<WriteKind, "value" | "presetSelect" | "chain" | "pres
   midiSend: "editor.sim.midiSend",
   irUpload: "editor.sim.irUpload",
   firmwareUpdate: "editor.sim.firmwareUpdate",
+  liveEffect: "editor.sim.liveEffect", // the way past Live's editing lock is untried on a pedal
   action: "editor.sim.action",
   lockPassword: "editor.sim.lockPassword",
 };

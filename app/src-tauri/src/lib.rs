@@ -100,6 +100,7 @@ pub fn run() {
             write_value,
             write_values,
             write_live_block,
+            recall_live_effect,
             join_wifi,
             wifi_state,
             wifi_network,

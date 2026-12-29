@@ -34,7 +34,16 @@ export function pickedModel(slots: readonly string[], current: string, value: nu
   return names[at <= 0 ? names.length - 1 : at - 1];
 }
 
-export const isActionTarget = (target: string) => ["setlist:", "view:", "model:"].some((p) => target.startsWith(p));
+/** Recalls an effect template onto a block (a development feature: offered and run only with Development features on).
+ *  Stored as `effect:<template id>@<block path>`, so renaming the template keeps the rule; listens for a press. Rust
+ *  checks the same shape (`stomp_core::valid_action`). */
+export const effectTarget = (id: string, block: string) => `effect:${id}@${block}`;
+export function parseEffectAction(target: string): { id: string; block: string } | null {
+  const m = /^effect:([A-Za-z0-9_-]{1,64})@(root\\app\\[A-Za-z0-9_]{1,64})$/.exec(target);
+  return m ? { id: m[1], block: m[2] } : null;
+}
+
+export const isActionTarget = (target: string) => ["setlist:", "view:", "model:", "effect:"].some((p) => target.startsWith(p));
 
 /** What an action rule can listen for, by its target. */
 export const actionKinds = (target: string): readonly ("cc" | "note" | "program")[] => (target === MODEL_AMP ? ["cc"] : ACTION_KINDS);
@@ -43,8 +52,8 @@ export const actionKinds = (target: string): readonly ("cc" | "note" | "program"
 export function parseViewAction(target: string): ViewAction | null {
   return VIEW_ACTIONS.find((a) => target === `view:${a}`) ?? null;
 }
-/** Whether a target is an action this app knows (a setlist step, a screen or the amp's capture). */
-export const isKnownAction = (target: string) => target === MODEL_AMP || parseAction(target) !== null || parseViewAction(target) !== null;
+/** Whether a target is an action this app knows (a setlist step, a screen, the amp's capture or an effect template). */
+export const isKnownAction = (target: string) => target === MODEL_AMP || parseAction(target) !== null || parseViewAction(target) !== null || parseEffectAction(target) !== null;
 
 /** The action in a rule's target, or null when the target is a parameter (or an action this app does not know). */
 export function parseAction(target: string): { action: SetlistAction; n: number | null } | null {

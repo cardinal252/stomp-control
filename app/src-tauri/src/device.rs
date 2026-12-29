@@ -743,6 +743,73 @@ pub(crate) fn write_live_block_in_changes(
         .collect())
 }
 
+/// What a recall in Live did: everything that changed, and what stopped or refused part of it.
+#[derive(Debug, Default, Serialize)]
+pub struct LiveRecall {
+    pub changes: Vec<ValueChange>,
+    pub error: Option<String>,
+}
+
+/// Live mode's effect template by MIDI (the bridge's `effect:…`): set values and choose captures or IRs inside ONE
+/// chain block while the editing lock is on. Everything must lie under `block`, or nothing at all is sent. Simulator
+/// only (`WriteKind::LiveEffect`); each write is still gated and validated as usual.
+pub(crate) fn recall_live_effect_in(
+    session: Option<&mut Session>,
+    block: &str,
+    models: &[(String, String)],
+    values: &[(String, Value)],
+) -> Result<LiveRecall, String> {
+    let s = session.ok_or("not connected")?;
+    hardware_write_allowed(&s.source, WriteKind::LiveEffect, block)?;
+    if !stomp_core::chain::is_block(&s.tree, block) {
+        return Err("only a block in the chain can take an effect template".into());
+    }
+    let inside = |p: &str| p.strip_prefix(block).is_some_and(|r| r.starts_with('\\'));
+    let paths = || {
+        let m = models.iter().map(|(p, _)| p.as_str());
+        m.chain(values.iter().map(|(p, _)| p.as_str()))
+    };
+    if !paths().all(inside) {
+        return Err("only the block's own settings can be recalled in Live".into());
+    }
+    for (path, _) in values {
+        hardware_write_allowed(&s.source, WriteKind::Value, path)?;
+    }
+    let mut done = LiveRecall::default();
+    for (path, name) in models {
+        match select_model_on(s, path, name) {
+            Ok(c) => done.changes.extend(c),
+            Err(e) => {
+                done.error = Some(e);
+                return Ok(done);
+            }
+        }
+    }
+    if values.is_empty() {
+        return Ok(done);
+    }
+    match s.client.write_many_checked(&mut s.tree, values) {
+        Ok((results, attached)) => {
+            for ((path, _), r) in values.iter().zip(results) {
+                match r {
+                    Ok(value) => done.changes.push(ValueChange {
+                        path: path.clone(),
+                        value,
+                    }),
+                    Err(e) => done.error = Some(err(e)),
+                }
+            }
+            done.changes.extend(
+                attached
+                    .into_iter()
+                    .map(|(path, value)| ValueChange { path, value }),
+            );
+        }
+        Err(e) => done.error = Some(note_link(s, e)),
+    }
+    Ok(done)
+}
+
 /// Write several parameters, one result per item and in order. Each goes through the same gate, editing lock and
 /// validation as [`write_in`]; the ones that pass are sent in a single frame when the connection may do that
 /// (`WriteKind::ValueBatch`, allowed on every connection since 2026-12-07), else one at a time. A link failure fails every item that was
@@ -1058,6 +1125,21 @@ pub async fn write_live_block<R: Runtime>(
 ) -> Result<Vec<ValueChange>, String> {
     with_session(app, unit, move |s| {
         write_live_block_in_changes(s, &path, &value)
+    })
+    .await
+}
+
+/// Live mode's effect template by MIDI, within one block while editing is locked (see `recall_live_effect_in`).
+#[tauri::command]
+pub async fn recall_live_effect<R: Runtime>(
+    block: String,
+    models: Vec<(String, String)>,
+    values: Vec<(String, Value)>,
+    unit: Option<String>,
+    app: AppHandle<R>,
+) -> Result<LiveRecall, String> {
+    with_session(app, unit, move |s| {
+        recall_live_effect_in(s, &block, &models, &values)
     })
     .await
 }

@@ -6,7 +6,7 @@ import type { TunerSample } from "./tuner";
 import { GLOBAL_EQ } from "./globalEq";
 import type { ValueChange } from "./model";
 import { Tree, footswitchCount, hasFixedChain, currentPreset, presetList as presetListOf, presetSlots, hiddenByModelType, isBlockOn, isEditable, isModelPicker, validateWrite } from "./model";
-import { lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
+import { displayChain, lockedNotice, inParallel, leftParallel, parallelLane, ROUTER, chainToValue, inserted, insertedAt, moved, parseChain, removed, seriesGroup, swapped, withLink } from "./chain";
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
 import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveStomp, loadStompHidden, saveLiveStomp, saveStompHidden, type StompHidden, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
 import { PRESET_COLOR, hardwareBlock, WIFI_SETTINGS } from "./policy";
@@ -29,7 +29,8 @@ import type { Capabilities, DeviceModel } from "./device/types";
 import { KNOB_CONTROLLERS } from "./live";
 import { USED_HOLDERS } from "./presetUse";
 import { TunerLive, type View } from "./tunerlive.svelte";
-import { MODEL_AMP, MODEL_SLOTS, parseViewAction, pickedModel } from "./midiactions";
+import { MODEL_AMP, MODEL_SLOTS, parseEffectAction, parseViewAction, pickedModel } from "./midiactions";
+import { midiTargetGroup } from "./midimap";
 export { hardwareWritable } from "./policy";
 const POLL_MS = 1500;
 /** How often to look for other transports while connected (each look listens on the network for a few seconds). */
@@ -52,6 +53,8 @@ interface Pending {
   inflight: boolean;
   /** A Live block tap: sent with the command the backend accepts while editing is locked. */
   live?: boolean;
+  /** From the MIDI bridge (an effect template): the preset is not marked edited and nothing is recorded for undo. */
+  quiet?: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -183,7 +186,7 @@ export class AppStore {
     applyChanges: (c, unit) => { const p = pedals.get(unit); if (p) p.#applyChanges(c); },
     setNotice: (t) => { store.notice = t; },
     // A screen action is for the pedal on screen, whichever pedal the rule names; the others for the rule's pedal.
-    runAction: (a, v, unit) => (parseViewAction(a) ? store.runViewAction(a) : a === MODEL_AMP ? pedals.get(unit)?.runModelAction(v) ?? Promise.resolve() : pedals.get(unit)?.runSetlistAction(a, v) ?? Promise.resolve()),
+    runAction: (a, v, unit) => (parseViewAction(a) ? store.runViewAction(a) : a === MODEL_AMP ? pedals.get(unit)?.runModelAction(v) ?? Promise.resolve() : parseEffectAction(a) ? pedals.get(unit)?.runEffectAction(a) ?? Promise.resolve() : pedals.get(unit)?.runSetlistAction(a, v) ?? Promise.resolve()),
   });
   readonly #bridge = AppStore.#sharedBridge;
   get bridgeOff() { return this.#bridge.off; }
@@ -265,8 +268,20 @@ export class AppStore {
     writeError: () => this.writeError, setWriteError: (t) => { this.writeError = t; },
     requireEditing: (w) => this.requireEditing(w),
     writeChain: (build) => this.#writeChain(build),
-    selectModel: (p, n) => this.selectModel(p, n),
-    setValue: (p, v) => this.setValue(p, v),
+    selectModel: (p, n, live) => this.selectModel(p, n, live),
+    setValue: (p, v, live) => this.setValue(p, v, live),
+    recallInLive: async (block, models, values) => {
+      let error = "";
+      const ran = await this.#exclusive(async () => {
+        try {
+          const r = await this.#api.recallLiveEffect(block, models.map((m) => [m.path, String(m.value)]), values.map((v) => [v.path, v.value]));
+          this.#applyChanges(r.changes);
+          error = r.error ?? "";
+        } catch (e) { error = e instanceof Error ? e.message : String(e); }
+      });
+      if (error) this.writeError = error;
+      return ran && !error;
+    },
     idle: () => this.#idle(),
     confirmDiscard: (v) => this.confirmDiscard(v),
     exclusive: (fn) => this.#exclusive(fn),
@@ -652,6 +667,25 @@ export class AppStore {
     const name = picker && pickedModel(slots, String(picker.value ?? ""), value);
     if (!picker || !name) { this.notice = value <= MODEL_SLOTS ? t("library.midi.noCapture", { n: value }) : t("library.midi.noCaptures"); return; }
     await this.selectModel(picker.path, name, true);
+  }
+  /**
+   * Recall an effect template from a MIDI bridge rule (`effect:<id>@<block>`), live like the bridge's other changes. A
+   * development feature: with it off the rule only says so. Works in Live mode although Live locks editing (simulator
+   * only for now: "liveEffect" in policy.ts); with the padlock closed in the editor it is refused.
+   */
+  async runEffectAction(target: string): Promise<void> {
+    const a = parseEffectAction(target), tree = this.tree;
+    if (!a || !tree || this.prompt) return;
+    // The switch belongs to the app, and the pedal on screen's store holds its current state.
+    if (!store.devMode) { this.notice = t("library.midi.fxOff"); return; }
+    const inLive = this.view === "live";
+    const blocked = inLive ? hardwareBlock(this.source, "liveEffect") : null;
+    if (blocked) { this.notice = blocked; return; }
+    const entry = this.templates.find((e) => e.id === a.id);
+    if (!entry) { this.notice = t("library.midi.fxGone"); return; }
+    const chain = displayChain(tree);
+    if (tree.get(a.block) && chain && !chain.slots.includes(a.block)) { this.notice = t("library.midi.fxNotInChain", { name: entry.template.name, block: midiTargetGroup(tree, a.block) }); return; }
+    await this.#undo.recallLive(entry, a.block, inLive);
   }
   /** Settings opened from Live leave it first, so the padlock is the user's own there; closing them goes back to Live, locked. */
   #settingsFromLive = false;
@@ -1501,8 +1535,9 @@ export class AppStore {
   /**
    * Optimistically set a parameter and send it to the device, coalescing rapid calls
    * (at most one write per WRITE_INTERVAL_MS per node; the final value is always sent).
+   * `quiet` is for a change from the MIDI bridge: not an edit of the preset, so no "edited" mark and no undo step.
    */
-  setValue(path: string, value: unknown) {
+  setValue(path: string, value: unknown, quiet = false) {
     const tree = this.tree;
     const node = tree?.get(path);
     if (!tree || !node || !isEditable(node) || !(this.editing || LOCK_EXEMPT.has(path) || path === this.#liveExempt)) return;
@@ -1517,10 +1552,11 @@ export class AppStore {
     }
     let p = this.#pending.get(path);
     if (!p) {
-      p = { latest: v, confirmed: node.value, origin: node.value, inflight: false };
+      p = { latest: v, confirmed: node.value, origin: node.value, inflight: false, quiet };
       this.#pending.set(path, p);
     }
     p.latest = v;
+    if (!quiet) p.quiet = false; // an edit by hand in the same burst is still an edit
     p.live = path === this.#liveExempt;
     this.#showValue(tree, path, v);
     this.#schedule(tree, path, p);
@@ -1551,11 +1587,11 @@ export class AppStore {
       if (attached.length) this.#applyChanges(attached);
       p.inflight = false;
       p.confirmed = written.value;
-      if (affectsPreset(path)) this.dirty = true;
+      if (affectsPreset(path) && !p.quiet) this.dirty = true;
       if (JSON.stringify(p.latest) !== JSON.stringify(sent)) return this.#schedule(tree, path, p);
       this.#pending.delete(path);
       this.#showValue(tree, path, written.value); // the device's answer wins
-      if (affectsPreset(path) && !this.#undo.replaying) { this.history.record(path, p.origin, written.value, pathLabel(tree, path)); this.#undo.recorded(); }
+      if (affectsPreset(path) && !p.quiet && !this.#undo.replaying) { this.history.record(path, p.origin, written.value, pathLabel(tree, path)); this.#undo.recorded(); }
       this.#notifyIdle();
     } catch (e) {
       if (this.tree !== tree || this.#pending.get(path) !== p) return;

@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+### Added
+- **MIDI bridge: recall effect templates** ([guide](docs/guide/settings-midi.md)), with Development features on: a CC, note or program change recalls an effect template onto the block you choose, without marking the preset edited. In Live mode it works with the simulator only for now.
+
 ### Fixed
 - **Faceplate knobs stay on the plate.** On an iPhone or in a narrow window, the Delay and Reverb faceplates in the editor lost their right-hand knobs off the edge; the display and the selector now sit above the knobs there. The Rotary's Stereo and Level knobs hung over the edge at every size. Checked in browsers and in iPhone and iPad simulators, not on a real one.
+
+### Unverified
+- Recalling effect templates over MIDI has been tried in automated tests only, not with a real MIDI controller or on a pedal.
 
 ## 1.0.8 - 2026-12-28
 

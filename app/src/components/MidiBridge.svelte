@@ -2,11 +2,11 @@
   import { onMount } from "svelte";
   import { pedals, store } from "../lib/store.svelte";
   import { bluetoothMidiKind, bridgePorts, inTauri, openBluetoothMidi, type BluetoothMidi } from "../lib/api";
-  import { bridgeTargets, groupTargets } from "../lib/midimap";
+  import { bridgeTargets, groupTargets, midiTargetGroup } from "../lib/midimap";
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
   import { BRIDGE_KINDS, DEFAULT_UNIT, canToggle, isBridgeKind, type BridgeKind } from "../lib/prefs";
-  import { ACTION_KINDS, MODEL_AMP, NUMBERED, SETLIST_ACTIONS, VIEW_ACTIONS, actionKinds, actionTarget, isActionTarget, parseAction, parseViewAction, type SetlistAction } from "../lib/midiactions";
+  import { ACTION_KINDS, MODEL_AMP, NUMBERED, SETLIST_ACTIONS, VIEW_ACTIONS, actionKinds, actionTarget, effectTarget, isActionTarget, parseAction, parseEffectAction, parseViewAction, type SetlistAction } from "../lib/midiactions";
   const desktop = inTauri();
   let ports = $state<string[]>([]);
   let portError = $state("");
@@ -14,6 +14,20 @@
   const treeOf = (unit: string | undefined) => pedals.get(unit ?? DEFAULT_UNIT)?.tree ?? store.tree;
   const targetsFor = (unit: string | undefined) => { void store.rev; for (const p of pedals.list) void p.rev; const tree = treeOf(unit); return tree ? bridgeTargets(tree) : []; };
   const label = (targets: ReturnType<typeof targetsFor>, p: string) => targets.find((x) => x.path === p)?.label ?? p;
+  // Effect templates (a development feature): one choice per template and block of its kind, so Delay and Delay 2 can
+  // each have their own. With the switch off only a rule's own choice is listed, so the rule still reads right.
+  const effectLabel = (unit: string | undefined, target: string) => {
+    const a = parseEffectAction(target), tree = treeOf(unit), e = store.templates.find((x) => x.id === a?.id);
+    return a && e ? t("prefs.bridge.effect.recall", { name: e.template.name, block: tree?.get(a.block) ? midiTargetGroup(tree, a.block) : e.template.label }) : t("prefs.bridge.effect.missing");
+  };
+  const effectsFor = (r: { unit?: string; target: string }) => {
+    void store.rev;
+    const tree = treeOf(r.unit);
+    const all = store.devMode && tree
+      ? store.templates.flatMap((e) => tree.children("root\\app").filter((n) => n.itemType === "block" && n.desc === e.template.kind).map((n) => effectTarget(e.id, n.path))).filter((x) => parseEffectAction(x))
+      : [];
+    return parseEffectAction(r.target) && !all.includes(r.target) ? [...all, r.target] : all;
+  };
   const several = $derived(pedals.list.length > 1);
   async function refreshPorts() {
     try { ports = await bridgePorts(); portError = ""; } catch (e) { portError = e instanceof Error ? e.message : String(e); }
@@ -61,8 +75,8 @@
   const kindsFor = (r: Rule): readonly BridgeKind[] => (isActionTarget(r.target) ? actionKinds(r.target) : BRIDGE_KINDS.filter((k) => k !== "program"));
   function setTarget(i: number, r: Rule, value: string) {
     if (value === MODEL_AMP) { set(i, { target: value, toggle: undefined, kind: undefined, ...(r.kind && r.kind !== "cc" ? { cc: 1 } : {}) }); return; }
-    if (parseViewAction(value)) {
-      // A screen action listens for a press, like a setlist action (a program change only by its own number).
+    if (parseViewAction(value) || parseEffectAction(value)) {
+      // A screen action or an effect template listens for a press, like a setlist action (a program change only by its own number).
       const kind = r.kind ?? "cc";
       set(i, { target: value, toggle: undefined, kind: (ACTION_KINDS as readonly string[]).includes(kind) && parseAction(r.target)?.action !== "programSong" ? r.kind : undefined });
       return;
@@ -108,6 +122,8 @@
       {#each store.bridgeRules as r, i (i)}
         {@const act = parseAction(r.target)}
         {@const view = parseViewAction(r.target)}
+        {@const effect = parseEffectAction(r.target)}
+        {@const effects = effectsFor(r)}
         {@const targets = targetsFor(r.unit)}
         <div class="row" data-testid="bridge-rule">
           {#if several || (r.unit && r.unit !== DEFAULT_UNIT)}
@@ -139,7 +155,12 @@
             <optgroup label={t("prefs.bridge.modelActions")}>
               <option value={MODEL_AMP}>{t("prefs.bridge.model.amp")}</option>
             </optgroup>
-            {#if r.target && !act && !view && r.target !== MODEL_AMP && !targets.some((x) => x.path === r.target)}
+            {#if effects.length}
+              <optgroup label={t("prefs.bridge.effectActions")}>
+                {#each effects as x (x)}<option value={x}>{effectLabel(r.unit, x)}</option>{/each}
+              </optgroup>
+            {/if}
+            {#if r.target && !act && !view && !effect && r.target !== MODEL_AMP && !targets.some((x) => x.path === r.target)}
               <optgroup label={t("prefs.bridge.parameters")}><option value={r.target}>{label(targets, r.target)}</option></optgroup>
             {/if}
             {#each groupTargets(targets) as g (g.group)}
@@ -153,7 +174,7 @@
               <label class="num ed"><input type="number" min="1" max={NUMBERED[act.action]} aria-label={t("prefs.bridge.actionNumberAria")} data-testid="bridge-action-number" value={act.n}
                 onchange={(e) => set(i, { target: actionTarget(act.action, Number(e.currentTarget.value)) })} /></label>
             {/if}
-          {:else if !view && r.target !== MODEL_AMP}
+          {:else if !view && !effect && r.target !== MODEL_AMP}
             <label class="num ed"><input type="number" min="0" max="100" aria-label={t("prefs.bridge.minAria")} value={r.min} onchange={(e) => set(i, { min: Number(e.currentTarget.value) })} />–<input type="number" min="0" max="100" aria-label={t("prefs.bridge.maxAria")} value={r.max} onchange={(e) => set(i, { max: Number(e.currentTarget.value) })} />%</label>
             {#if canToggle(r.kind)}
               <label class="num ed" title={t("prefs.bridge.toggleTip")}><input type="checkbox" class="chk" data-testid="bridge-rule-toggle" checked={r.toggle === true}
@@ -176,6 +197,7 @@
     <p class="note" data-testid="bridge-action-note">{t("prefs.bridge.actionNote")}</p>
     <p class="note" data-testid="bridge-view-note">{t("prefs.bridge.viewNote")}</p>
     <p class="note" data-testid="bridge-model-note">{t("prefs.bridge.modelNote")}</p>
+    {#if store.devMode}<p class="note" data-testid="bridge-effect-note">{t("prefs.bridge.effectNote")}</p>{/if}
   {/if}
 </div>
 
