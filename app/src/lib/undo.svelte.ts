@@ -28,8 +28,11 @@ export interface UndoHost {
   requireEditing(what: string): boolean;
   /** Apply a new chain through the checked write; resolves to whether it ran. */
   writeChain(build: (c: Chain, tree: Tree) => Chain | null): Promise<boolean>;
-  selectModel(path: string, name: string): Promise<void>;
-  setValue(path: string, value: unknown): void;
+  /** `live` (both): a change from the MIDI bridge, which neither marks the preset edited nor records an undo step. */
+  selectModel(path: string, name: string, live?: boolean): Promise<void>;
+  setValue(path: string, value: unknown, live?: boolean): void;
+  /** Live mode, which locks editing: write a recall confined to `block`. Resolves to whether all of it went through. */
+  recallInLive(block: string, models: Change[], values: Change[]): Promise<boolean>;
   /** Resolves once every queued parameter write has been confirmed or has failed. */
   idle(): Promise<void>;
   confirmDiscard(verb: "create"): Promise<boolean>;
@@ -124,7 +127,7 @@ export class UndoCompare {
    * Write `changes` back through the normal checked writes without recording them as new edits. Resolves to whether
    * they all went through. The router goes first so blocks exist before their parameters are set.
    */
-  async #replay(changes: Change[]): Promise<boolean> {
+  async #replay(changes: Change[], live = false): Promise<boolean> {
     const tree = this.#host.tree();
     if (!tree) return false;
     const h = this.#host;
@@ -137,10 +140,10 @@ export class UndoCompare {
           const ran = await h.writeChain((cur) => chainFromValue(c.value, cur.fixed.flatMap((f, i) => (i ? [false, f] : [f]))));
           if (!ran) return false;
         } else if (tree.get(c.path)?.type === "plist") {
-          await h.selectModel(c.path, String(c.value));
+          await h.selectModel(c.path, String(c.value), live);
           if (tree.get(c.path)?.value !== c.value) return false;
         } else {
-          h.setValue(c.path, c.value);
+          h.setValue(c.path, c.value, live);
         }
         if (h.writeError()) return false;
       }
@@ -293,6 +296,25 @@ export class UndoCompare {
     h.setNotice(ok
       ? (n ? tn(skipped ? "editor.undo.recalledSkipped" : "editor.undo.recalled", n, { name, skipped }) : t(skipped ? "editor.undo.alreadyMatchesSkipped" : "editor.undo.alreadyMatches", { name, skipped }))
       : t("editor.undo.recallStopped", { name }));
+    return ok;
+  }
+
+  /**
+   * The same recall from a MIDI bridge rule: live like the bridge's other changes, so the preset is not marked edited,
+   * there is no undo step, and choosing a preset brings back what is stored. Quiet when all went well (a footswitch
+   * should not stack notices). `inLive`: Live mode is open and locks editing, so it goes by the one narrow way past it.
+   */
+  async recallLive(entry: TemplateEntry, target: string, inLive = false): Promise<boolean> {
+    const h = this.#host;
+    const tree = h.tree();
+    if (!tree || (!inLive && !h.requireEditing("recall effect templates")) || h.busy()) return false;
+    const name = entry.template.name;
+    let plan: ApplyPlan;
+    try { plan = this.#allowedPlan(planRecall(tree, entry.template, target)); } catch (e) { h.setNotice(e instanceof Error ? e.message : String(e)); return false; }
+    const ok = !inLive ? await this.#replay(this.#planChanges(plan), true)
+      : !(plan.models.length + plan.writes.length) || (await h.recallInLive(target, plan.models, plan.writes));
+    if (!ok) h.setNotice(t("library.midi.fxStopped", { name }));
+    else if (plan.skipped.length) h.setNotice(t("library.midi.fxSkipped", { name, skipped: plan.skipped.length }));
     return ok;
   }
 

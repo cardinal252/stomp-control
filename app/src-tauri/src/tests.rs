@@ -447,6 +447,57 @@ fn live_block_taps_work_while_locked_but_only_on_block_switches() {
 }
 
 #[test]
+fn an_effect_is_recalled_while_locked_only_inside_its_block_and_only_in_the_simulator() {
+    let mut s = session();
+    s.editing = false; // Live locks editing
+    let (delay, amp) = ("root\\app\\delay", "root\\app\\amp");
+    let mix = |v: f64| ("root\\app\\delay\\mix".to_string(), json!(v));
+    let r = recall_live_effect_in(Some(&mut s), delay, &[], &[mix(33.0)]).unwrap();
+    assert_eq!(r.error, None);
+    assert_eq!(r.changes[0].value, json!(33.0));
+    assert!(write_in(Some(&mut s), &mix(1.0).0, &json!(1.0)).is_err());
+    let model = (format!("{amp}\\model"), "CR - Cali".to_string());
+    let r = recall_live_effect_in(Some(&mut s), amp, std::slice::from_ref(&model), &[]).unwrap();
+    assert!(r.changes.iter().any(|c| c.path == model.0));
+
+    // one path outside the block and nothing is sent, not even the good ones
+    for other in [
+        "root\\app\\delay2\\mix",
+        "root\\app\\output\\vol",
+        "root\\sys\\key",
+        "root\\app\\delay",
+    ] {
+        let values = [mix(44.0), (other.to_string(), json!(1.0))];
+        let e = recall_live_effect_in(Some(&mut s), delay, &[], &values).unwrap_err();
+        assert!(e.contains("block's own settings"), "{other}: {e}");
+    }
+    assert!(recall_live_effect_in(Some(&mut s), delay, &[model], &[mix(44.0)]).is_err());
+    for not_a_block in ["root\\app", "root\\app\\output", "root\\settings", "nope"] {
+        assert!(recall_live_effect_in(Some(&mut s), not_a_block, &[], &[]).is_err());
+    }
+    // a refused value is reported beside what was written
+    let bad = [
+        mix(35.0),
+        ("root\\app\\delay\\nope".to_string(), json!(1.0)),
+    ];
+    let r = recall_live_effect_in(Some(&mut s), delay, &[], &bad).unwrap();
+    assert!(r.error.is_some());
+    assert_eq!(r.changes[0].value, json!(35.0));
+
+    for source in ["usb", "ble", "wifi"] {
+        s.source = source.into();
+        let e = recall_live_effect_in(Some(&mut s), delay, &[], &[mix(44.0)]).unwrap_err();
+        assert!(e.contains("simulator"), "{source}: {e}");
+    }
+    assert_eq!(s.tree.get(&mix(0.0).0).unwrap().value, json!(35.0));
+    assert!(!s.editing);
+    assert_eq!(
+        recall_live_effect_in(None, delay, &[], &[]).unwrap_err(),
+        "not connected"
+    );
+}
+
+#[test]
 fn closing_or_losing_the_session_writes_off_if_the_tuner_is_on() {
     let mut s = session();
     write_in(Some(&mut s), TUNER_ON, &json!("ON")).unwrap();

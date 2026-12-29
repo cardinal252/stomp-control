@@ -248,6 +248,7 @@ export const nlEditor: Record<keyof typeof enEditor, string> = {
   "editor.sim.controllers": "Controllers toewijzen kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
   "editor.sim.irUpload": "IR's uploaden kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
   "editor.sim.knobAssign": "Knoppen toewijzen kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
+  "editor.sim.liveEffect": "Effectsjablonen oproepen in de Live-modus kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
   "editor.sim.midiSend": "MIDI versturen kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",
   "editor.sim.firmwareUpdate": "Firmware installeren kan bij deze verbinding alleen in de simulator (met deze app nog niet op een pedaal geprobeerd).",
   "editor.sim.outside": "Schrijven buiten de effectblokken kan via deze verbinding alleen in de simulator (nog niet bevestigd op de pedal).",

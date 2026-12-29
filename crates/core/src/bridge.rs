@@ -89,7 +89,8 @@ pub enum ActionTrigger {
 pub struct ActionRule {
     pub channel: Option<u8>,
     pub trigger: ActionTrigger,
-    /// One of [`ACTIONS`], or `setlist:song=N` (N 1-200) or `setlist:list=N` (N 1-50).
+    /// One of [`ACTIONS`], `setlist:song=N` (N 1-200), `setlist:list=N` (N 1-50), or an effect template to recall
+    /// (`effect:<id>@<block path>`).
     pub action: String,
 }
 
@@ -123,9 +124,10 @@ pub const ACTIONS: &[&str] = &[
 
 /// Whether a rule's target names an action (a setlist step, a change of screen such as `view:live`, or `model:amp`)
 /// rather than a parameter path. Screen actions only change what the app shows: nothing is written to the pedal for
-/// them. `model:amp` chooses the amp's capture, which the app does with its ordinary checked model select.
+/// them. `model:amp` chooses the amp's capture, which the app does with its ordinary checked model select, and
+/// `effect:…` recalls an effect template, which the app does with its ordinary checked writes.
 pub fn is_action_target(target: &str) -> bool {
-    ["setlist:", "view:", "model:"]
+    ["setlist:", "view:", "model:", "effect:"]
         .iter()
         .any(|p| target.starts_with(p))
 }
@@ -138,7 +140,29 @@ pub fn valid_action(action: &str) -> bool {
             .and_then(|n| n.parse::<u16>().ok())
             .is_some_and(|n| (1..=max).contains(&n))
     };
-    ACTIONS.contains(&action) || numbered("setlist:song=", 200) || numbered("setlist:list=", 50)
+    ACTIONS.contains(&action)
+        || numbered("setlist:song=", 200)
+        || numbered("setlist:list=", 50)
+        || valid_effect_action(action)
+}
+
+/// `effect:<id>@root\app\<block>`: recall the app's effect template `id` onto that block. Only the shape is checked:
+/// the app owns the templates and checks that the template exists and suits the block.
+fn valid_effect_action(action: &str) -> bool {
+    let word = |s: &str, extra: char| {
+        (1..=64).contains(&s.len())
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == extra)
+    };
+    action
+        .strip_prefix("effect:")
+        .and_then(|r| r.split_once('@'))
+        .is_some_and(|(id, path)| {
+            word(id, '-')
+                && path
+                    .strip_prefix("root\\app\\")
+                    .is_some_and(|block| word(block, '_'))
+        })
 }
 
 impl ActionRule {
@@ -756,6 +780,7 @@ mod tests {
             "setlist:list=50",
             "view:live",
             "view:next",
+            "effect:mb1x2abc@root\\app\\delay2",
         ]) {
             assert!(valid_action(ok), "{ok}");
             assert!(is_action_target(ok));
@@ -773,6 +798,13 @@ mod tests {
             "view:live=1",
             "model:",
             "model:drive",
+            "effect:",
+            "effect:abc",
+            "effect:@root\\app\\delay",
+            "effect:abc@root\\app\\",
+            "effect:abc@root\\settings\\wifi",
+            "effect:abc@root\\app\\delay\\mix",
+            "effect:a b@root\\app\\delay",
             "root\\app\\reverb\\mix",
         ] {
             assert!(!valid_action(bad), "{bad}");

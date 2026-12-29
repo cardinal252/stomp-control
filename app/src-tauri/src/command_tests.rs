@@ -162,7 +162,7 @@ fn the_device_commands_reach_the_session() {
         run(save_preset(None, h())).unwrap_err(),
         "editing is not enabled"
     );
-    // ...except Live's amp capture by CC and block taps
+    // ...except Live's amp capture by CC, block taps and effect templates
     let amp = "root\\app\\amp\\model";
     let c = run(select_live_amp(amp.into(), "CR - Cali".into(), None, h())).unwrap();
     assert!(c.iter().any(|c| c.path == amp));
@@ -174,6 +174,11 @@ fn the_device_commands_reach_the_session() {
     ))
     .unwrap();
     assert_eq!(w[0].value, json!("ON"));
+    let gate = "root\\app\\gate".to_string();
+    let on = (format!("{gate}\\on_off"), json!("OFF"));
+    let r = run(recall_live_effect(gate, vec![], vec![on], None, h())).unwrap();
+    assert_eq!(r.changes[0].value, json!("OFF"));
+    assert_eq!(r.error, None);
     run(disconnect(None, h())).unwrap();
     assert_eq!(run(refresh(None, h())).unwrap_err(), "not connected");
 }

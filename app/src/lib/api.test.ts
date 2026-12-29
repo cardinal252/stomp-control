@@ -148,6 +148,8 @@ describe("desktop app (Tauri)", () => {
     expect(invoke).toHaveBeenLastCalledWith("write_value", { path: "p", value: 3 });
     await api.writeLiveBlock("p", "ON");
     expect(invoke).toHaveBeenLastCalledWith("write_live_block", { path: "p", value: "ON" });
+    await api.recallLiveEffect("b", [["m", "n"]], [["v", 1]]);
+    expect(invoke).toHaveBeenLastCalledWith("recall_live_effect", { block: "b", models: [["m", "n"]], values: [["v", 1]] });
     await api.selectLiveAmp("p", "n");
     expect(invoke).toHaveBeenLastCalledWith("select_live_amp", { path: "p", name: "n" });
     await api.pedalLockState();

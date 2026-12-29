@@ -235,6 +235,15 @@ export async function selectLiveAmp(path: string, name: string): Promise<ValueCh
   return inTauri() ? invoke<ValueChange[]>("select_live_amp", { path, name }) : selectModel(path, name);
 }
 
+/** An effect template recalled by MIDI in Live: values and models inside `block` only, taken while editing is locked. */
+export async function recallLiveEffect(block: string, models: [string, string][], values: [string, unknown][]): Promise<{ changes: ValueChange[]; error: string | null }> {
+  if (inTauri()) return invoke("recall_live_effect", { block, models, values });
+  const changes: ValueChange[] = [];
+  for (const [path, name] of models) changes.push(...(await selectModel(path, name)));
+  for (const [path, value] of values) changes.push(...(await writeValue(path, value)));
+  return { changes, error: null };
+}
+
 /** Write a whole new chain list. */
 export async function setChain(value: unknown): Promise<ValueChange[]> {
   if (inTauri()) return invoke<ValueChange[]>("set_chain", { value });

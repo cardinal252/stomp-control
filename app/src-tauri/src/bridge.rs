@@ -1289,6 +1289,7 @@ mod tests {
             dto(json!({"channel": 2, "cc": 0, "kind": "note", "target": "setlist:programSong", "min": 0, "max": 100})),
             dto(json!({"channel": null, "cc": 60, "kind": "note", "target": "setlist:prev", "min": 0, "max": 100})),
             dto(json!({"channel": null, "cc": 30, "target": "model:amp", "min": 0, "max": 100})),
+            dto(json!({"channel": 4, "cc": 9, "kind": "program", "target": "effect:abc1@root\\app\\delay", "min": 0, "max": 100})),
             dto(json!({"channel": null, "cc": 7, "target": "root\\app\\reverb\\mix", "min": 0, "max": 100})),
         ])
         .unwrap();
@@ -1306,6 +1307,11 @@ mod tests {
                 (Some(2), ActionTrigger::AnyProgram, "setlist:programSong"),
                 (None, ActionTrigger::Note(60), "setlist:prev"),
                 (None, ActionTrigger::Pick(30), "model:amp"),
+                (
+                    Some(4),
+                    ActionTrigger::Program(9),
+                    "effect:abc1@root\\app\\delay"
+                ),
             ]
         );
         for bad in [
@@ -1313,6 +1319,8 @@ mod tests {
             json!({"channel": null, "cc": 1, "kind": "pitchbend", "target": "setlist:next", "min": 0, "max": 100}),
             json!({"channel": null, "cc": 1, "kind": "note", "target": "model:amp", "min": 0, "max": 100}),
             json!({"channel": 17, "cc": 1, "target": "setlist:next", "min": 0, "max": 100}),
+            json!({"channel": null, "cc": 1, "target": "effect:abc1", "min": 0, "max": 100}),
+            json!({"channel": null, "cc": 1, "kind": "pressure", "target": "effect:abc1@root\\app\\delay", "min": 0, "max": 100}),
             json!({"channel": null, "cc": 1, "kind": "program", "target": "root\\app\\reverb\\mix", "min": 0, "max": 100}),
         ] {
             assert!(rules_from(vec![dto(bad.clone())]).is_err(), "{bad}");
