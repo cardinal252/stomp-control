@@ -140,7 +140,7 @@ jobs:
     # The macOS and iPad builds share one job on purpose. GitHub drops a job that gets no runner within 15 minutes, and
     # macOS runners are scarce, so asking for two often lost one and needed a manual re-run. One job asks once.
     # On tags both builds run; on manual runs the `desktop` and `ios` inputs pick them.
-    # Keep the TestFlight upload last: it refuses a build number it already has, so a re-run must not come after it.
+    # Keep the TestFlight upload last, so that a run that fails in an earlier step has not uploaded anything.
     if: github.event_name == 'push' || inputs.desktop || inputs.ios
     needs: prepare
     name: apple (macos-universal, ipad)
@@ -241,7 +241,10 @@ jobs:
           # prefixes on to the Rust build that Xcode runs, so plain TONE3000_CLIENT_ID would be dropped.
           TAURI_TONE3000_CLIENT_ID: ${{ secrets.TONE3000_CLIENT_ID }}
         run: |
-          pnpm tauri ios build --export-method app-store-connect --ci
+          # TestFlight refuses a build number (CFBundleVersion) it already has, so it is the run and attempt number, not
+          # the app version: test builds and re-runs of one version can then all be uploaded. The version stays the same.
+          pnpm tauri ios build --export-method app-store-connect --ci \
+            --config "{\"bundle\":{\"iOS\":{\"bundleVersion\":\"${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}.0\"}}}"
 
       - name: Compile check for iOS (no signing secrets)
         if: (github.event_name == 'push' || inputs.ios) && steps.signing.outputs.enabled != 'true'
