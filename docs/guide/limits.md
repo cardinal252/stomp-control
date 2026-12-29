@@ -88,7 +88,7 @@ From earlier versions:
 - **Firmware 2.5.3 over Wi-Fi and Bluetooth** (reading its replies is tested over USB only).
 - **The interface translations**: machine-made drafts, not reviewed by native speakers.
 - **Setlist PDFs** on iPad and Android.
-- **A real TONE3000 sign-in** and downloads.
+- **TONE3000 downloads**, and signing in to TONE3000 on anything but a Mac.
 - **Saving files** on iPad and Android, and the Save dialog on Windows and Linux.
 - **Readings**: the level meters (which meter is which channel, and their units), the LED colour shown in the preset summary, the Bluetooth signal on the connect screen, and the firmware check.
 

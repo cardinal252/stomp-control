@@ -3490,6 +3490,7 @@ dependencies = [
  "jni 0.22.5",
  "midir",
  "objc2",
+ "objc2-foundation",
  "objc2-ui-kit",
  "open",
  "serde",

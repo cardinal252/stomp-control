@@ -34,10 +34,11 @@ midir = "0.11"
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22"
 
-# Apple's Bluetooth MIDI screen (src/bluetooth_midi.rs).
+# Apple's Bluetooth MIDI screen (src/bluetooth_midi.rs) and the TONE3000 sheet (src/tone3000/ios.rs).
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL"] }
 objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "UIAction", "UIMenuElement", "UIBarButtonItem", "UIBarItem", "UINavigationController", "UINavigationItem", "UIViewController", "UIResponder"] }
 
 # USB serial exists on desktop only.
