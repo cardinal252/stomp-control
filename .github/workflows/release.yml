@@ -82,17 +82,10 @@ jobs:
         include:
           - name: linux-x64
             os: ubuntu-22.04
-            args: ""
           - name: linux-arm64
             os: ubuntu-22.04-arm
-            args: ""
-          - name: macos-universal
-            os: macos-latest
-            args: --target universal-apple-darwin
-            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
           - name: windows-x64
             os: windows-latest
-            args: ""
     name: desktop (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     steps:
@@ -105,8 +98,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust_targets }}
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.name }}
@@ -124,13 +115,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # TONE3000's publishable key (client id), baked into the desktop build so sign-in works. Not the secret key.
           TONE3000_CLIENT_ID: ${{ secrets.TONE3000_CLIENT_ID }}
-          # macOS signing + notarisation. Skipped (unsigned build) while these secrets are unset.
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           # Signs the in-app update packages (public half is in tauri.conf.json). The build fails without it.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -138,7 +122,6 @@ jobs:
           projectPath: app
           tauriScript: pnpm tauri
           uploadUpdaterJson: true
-          args: ${{ matrix.args }}
           releaseId: ${{ needs.prepare.outputs.release_id }}
       - name: Upload bundles as workflow artifacts (untagged runs)
         if: needs.prepare.outputs.is_tag != 'true'
@@ -152,19 +135,18 @@ jobs:
             target/release/bundle/**/*.AppImage
             target/release/bundle/**/*.msi
             target/release/bundle/**/*.exe
-            target/release/bundle/dmg/*.dmg
-            target/universal-apple-darwin/release/bundle/dmg/*.dmg
 
-  ios:
-    # iPad build. On tags it always runs; on manual runs only when the `ios` input is ticked.
-    if: github.event_name == 'push' || inputs.ios
+  apple:
+    # The macOS and iPad builds share one job on purpose. GitHub drops a job that gets no runner within 15 minutes, and
+    # macOS runners are scarce, so asking for two often lost one and needed a manual re-run. One job asks once.
+    # On tags both builds run; on manual runs the `desktop` and `ios` inputs pick them.
+    # Keep the TestFlight upload last: it refuses a build number it already has, so a re-run must not come after it.
+    if: github.event_name == 'push' || inputs.desktop || inputs.ios
     needs: prepare
-    name: ipad (ios)
+    name: apple (macos-universal, ipad)
     runs-on: macos-latest
     permissions:
       contents: write
-    env:
-      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -176,16 +158,47 @@ jobs:
           cache-dependency-path: app/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios
+          targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ios
+          key: apple
       - name: Install frontend dependencies
         working-directory: app
         run: pnpm install --frozen-lockfile
 
+      - name: Build the macOS app (and publish to the draft release on a tag)
+        if: github.event_name == 'push' || inputs.desktop
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The same as in the desktop job: TONE3000's publishable client id, and the update signing key.
+          TONE3000_CLIENT_ID: ${{ secrets.TONE3000_CLIENT_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # macOS signing + notarisation. Skipped (unsigned build) while these secrets are unset.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: app
+          tauriScript: pnpm tauri
+          uploadUpdaterJson: true
+          args: --target universal-apple-darwin
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+      - name: Upload the macOS bundle as a workflow artifact (untagged runs)
+        if: inputs.desktop && needs.prepare.outputs.is_tag != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-macos-universal
+          if-no-files-found: error
+          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
       - name: Check iOS signing secrets
         id: signing
+        if: github.event_name == 'push' || inputs.ios
         run: |
           if [[ -n "$CERT" && -n "$PROFILE" && -n "$APPLE_DEVELOPMENT_TEAM" ]]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -196,9 +209,13 @@ jobs:
         env:
           CERT: ${{ secrets.IOS_CERTIFICATE }}
           PROFILE: ${{ secrets.IOS_MOBILE_PROVISION }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
 
       - name: Generate the Xcode project if it is not committed
+        if: github.event_name == 'push' || inputs.ios
         working-directory: app
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           if [[ ! -d src-tauri/gen/apple ]]; then
             pnpm tauri ios init --ci
@@ -216,6 +233,7 @@ jobs:
           # Do NOT also pass the App Store Connect API key (APPLE_API_*): that
           # switches Tauri to automatic cloud signing, which needs an Admin key
           # and ignores the certificate and profile imported here.
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
           IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
@@ -223,7 +241,9 @@ jobs:
           pnpm tauri ios build --export-method app-store-connect --ci
 
       - name: Compile check for iOS (no signing secrets)
-        if: steps.signing.outputs.enabled != 'true'
+        if: (github.event_name == 'push' || inputs.ios) && steps.signing.outputs.enabled != 'true'
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: cargo check --target aarch64-apple-ios -p stompstation-control
 
       - name: Locate IPA
@@ -361,11 +381,12 @@ jobs:
 
   # Last step of a tag run: once every build that ran has succeeded, publish the draft so the update feed
   # (releases/latest/download/latest.json) sees it. Nothing is published when any build failed or was cancelled, or on a
-  # manual run. Publishing with GITHUB_TOKEN does not start the `latest` workflow, so Latest is set here too, and only
+  # manual run. Each result must be `success`: a job GitHub dropped for want of a runner once slipped past a check for
+  # failed and cancelled ones. Publishing with GITHUB_TOKEN does not start the `latest` workflow, so Latest is set here too, and only
   # when this is the highest version (an older tag re-run must not take Latest from a newer release).
   publish:
-    needs: [prepare, desktop, ios, android]
-    if: ${{ always() && needs.prepare.outputs.is_tag == 'true' && needs.desktop.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    needs: [prepare, desktop, apple, android]
+    if: ${{ always() && needs.prepare.outputs.is_tag == 'true' && needs.desktop.result == 'success' && needs.apple.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
