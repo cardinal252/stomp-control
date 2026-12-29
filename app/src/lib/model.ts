@@ -246,6 +246,15 @@ export function hiddenByModelType(tree: Tree, node: Node): boolean {
   return (type.value === PARAMETRIC_NAM) === (node.name === "model");
 }
 
+/**
+ * Whether a model picker's part of its block is switched on. The second cab IR (`ir\\ir2\\ir`) and the Dual Amp
+ * (`amp\\nam2\\model`) sit in a folder with its own `on_off`; the block's own on/off (bypass) does not count.
+ */
+export function pickerSwitchedOn(tree: Tree, path: string): boolean {
+  const parts = path.split("\\");
+  return parts.length < 5 || tree.get(`${parts.slice(0, -1).join("\\")}\\on_off`)?.value !== "OFF";
+}
+
 export type ParamGroup = { title: string; node?: Node; params: Node[]; groups: ParamGroup[] };
 
 /** Build a renderable hierarchy for a block: folders become groups, others are parameters. */

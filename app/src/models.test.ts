@@ -505,6 +505,21 @@ describe("on the pedal", () => {
     await waitFor(() => expect(rowsOf().queryAllByText("Revert").length).toBeGreaterThan(0));
   });
 
+  it("marks both cab IRs in use while the stereo IR is on, and only the first while it is off", async () => {
+    await open("pedal", "ir");
+    const one = String(store.tree!.get("root\\app\\ir\\ir")!.value);
+    const two = String(store.tree!.get("root\\app\\ir\\ir2\\ir")!.value);
+    expect(one).not.toBe(two);
+    const marked = () => rowsOf().getAllByTestId("mm-pedal-row").filter((r) => within(r).queryByTestId("mm-inuse")).map((r) => r.querySelector(".nm")!.textContent);
+    expect(marked().sort()).toEqual([one, two].sort());
+    // the second IR can still be loaded into the first picker
+    const row = rowsOf().getAllByTestId("mm-pedal-row").find((r) => r.querySelector(".nm")!.textContent === two)!;
+    expect(within(row).getByTestId("mm-use")).toBeTruthy();
+    store.tree!.get("root\\app\\ir\\ir2\\on_off")!.value = "OFF";
+    store.rev++;
+    await waitFor(() => expect(marked()).toEqual([one]));
+  });
+
   it("marks the model in use green when it is the preset's own, and orange when it is not; orange puts the saved one back", async () => {
     store.setEditing(true);
     await open("pedal", "amp");

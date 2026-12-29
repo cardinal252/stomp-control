@@ -5,7 +5,7 @@
   import { creatorName, fmtBytes, formatLabel, gearLabel, licenseLabel, openLibraryFolder, openUrl, usable, type LibraryItem, type T3kTone } from "../lib/tone3000";
   import type { ListTab } from "../lib/tone3000";
   import { hardwareBlock } from "../lib/policy";
-  import { hiddenByModelType, isModelPicker } from "../lib/model";
+  import { hiddenByModelType, pickerSwitchedOn, isModelPicker } from "../lib/model";
   import { pathLabel } from "../lib/snapshot";
   import { t, tn } from "../lib/i18n.svelte";
   import { presetsUsing, presetUseList, presetsWithMissing } from "../lib/presetUse";
@@ -40,11 +40,11 @@
   /** The editor's pickers (amp model, drive, cab IR…) that choose from each pedal list, by list path. */
   const pickers = $derived.by(() => {
     void store.rev;
-    const out: Record<string, { path: string; label: string; value: string }[]> = {};
+    const out: Record<string, { path: string; label: string; value: string; on: boolean }[]> = {};
     for (const [path] of PEDAL_LISTS) out[path] = [];
     if (!store.tree) return out;
     for (const n of store.tree.nodes.values()) {
-      if (isModelPicker(n) && out[n.meta.ref] && !hiddenByModelType(store.tree, n)) out[n.meta.ref].push({ path: n.path, label: pathLabel(store.tree, n.path), value: String(n.value ?? "") });
+      if (isModelPicker(n) && out[n.meta.ref] && !hiddenByModelType(store.tree, n)) out[n.meta.ref].push({ path: n.path, label: pathLabel(store.tree, n.path), value: String(n.value ?? ""), on: pickerSwitchedOn(store.tree, n.path) });
     }
     return out;
   });
@@ -72,6 +72,14 @@
 </script>
 
 <svelte:window onkeydown={(e) => { if (models.open && e.key === "Escape") { e.preventDefault(); models.detail ? models.back() : models.close(); } }} />
+
+<!-- The badge of a picker that has `n` loaded: green when that is the preset's own, else a button that puts it back. -->
+{#snippet inUse(x: { path: string; label: string }, n: string)}
+  {@const was = (void store.rev, store.savedModel(x.path))}
+  {#if was && was !== n}
+    <button type="button" class="inuse changed" data-testid="mm-inuse" disabled={!store.editing} title={`${x.label}: ${t("library.mm.revertTip", { name: was })}`} onclick={() => store.selectModel(x.path, was)}>{t("library.mm.revert")}</button>
+  {:else}<span class="inuse same" data-testid="mm-inuse" title={x.label}>{t("library.mm.inUse")}</span>{/if}
+{/snippet}
 
 {#snippet more(key: string, name: string)}
   <button type="button" class="pill-btn ico dots" aria-expanded={tools === key} aria-label={t("editor.live.stompMenu", { name })} data-testid="mm-more-tools" onclick={() => { tools = tools === key ? "" : key; models.confirmPedalDelete = null; models.confirmDelete = null; }}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg></button>
@@ -369,12 +377,11 @@
                         </span>
                         {/if}
                         {/if}
-                        {#if tg?.value === n}
-                          {@const was = (void store.rev, store.savedModel(tg.path))}
-                          {#if was && was !== n}
-                            <button type="button" class="inuse changed" data-testid="mm-inuse" disabled={!store.editing} title={t("library.mm.revertTip", { name: was })} onclick={() => store.selectModel(tg.path, was)}>{t("library.mm.revert")}</button>
-                          {:else}<span class="inuse same" data-testid="mm-inuse">{t("library.mm.inUse")}</span>{/if}
-                        {:else if tg}<button type="button" data-testid="mm-use" disabled={!store.editing} title={hardwareBlock(store.source, "model", tg.path) ?? ""} onclick={() => store.selectModel(tg.path, n)}>{t("library.mm.use")}</button>{/if}
+                        {#if tg?.value === n}{@render inUse(tg, n)}
+                        {:else}
+                          {#each (pickers[listPath] ?? []).filter((x) => x.value === n && x.on) as x (x.path)}{@render inUse(x, n)}{/each}
+                          {#if tg}<button type="button" data-testid="mm-use" disabled={!store.editing} title={hardwareBlock(store.source, "model", tg.path) ?? ""} onclick={() => store.selectModel(tg.path, n)}>{t("library.mm.use")}</button>{/if}
+                        {/if}
                         {#if hs}{@render more(key, n)}{/if}
                       {:else}<span class="nm muted">{models.dragId && over === key ? t("library.mm.dropHere") : t("library.mm.emptySlot")}</span>{/if}
                     </li>
