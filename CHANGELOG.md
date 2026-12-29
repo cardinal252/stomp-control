@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.9 - 2026-12-29
 
 ### Added
 - **MIDI bridge: recall effect templates** ([guide](docs/guide/settings-midi.md)), with Development features on: a CC, note or program change recalls an effect template onto the block you choose, without marking the preset edited. In Live mode it works with the simulator only for now.
