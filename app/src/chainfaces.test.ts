@@ -141,6 +141,64 @@ describe("Chain Faces view", () => {
     await waitFor(() => expect(screen.getAllByTestId("face-chip").at(-1)!.getAttribute("aria-current")).toBe("true"));
     expect(first).toBe(plates[0]);
   });
+  describe("with the editor open", () => {
+    /** Put the strip's middle over column `n` and let the scroll settle. */
+    const scrollTo = async (n: number) => {
+      const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        const i = this.getAttribute("data-column");
+        const x = Number(i ?? n) * 100;
+        return { left: x, width: 100, top: 0, height: 0, right: 0, bottom: 0, x, y: 0, toJSON() {} } as DOMRect;
+      });
+      await fireEvent.scroll(screen.getByTestId("face-strip"));
+      await new Promise((r) => setTimeout(r, 120));
+      rect.mockRestore();
+    };
+    const first = (n: number) => document.querySelector(`[data-column="${n}"] [data-plate]`)!.getAttribute("data-plate")!;
+    const title = () => screen.getByTestId("block-title").textContent;
+    beforeEach(async () => { store.setChainView("faces"); await connect(); await screen.findByTestId("face-strip"); });
+
+    it("the panel goes to the block scrolled to, and to the one the arrows and chips choose", async () => {
+      await fireEvent.click(screen.getAllByTestId("face-open")[0]);
+      expect(store.selected).toBe(first(0));
+      const before = title();
+      const jumps = vi.mocked(Element.prototype.scrollIntoView);
+      await waitFor(() => expect(title()).toBe(before));
+      jumps.mockClear();
+      await scrollTo(3);
+      expect(store.selected).toBe(first(3));
+      expect(title()).not.toBe(before);
+      expect(jumps).not.toHaveBeenCalled(); // the finger may still be down: the strip is left alone
+      await fireEvent.click(screen.getByRole("button", { name: "Next block" }));
+      expect(store.selected).toBe(first(4));
+      await fireEvent.click(screen.getAllByTestId("face-chip")[1]);
+      expect(store.selected).toBe(first(1));
+    });
+    it("a value from the pedal does not pull the strip back", async () => {
+      store.select(first(2));
+      await waitFor(() => expect(screen.getAllByTestId("face-chip")[2].getAttribute("aria-current")).toBe("true"));
+      const jumps = vi.mocked(Element.prototype.scrollIntoView);
+      jumps.mockClear();
+      store.rev++;
+      await new Promise((r) => setTimeout(r, 20));
+      expect(jumps).not.toHaveBeenCalled();
+    });
+    it("scrolling opens nothing while the editor is closed, and leaves the Master panel open", async () => {
+      await scrollTo(3);
+      expect(store.selected).toBeNull();
+      store.select("root\\app\\output");
+      await scrollTo(2);
+      expect(store.selected).toBe("root\\app\\output");
+    });
+    it("in a parallel group the open block stays open", async () => {
+      const occ = parseChain(store.tree!)!.slots.flatMap((p, i) => (p ? [i] : []));
+      expect(await store.setLink(occ[2], true)).toBe(true);
+      await waitFor(() => expect(document.querySelectorAll('[data-column="2"] [data-plate]')).toHaveLength(2));
+      const second = document.querySelectorAll('[data-column="2"] [data-plate]')[1].getAttribute("data-plate")!;
+      store.select(second);
+      await scrollTo(2);
+      expect(store.selected).toBe(second);
+    });
+  });
   it("two parallel groups side by side share the wire between them, and the wires track the plates as they resize", async () => {
     const seen: Array<() => void> = [];
     vi.stubGlobal("ResizeObserver", class { constructor(cb: () => void) { seen.push(cb); } observe() {} disconnect() {} });

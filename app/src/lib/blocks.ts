@@ -6,7 +6,7 @@ import { t, tn, type MessageKey } from "./i18n.svelte";
 const NAMES: Record<string, string> = {
   gate: "Noise Gate", pitch_time: "Classic Pitch", 
   comp: "Compressor", dyna_comp: "Dynamic Comp", flanger: "Vintage Flanger", chorus: "Vintage Chorus", dtchr: "Detune Chorus", rotary: "Rotary", crossover: "Crossover", pickup: "Pickup Sim", drive: "Overdrive",
-  amp: "Amp", ir: "Cab IR", eq: "EQ", eq2: "EQ", parametric_eq: "Parametric EQ", delay: "Delay", delay2: "Delay",
+  amp: "Amp", vxamp: "VxAmp", ir: "Cab IR", eq: "EQ", eq2: "EQ", parametric_eq: "Parametric EQ", delay: "Delay", delay2: "Delay",
   reverb: "Reverb", reverb2: "Reverb", output: "Master",
 };
 
@@ -25,6 +25,7 @@ export const ICONS: Record<string, string> = {
   Tremolo: "M3 12h2l2-6 3 12 3-12 3 12 2-6h3",
   Overdrive: "M13 3L5 14h6l-1 7 8-11h-6z",
   Amp: "M4 5h16v14H4zM4 10h16M8 7.5h.01M12 7.5h.01M16 7.5h.01M9 15.5a3 3 0 106 0 3 3 0 10-6 0",
+  VxAmp: "M4 5h16v14H4zM4 10h16M8 7.5h.01M12 7.5h.01M16 7.5h.01M8 12.5l4 4 4-4",
   "Cab IR": "M5 3h14v18H5zM9 15.5a3 3 0 106 0 3 3 0 10-6 0M12 7h.01",
   EQ: "M6 4v16M12 4v16M18 4v16M4 14h4M10 8h4M16 16h4",
   Delay: "M4 8v8M9 6v12M14 9v6M19 11v2",
@@ -99,7 +100,7 @@ export const PICKER: PickerEntry[] = [
   e("Chorus", "Mod Engine", { sets: [["mode", "Chorus"]] }), e("Flanger", "Mod Engine", { sets: [["mode", "Flanger"]] }),
   e("Phaser", "Mod Engine", { sets: [["mode", "Phaser"]] }), e("Tremolo", "Mod Engine", { sets: [["trfolder\\on_off", "ON"]] }),
   e("Vintage Chorus", "Vintage Chorus"), e("Vintage Flanger", "Vintage Flanger"), e("Detune Chorus", "Detune Chorus"), e("Rotary", "Rotary"),
-  e("Amp", "Amp"), e("Cab IR", "IR"), e("EQ", "Graphic EQ"), e("Parametric EQ", "Parametric EQ"), e("Crossover", "Crossover"),
+  e("Amp", "Amp"), e("VxAmp", "VxAmp"), e("Cab IR", "IR"), e("EQ", "Graphic EQ"), e("Parametric EQ", "Parametric EQ"), e("Crossover", "Crossover"),
   e("Delay", "Delay Engine"), e("Reverb", "Reverb Engine"), e("Pickup Sim", "Pickup Sim"),
 ];
 
@@ -110,7 +111,7 @@ export const PICKER_GROUPS: { id: string; cat: string; labels: string[] }[] = [
   { id: "Pitch", cat: "pitch", labels: ["Virtual Capo", "Dual Detune", "Classic Pitch"] },
   { id: "Modulation", cat: "mod", labels: ["Chorus", "Flanger", "Phaser", "Tremolo", "Vintage Chorus", "Vintage Flanger", "Detune Chorus", "Rotary"] },
   { id: "Drive", cat: "drive", labels: ["Overdrive"] },
-  { id: "Amp and cab", cat: "amp", labels: ["Amp", "Cab IR"] },
+  { id: "Amp and cab", cat: "amp", labels: ["Amp", "VxAmp", "Cab IR"] },
   { id: "EQ and filter", cat: "eq", labels: ["EQ", "Parametric EQ", "Crossover"] },
   { id: "Delay", cat: "delay", labels: ["Delay"] },
   { id: "Reverb", cat: "reverb", labels: ["Reverb"] },
@@ -172,6 +173,7 @@ export function blockSub(tree: Tree, path: string): string {
     case "Compressor": case "Dynamic Comp": { const n = Number(val("ratio")?.value); return Number.isFinite(n) ? `${n.toFixed(1)}:1` : ""; }
     case "Overdrive": return stripVendor(val("model")?.value);
     case "Amp": return stripVendor((val("model") ?? val("amp"))?.value); // the AMP Station's picker is `amp\\amp`
+    case "VxAmp": return stripVendor(val("model")?.value);
     case "Cab IR": return stripVendor(val("ir")?.value);
     case "EQ": {
       const n = [...tree.nodes.keys()].filter((k) => k.startsWith(`${path}\\eq_nbands\\band_`)).length;
@@ -188,7 +190,7 @@ export type Category = "gate" | "pitch" | "expr" | "comp" | "mod" | "drive" | "a
 const CATEGORY: Record<string, Category> = {
   gate: "gate", pitch: "pitch", pitch_time: "pitch", exp: "expr", comp: "comp", dyna_comp: "comp",
   mod: "mod", mod_pre: "mod", chorus: "mod", flanger: "mod", dtchr: "mod", rotary: "mod",
-  drive: "drive", amp: "amp", ir: "ir", eq: "eq", eq2: "eq", parametric_eq: "eq", crossover: "eq",
+  drive: "drive", amp: "amp", vxamp: "amp", ir: "ir", eq: "eq", eq2: "eq", parametric_eq: "eq", crossover: "eq",
   delay: "delay", delay2: "delay", reverb: "reverb", reverb2: "reverb", pickup: "misc",
 };
 /** The colour family of a block (our own tokens, `--cat-*`; the device's per-block neon colours are not used). */

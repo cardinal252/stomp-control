@@ -4,14 +4,21 @@
 
 ### Added
 - **MIDI bridge: one press for several effect templates** ([guide](docs/guide/settings-midi.md)), with Development features on: **Add to this press** on a rule adds another for the same press, so one footswitch can change the amp and its EQs together. In Live mode, templates still work with the simulator only.
+- **Captures and IRs: Move** (the ⇅ button) reorders the pedal's amp, drive, parametric and IR lists without dragging, as in Library > Presets: *Move here* or *Swap*. It works on iPad and phones, where a finger cannot drag a row.
+- **VxAmp can be added to the chain** on a pedal that has it (firmware 2.5.3): it is in Add effect, under *Amp and cab*. Before, a VxAmp taken out of a preset could not be put back.
 
 ### Changed
+- Add effect leaves out effects the pedal does not have, instead of calling them all in use.
 - The MIDI bridge's list of effect templates says when a block is not in the loaded preset, for example *Graphic EQ 2 (not in this preset)*. It can still be chosen, for presets that have the block.
 
 ### Fixed
+- **Faces view: the open panel follows the chain.** On iPad, and in any window wide enough to show the plates above the panel, scrolling to another block left the panel on the old one. It now changes with the block in the middle, also with the arrows and the chips. A value sent by the pedal no longer pulls the strip back to the old block.
+- **Captures and IRs on an upright iPad:** the buttons no longer push the names out of the rows.
 - **Live follows the pedal.** A block switched on the pedal now shows in Live's Stomp view and chain row, and in the grid and Faces views afterwards. Before, Live re-read only its four dials, which made the pedal's other changes disappear for every view. A slow read can no longer undo a tap on a block in Live.
 
 ### Unverified
+- The panel following the chain, and Move in the capture lists, were tried in an iPad simulator with the demo, not in the installed app or on a pedal. *Swap* there sends two of the moves already tried on the amp, drive and IR lists; the parametric lists remain untried.
+- Adding a VxAmp has been tried in automated tests only, not on a pedal.
 - Following the pedal in Live has been tried in automated tests only, not on a real pedal, nor with two apps connected at once.
 - Several templates on one press have been tried in automated tests only, not with a real controller or on a pedal.
 

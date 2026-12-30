@@ -129,11 +129,18 @@
   let strip: HTMLDivElement | undefined = $state();
   let cur = $state(0);
   const els = (): HTMLElement[] => (strip ? [...strip.querySelectorAll<HTMLElement>("[data-column]")] : []);
+  /** Column `i` is the current one. An open editor goes with it, so its panel is always the block in the middle. */
+  function show(i: number) {
+    cur = i;
+    const open = store.selected;
+    if (open === null || colOf(open) < 0) return; // closed, or showing something that is not in the chain (Input, Master)
+    const col = columns[i];
+    if (col && !col.some((p) => p.path === open)) store.select(col[0].path);
+  }
   function go(i: number, smooth = true) {
-    const list = els();
-    const n = Math.max(0, Math.min(list.length - 1, i));
-    cur = n;
-    list[n]?.scrollIntoView({ behavior: smooth && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto", inline: "center", block: "nearest" });
+    const n = Math.max(0, Math.min(columns.length - 1, i));
+    show(n);
+    els()[n]?.scrollIntoView({ behavior: smooth && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto", inline: "center", block: "nearest" });
   }
   let rail: HTMLDivElement | undefined = $state();
   // The rail follows the chain: the current block's chip is kept in the middle.
@@ -142,8 +149,8 @@
     if (chip && rail) rail.scrollTo?.({ left: chip.offsetLeft - (rail.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
   });
   function chip(p: Plate) {
-    if (viewport.handset && store.selected !== null) store.select(p.path);
-    else go(colOf(p.path));
+    if (store.selected !== null) store.select(p.path);
+    if (!viewport.handset || store.selected === null) go(colOf(p.path));
   }
   const here = (p: Plate) => (compact ? store.selected === p.path : colOf(p.path) === cur);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -154,7 +161,7 @@
       const r = strip.getBoundingClientRect(), mid = r.left + r.width / 2;
       let best = 0, d = Infinity;
       els().forEach((el, i) => { const b = el.getBoundingClientRect(), dd = Math.abs(b.left + b.width / 2 - mid); if (dd < d) { d = dd; best = i; } });
-      cur = best;
+      show(best);
     }, 80);
   }
   function onkey(e: KeyboardEvent) {
@@ -178,9 +185,12 @@
     const at = untrack(() => cur);
     void tick().then(() => go(at, false));
   });
-  // Start on the selected block (or the first), and follow a selection made elsewhere.
+  // Start on the selected block (or the first), and follow a selection made elsewhere. Only the column's number counts:
+  // `columns` is made anew on every value the pedal sends, which must not pull the strip back from where it was scrolled.
+  const at = $derived(store.selected ? colOf(store.selected) : -1);
   $effect(() => {
-    const i = store.selected ? colOf(store.selected) : -1;
+    const i = at;
+    if (i >= 0 && i === untrack(() => cur)) return; // already there (the strip was scrolled to it)
     void tick().then(() => go(i >= 0 ? i : Math.min(cur, columns.length - 1), false));
   });
 </script>

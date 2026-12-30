@@ -55,6 +55,14 @@
   let pane = $state<"pedal" | "library">("pedal");
   let tools = $state("");
   const shows = (p: "pedal" | "library") => !hs || pane === p;
+  // Moving an entry without dragging (a finger cannot drag here): every slot of the list then offers to take it.
+  let moving = $state<{ list: string; name: string } | null>(null);
+  $effect(() => { void models.kind; void models.open; moving = null; });
+  function startMove(list: string, name: string) { models.filter = ""; models.rename = null; models.confirmPedalDelete = null; tools = ""; moving = { list, name }; }
+  async function moveTo(list: string, from: number, to: number, swap: boolean) {
+    moving = null;
+    await (swap ? models.swapOnPedal(list, from, to) : models.moveOnPedal(list, from, to));
+  }
   let useTarget = $state<Record<string, string>>({});
   const targetFor = (list: string) => (pickers[list] ?? []).find((x) => x.path === useTarget[list]) ?? (pickers[list] ?? [])[0];
   const user = $derived(models.status?.user);
@@ -193,6 +201,7 @@
           {@const p = pedal[idx]}
           {@const listPath = PEDAL_LISTS[idx][0]}
           {@const editBlock = editBlockFor(listPath)}
+          {@const from = moving?.list === listPath ? p.slots.indexOf(moving.name) : -1}
           {@const bkind = kind === "ir" ? "irs" : "models"}
           {@const files = hasFiles ? models.filesFor(kind) : []}
           {@const cands = models.bulkCandidates(bkind)}
@@ -341,13 +350,17 @@
                   <select data-testid="mm-use-target" value={tg?.path} onchange={(e) => (useTarget[listPath] = e.currentTarget.value)}>{#each pickers[listPath] as x (x.path)}<option value={x.path}>{x.label}</option>{/each}</select>
                 </label>
               {/if}
+              {#if from >= 0}
+                <div class="moving" role="status" data-testid="mm-moving"><span>{t("library.mm.moving", { name: moving!.name })}</span>
+                  <button type="button" class="pill-btn" data-testid="mm-pedal-move-cancel" onclick={() => (moving = null)}>{t("library.mm.cancel")}</button></div>
+              {/if}
               <ul class="slots table" data-testid="mm-pedal-list">
                 {#each p.slots as n, k (k)}
                   {#if n ? n.toLowerCase().includes(q) : !q}
                     {@const key = `${listPath}:${k}`}
                     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                     <li class:emptyrow={!n} class:renaming={models.rename?.list === listPath && models.rename.slot === k} class:dropok={(!n && !!models.dragId && over === key) || (!!models.pedalDrag && models.pedalDrag.list === listPath && over === key)} class:dragging={models.pedalDrag?.list === listPath && models.pedalDrag.slot === k} data-testid={n ? "mm-pedal-row" : "mm-pedal-empty"}
-                      draggable={!!n && !editBlock && !models.pedalBusy && !models.rename}
+                      draggable={!!n && !editBlock && !models.pedalBusy && !models.rename && from < 0}
                       ondragstart={(e) => { if (!n) return; models.pedalDrag = { list: listPath, slot: k }; if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", n); } }}
                       ondragend={() => { models.pedalDrag = null; over = ""; }}
                       ondragover={(e) => { if ((!n && models.dragId) || (models.pedalDrag && models.pedalDrag.list === listPath)) { e.preventDefault(); over = key; } }}
@@ -355,7 +368,14 @@
                       ondrop={(e) => { e.preventDefault(); over = ""; if (models.pedalDrag) models.dropPedal(listPath, k); else models.dropOnSlot(listPath, k); }}>
                       {#if n && !hs}<span class="grip" aria-hidden="true" title={editBlock ?? t("library.mm.dragToMove")}>⠿</span>{/if}
                       <span class="no" title={t("library.mm.slot")}>{k + 1}</span>
-                      {#if n}
+                      {#if from >= 0}
+                        <span class="nm" class:muted={!n}>{n || t("library.mm.emptySlot")}</span>
+                        {#if k !== from}<span class="rowtools">
+                          <!-- into an empty slot nothing else has to shift -->
+                          <button type="button" class="pill-btn" disabled={!!editBlock || models.pedalBusy} data-testid="mm-move-here" onclick={() => moveTo(listPath, from, k, !n)}>{t("library.pr.moveHere")}</button>
+                          {#if n}<button type="button" class="pill-btn" disabled={!!editBlock || models.pedalBusy} data-testid="mm-swap" onclick={() => moveTo(listPath, from, k, true)}>{t("library.pr.swap")}</button>{/if}
+                        </span>{/if}
+                      {:else if n}
                         {@const uses = (void store.rev, presetsUsing(store.tree, listPath, n))}
                         {#if models.rename && models.rename.list === listPath && models.rename.slot === k}
                           {@const r = models.rename}
@@ -372,6 +392,7 @@
                         {:else if !hs || tools === key}
                         <span class="rowtools">
                           <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.mm.rename")} aria-label={t("library.mm.rename")} data-testid="mm-pedal-rename" onclick={() => models.startRename(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>{#if hs}{t("library.mm.rename")}{/if}</button>
+                          <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.pr.move")} aria-label={t("library.pr.moveNamed", { name: n })} data-testid="mm-pedal-move" onclick={() => startMove(listPath, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4" /></svg>{#if hs}{t("library.pr.move")}{/if}</button>
                           {#if hasFiles && kind !== "ir"}<button type="button" class="pill-btn ico sm" disabled={!store.tree || models.pedalBusy} title={t("library.mm.download")} aria-label={t("library.mm.download")} data-testid="mm-pedal-download" onclick={() => models.copyFromPedal(listPath, k, n)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>{#if hs}{t("library.mm.download")}{/if}</button>{/if}
                           <button type="button" class="pill-btn ico sm" disabled={!!editBlock || models.pedalBusy} title={editBlock ?? t("library.mm.pedalDelete")} aria-label={t("library.mm.pedalDelete")} data-testid="mm-pedal-delete" onclick={() => { models.rename = null; models.confirmPedalDelete = key; }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>{#if hs}{t("library.delete")}{/if}</button>
                         </span>
@@ -398,6 +419,8 @@
 
 <style>
   .mm { display: contents; }
+  .moving { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--fill); font-size: 13px; }
+  .moving span { flex: 1 1 200px; }
   h3 { font-size: 14px; margin: 18px 0 6px; }
   .sechead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
   .sechead h3 { margin: 0; font-size: 16px; }
@@ -492,6 +515,14 @@
   .slots.table .no { width: 28px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
   .slots.table .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .slots.table button, .slots.table .inuse { min-width: 64px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .slots.table button.sm { min-width: 38px; padding: 0 6px; }
+  /* two panes side by side on a tablet held upright: the row's tools go under the name, which else has no room */
+  @media (min-width: 600px) and (max-width: 1023px) and (min-height: 501px) {
+    .slots.table li:has(button.sm) { flex-wrap: wrap; row-gap: 4px; padding: 6px 0; }
+    .slots.table li:has(button.sm) .nm { flex-basis: 0; }
+    .slots.table .rowtools:has(button.sm) { order: 1; flex: 1 0 100%; margin: 0; padding-left: 52px; }
+    .slots.table button.sm { min-width: 48px; height: 36px; }
+  }
   .slots.table .inuse { min-height: 30px; padding: 0 12px; border-radius: var(--radius-control); font-size: 13px; font-weight: 600; border: 0; }
   .slots.table .inuse.same { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 16%, transparent); }
   .slots.table .inuse.changed { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 18%, transparent); }
