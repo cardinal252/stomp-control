@@ -4,9 +4,11 @@
 //! Bluetooth MIDI screen (`CABTMIDICentralViewController`, CoreAudioKit), which scans for devices, lists ones
 //! connected before and connects them. A connected device is a CoreMIDI port for every app on the device, so the
 //! bridge then finds it like any other input. On macOS the same is done in Audio MIDI Setup (Window › Show MIDI
-//! Studio, then Bluetooth), which this opens. Windows, Linux and Android have no such screen here.
+//! Studio, then Bluetooth), which this opens. Android has no such screen, so the app lists the controllers itself: it
+//! scans, connects and holds the link (`MidiPlugin.kt`), and Android then lists the controller as a MIDI input until
+//! it is disconnected, switched off or the app closes. Windows and Linux have nothing here.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::Runtime;
 #[cfg(target_os = "ios")]
 use tauri::{Emitter, Manager};
@@ -23,6 +25,8 @@ pub enum Kind {
     Picker,
     /// The system's own tool, opened beside the app (Audio MIDI Setup on macOS).
     System,
+    /// The app's own list of controllers to connect (Android).
+    List,
     /// Nothing: pair the device in the operating system, if it can.
     None,
 }
@@ -32,6 +36,8 @@ pub const fn kind() -> Kind {
         Kind::Picker
     } else if cfg!(target_os = "macos") {
         Kind::System
+    } else if cfg!(target_os = "android") {
+        Kind::List
     } else {
         Kind::None
     }
@@ -47,6 +53,62 @@ pub fn bluetooth_midi_kind() -> Kind {
 pub async fn bluetooth_midi_open<R: Runtime>(webview: tauri::Webview<R>) -> Result<(), String> {
     // coverage: platform UI; `kind` is covered by a test.
     open(webview)
+}
+
+/// A Bluetooth MIDI controller in reach, or one this app has connected (Android).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Controller {
+    /// Its Bluetooth address: for connecting only, never shown or logged.
+    pub id: String,
+    pub name: String,
+    pub connected: bool,
+    /// Connected by the user before: it reconnects by itself until it is disconnected here.
+    pub known: bool,
+}
+
+#[cfg(not(target_os = "android"))]
+const NOT_HERE: &str = "The app does not connect Bluetooth MIDI controllers itself here";
+
+/// Listen for controllers for a few seconds. Bluetooth must be ready (`bluetooth_prepare`).
+#[tauri::command]
+pub async fn bluetooth_midi_scan() -> Result<Vec<Controller>, String> {
+    #[cfg(target_os = "android")]
+    return crate::android_midi::scan().await;
+    #[cfg(not(target_os = "android"))]
+    Err(NOT_HERE.into())
+}
+
+/// The remembered controllers and whether each is connected; no scan, so it is cheap to ask often.
+#[tauri::command]
+pub async fn bluetooth_midi_known() -> Result<Vec<Controller>, String> {
+    #[cfg(target_os = "android")]
+    return crate::android_midi::known().await;
+    #[cfg(not(target_os = "android"))]
+    Err(NOT_HERE.into())
+}
+
+/// Connect one from the scan and remember it; it is a MIDI input from then on.
+#[tauri::command]
+pub async fn bluetooth_midi_connect(id: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return crate::android_midi::connect(id).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = id;
+        Err(NOT_HERE.into())
+    }
+}
+
+/// Disconnect one and forget it.
+#[tauri::command]
+pub async fn bluetooth_midi_disconnect(id: String) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return crate::android_midi::disconnect(id).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = id;
+        Err(NOT_HERE.into())
+    }
 }
 
 #[cfg(target_os = "ios")]
@@ -175,9 +237,21 @@ mod tests {
             "\"picker\""
         } else if cfg!(target_os = "macos") {
             "\"system\""
+        } else if cfg!(target_os = "android") {
+            "\"list\""
         } else {
             "\"none\""
         };
         assert_eq!(serde_json::to_string(&bluetooth_midi_kind()).unwrap(), want);
+    }
+
+    #[test]
+    #[cfg(not(target_os = "android"))]
+    fn only_android_has_the_apps_own_list() {
+        use tauri::async_runtime::block_on;
+        assert!(block_on(bluetooth_midi_scan()).is_err());
+        assert!(block_on(bluetooth_midi_known()).is_err());
+        assert!(block_on(bluetooth_midi_connect("x".into())).is_err());
+        assert!(block_on(bluetooth_midi_disconnect("x".into())).is_err());
     }
 }

@@ -2,10 +2,11 @@
 //! inputs through Android's MIDI service and sends the raw bytes here; `bridge.rs` does the rest as on other systems.
 //!
 //! USB controllers are listed as soon as they are plugged in. A Bluetooth MIDI controller is listed only while some
-//! app has it connected: Android has no system screen for that and this app does not do it yet.
+//! app has it connected, which `scan` and `connect` do here (the commands are in `bluetooth_midi.rs`).
 
 // coverage: Android only; needs a device or an emulator (docs/android.md).
 
+use crate::bluetooth_midi::Controller;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -43,6 +44,46 @@ fn run(command: &str, args: Value) -> Result<Value, String> {
 pub fn input_names() -> Result<Vec<String>, String> {
     let v = run("inputs", json!({}))?;
     serde_json::from_value(v["names"].clone()).map_err(|e| e.to_string())
+}
+
+async fn run_async(command: &'static str, args: Value) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || run(command, args))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The Bluetooth MIDI controllers heard in a few seconds, and those connected already.
+pub async fn scan() -> Result<Vec<Controller>, String> {
+    stomp_core::ble::wait_for_scan_start().await;
+    let v = run_async("scan", json!({})).await?;
+    let found: Vec<Controller> =
+        serde_json::from_value(v["controllers"].clone()).map_err(|e| e.to_string())?;
+    stomp_core::diag::log("midi", format!("{} Bluetooth controller(s)", found.len()));
+    Ok(found)
+}
+
+/// The controllers connected before; the plugin reconnects them by itself.
+pub async fn known() -> Result<Vec<Controller>, String> {
+    let v = run_async("known", json!({})).await?;
+    serde_json::from_value(v["controllers"].clone()).map_err(|e| e.to_string())
+}
+
+pub async fn connect(address: String) -> Result<(), String> {
+    let done = run_async("connect", json!({ "id": address })).await;
+    stomp_core::diag::log(
+        "midi",
+        match &done {
+            Ok(_) => "Bluetooth controller connected".into(),
+            Err(e) => format!("Bluetooth controller: {e}"),
+        },
+    );
+    done.map(drop)
+}
+
+pub async fn disconnect(address: String) -> Result<(), String> {
+    run_async("disconnect", json!({ "id": address }))
+        .await
+        .map(drop)
 }
 
 type Receiver = Box<dyn FnMut(&[u8]) + Send>;

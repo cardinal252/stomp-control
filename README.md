@@ -167,7 +167,7 @@ First App Store release (iPhone and iPad, free).
 
 ## New in 0.9.9
 
-- **Bluetooth MIDI… in the MIDI bridge** ([guide](docs/guide/settings-midi.md)): on iPad and iPhone it opens Apple's Bluetooth MIDI screen inside the app, which is where iPadOS connects Bluetooth MIDI controllers (not Settings > Bluetooth); on a Mac it opens Audio MIDI Setup. The controller is then listed as a bridge input. Not yet tried with a real Bluetooth MIDI controller or on a real iPad.
+- **Bluetooth MIDI… in the MIDI bridge** ([guide](docs/guide/settings-midi.md)): on iPad and iPhone it opens Apple's Bluetooth MIDI screen inside the app, which is where iPadOS connects Bluetooth MIDI controllers (not Settings > Bluetooth); on a Mac it opens Audio MIDI Setup; on Android the app lists the controllers itself (tried between emulators only). The controller is then listed as a bridge input. Not yet tried with a real Bluetooth MIDI controller or on a real iPad.
 
 ## New in 0.9.8
 

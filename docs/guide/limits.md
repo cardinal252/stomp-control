@@ -23,7 +23,7 @@ Back to the [guide index](README.md). The app sends the kinds of write that have
 | Send an IR to an empty IR slot | Tried over USB (2026-12-06); confirmed by the maintainer (2026-12-17). |
 | Send NAM captures (`.nam`) and choose a capture | Tried over USB (2026-12-09) with amp captures; confirmed by the maintainer (2026-12-17). |
 | Rename, delete and reorder captures and IRs on the pedal | Tried over USB on the amp, drive and IR lists (2026-12-09). |
-| MIDI bridge (live writes) | Being tested on a real pedal now (December 2026); results to follow. Tried with a CC through the macOS IAC loopback over USB. A physical keyboard has not been tried. It runs on desktop, iPad (CoreMIDI) and, tried on an emulator only, Android. **Bluetooth MIDI…** (Apple's Bluetooth MIDI screen on iPad, Audio MIDI Setup on macOS) has not been tried with a real Bluetooth MIDI controller, on a real iPad or in the iOS Simulator. Listening on all inputs at once and the tuner on/off rule are untested with real controllers (see below). |
+| MIDI bridge (live writes) | Being tested on a real pedal now (December 2026); results to follow. Tried with a CC through the macOS IAC loopback over USB. A physical keyboard has not been tried. It runs on desktop, iPad (CoreMIDI) and, tried on an emulator only, Android. **Bluetooth MIDI…** (Apple's Bluetooth MIDI screen on iPad, Audio MIDI Setup on macOS, the app's own list on Android) has not been tried with a real Bluetooth MIDI controller, on a real iPad or in the iOS Simulator. Listening on all inputs at once and the tuner on/off rule are untested with real controllers (see below). |
 | MIDI into the pedal's 3.5 mm jack | Not tried here. The app cannot send to it; the pedal's own CC and program change maps, and what a CC does through a controller, are unconfirmed. Its 3.5 mm MIDI output has no settings. |
 | Global EQ | Tried on a real pedal by the author (firmware 2.2.4). |
 
@@ -107,7 +107,7 @@ The app is built and tested against a StompStation PRO. A **StompStation Core** 
 | macOS | USB, Bluetooth, Wi-Fi | Where the project is developed and tested. In-app updates are desktop only. |
 | Windows, Linux | USB, Bluetooth, Wi-Fi | Built in CI. Not tried on hardware. |
 | iPhone and iPad | Bluetooth, Wi-Fi (not USB) | On the App Store; built in CI. Bluetooth has been tried on an iOS device by the developer (December 2026); nothing else has been tried on an iPad. MIDI bridge supported (CoreMIDI, not run on an iPad), with Apple's Bluetooth MIDI screen for Bluetooth controllers (not run either). Updates come through the App Store. |
-| Android | Wi-Fi and Bluetooth (no USB) | Built in CI. Bluetooth was tried between two Android 16 emulators with a stand-in pedal, and by one tester on a real phone with a real pedal (it connects; loading was slow in 1.0.8). The MIDI bridge has been tried on an emulator only, and Bluetooth MIDI controllers cannot be connected from the app. Updates come through the APK. See [android.md](../android.md). |
+| Android | Wi-Fi and Bluetooth (no USB) | Built in CI. Bluetooth was tried between two Android 16 emulators with a stand-in pedal, and by one tester on a real phone with a real pedal (it connects; loading was slow in 1.0.8). The MIDI bridge has been tried on emulators only, Bluetooth MIDI controllers included. Updates come through the APK. See [android.md](../android.md). |
 | Browser | Demo only | `pnpm dev`. |
 
 Faceplate fonts (the script logos) have not been checked on iPad, Android, Windows or Linux.

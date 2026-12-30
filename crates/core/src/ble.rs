@@ -248,7 +248,9 @@ pub fn start_android(env: &mut jni::Env) -> Result<()> {
 }
 
 /// Android ignores an app's sixth scan start within 30 s without an error: the scan just hears nothing.
-const SCAN_STARTS: usize = 5;
+/// One of the five is kept free for the Android plugin, which listens for a missing MIDI controller (MidiPlugin.kt
+/// starts that at most once in the window).
+const SCAN_STARTS: usize = 4;
 const SCAN_STARTS_WINDOW: Duration = Duration::from_secs(31);
 
 /// How long to wait before starting a scan now, given the `ages` of the earlier starts, newest first.
@@ -258,8 +260,9 @@ pub fn scan_start_wait(ages: &[Duration]) -> Duration {
     })
 }
 
-/// Android only: wait until another scan start is allowed, and count it.
-async fn wait_for_scan_start() {
+/// Android only: wait until another scan start is allowed, and count it. The limit is the whole app's, so any other
+/// scan (Bluetooth MIDI) has to ask here too.
+pub async fn wait_for_scan_start() {
     static STARTS: std::sync::Mutex<Vec<std::time::Instant>> = std::sync::Mutex::new(Vec::new());
     loop {
         let wait = {
@@ -276,7 +279,7 @@ async fn wait_for_scan_start() {
         diag::log(
             "ble",
             format!(
-                "waiting {} ms: Android allows {SCAN_STARTS} scans in 30 s",
+                "waiting {} ms: Android limits scans to a few in 30 s",
                 wait.as_millis()
             ),
         );
@@ -528,15 +531,12 @@ mod tests {
     }
 
     #[test]
-    fn a_sixth_scan_in_half_a_minute_waits_for_android() {
+    fn a_fifth_scan_in_half_a_minute_waits_for_android() {
         let s = Duration::from_secs;
         assert_eq!(scan_start_wait(&[]), Duration::ZERO);
-        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(4)]), Duration::ZERO);
-        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(4), s(10)]), s(21));
-        assert_eq!(
-            scan_start_wait(&[s(1), s(2), s(3), s(4), s(40)]),
-            Duration::ZERO
-        );
+        assert_eq!(scan_start_wait(&[s(1), s(2), s(3)]), Duration::ZERO);
+        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(10)]), s(21));
+        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(40)]), Duration::ZERO);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { pedals, store } from "../lib/store.svelte";
-  import { bluetoothMidiKind, bridgePorts, inTauri, openBluetoothMidi, type BluetoothMidi } from "../lib/api";
+  import { bluetoothMidiKind, bridgePorts, connectBluetoothMidi, disconnectBluetoothMidi, inTauri, knownBluetoothMidi, openBluetoothMidi, scanBluetoothMidi, type BluetoothMidi, type MidiController } from "../lib/api";
   import { bridgeTargets, groupTargets, midiTargetGroup } from "../lib/midimap";
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
@@ -34,10 +34,49 @@
   }
   const listening = $derived(ports.filter((p) => !store.bridgeOff.includes(p)).length);
   // Bluetooth MIDI: Apple's screen inside the app on iPad, Audio MIDI Setup on macOS (then the ports are listed again
-  // when this window is back in front), nothing elsewhere.
+  // when this window is back in front), our own list of controllers on Android, nothing elsewhere.
   let bluetooth = $state<BluetoothMidi>("none");
   let inSystemTool = $state(false);
+  let heard = $state<MidiController[] | null>(null); // what the last search found
+  let known = $state<MidiController[]>([]); // connected before: these reconnect by themselves
+  const controllers = $derived([...known, ...(heard ?? []).filter((c) => !known.some((k) => k.id === c.id)).map((c) => ({ ...c, known: false, connected: false }))]);
+  let looking = $state(false);
+  let linking = $state(""); // the controller being connected or disconnected
+  const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  const linked = (list: MidiController[]) => list.filter((c) => c.connected).map((c) => c.id).sort().join();
+  /** Read which remembered controllers are connected now, and the ports again when that changed. */
+  async function readKnown() {
+    const before = linked(known);
+    try { known = await knownBluetoothMidi(); } catch { return; }
+    if (linked(known) !== before && !linking) await refreshPorts();
+  }
+  // A remembered controller comes and goes by itself, so its row follows while this card is open.
+  $effect(() => {
+    if (bluetooth !== "list") return;
+    untrack(() => void readKnown()); // it reads the list it sets
+    const timer = setInterval(() => { if (!linking && !looking) void readKnown(); }, 3000);
+    return () => clearInterval(timer);
+  });
+  const action = (c: MidiController) => t(c.connected ? "prefs.bridge.bt.disconnect" : c.known ? "prefs.bridge.bt.forget" : "prefs.bridge.bt.connect");
+  async function look() {
+    portError = "";
+    looking = true;
+    try { heard = await scanBluetoothMidi(); await readKnown(); } catch (e) { portError = words(e); } finally { looking = false; }
+  }
+  async function link(c: MidiController) {
+    portError = "";
+    linking = c.id;
+    let failed = "";
+    try {
+      await (c.known ? disconnectBluetoothMidi(c.id) : connectBluetoothMidi(c.id));
+    } catch (e) { failed = words(e); }
+    await readKnown();
+    await refreshPorts();
+    if (failed) portError = t("prefs.bridge.bt.failed", { name: c.name, reason: failed });
+    linking = "";
+  }
   async function openBluetooth() {
+    if (bluetooth === "list") return look();
     portError = "";
     try {
       await openBluetoothMidi(bluetooth === "picker" ? () => void refreshPorts() : undefined);
@@ -105,7 +144,7 @@
         <span class="grow">{ports.length ? t("prefs.bridge.listenOn") : t("prefs.bridge.noInput")}</span>
         <button type="button" data-testid="bridge-rescan" disabled={store.bridgeOn} onclick={refreshPorts}>{t("prefs.bridge.rescan")}</button>
         {#if bluetooth !== "none"}
-          <button type="button" data-testid="bridge-bluetooth" disabled={store.bridgeOn} onclick={openBluetooth}>{t("prefs.bridge.bluetooth")}</button>
+          <button type="button" data-testid="bridge-bluetooth" disabled={bluetooth === "list" ? looking || !!linking : store.bridgeOn} onclick={openBluetooth}>{t("prefs.bridge.bluetooth")}</button>
         {/if}
         {#if store.bridgeOn}
           <button type="button" data-testid="bridge-toggle" onclick={() => store.stopBridge()}>{t("prefs.bridge.stop")}</button>
@@ -113,6 +152,13 @@
           <button type="button" data-testid="bridge-toggle" disabled={!listening || !store.tree} onclick={() => store.startBridge()}>{t("prefs.bridge.start")}</button>
         {/if}
       </div>
+      {#if looking}<div class="row" role="status" data-testid="bt-looking"><span class="grow">{t("prefs.bridge.bt.looking")}</span></div>
+      {:else if heard && !controllers.length}<div class="row" data-testid="bt-none"><span class="grow">{t("prefs.bridge.bt.none")}</span></div>{/if}
+      {#each controllers as c (c.id)}
+        <div class="row" data-testid="bt-controller"><span class="grow">{c.name}{#if c.known && !c.connected}<small data-testid="bt-waiting">{t("prefs.bridge.bt.waiting")}</small>{/if}</span>
+          <!-- while the bridge listens to it, closing our end would not disconnect it -->
+          <button type="button" data-testid="bt-link" disabled={!!linking || (c.connected && store.bridgeOn)} aria-label="{action(c)}: {c.name}" onclick={() => link(c)}>{linking === c.id ? t("prefs.bridge.bt.wait") : action(c)}</button></div>
+      {/each}
       {#each ports as p, i (i)}
         <div class="row" data-testid="bridge-port-row">
           <label class="ed grow"><input type="checkbox" class="chk" data-testid="bridge-port" aria-label={t("prefs.bridge.listenPort", { port: p })} disabled={store.bridgeOn} checked={!store.bridgeOff.includes(p)}
@@ -191,6 +237,7 @@
     </div>
     {#if store.bridgeError || portError || fileError}<p class="note err" data-testid="bridge-error">{fileError || store.bridgeError || portError}</p>{/if}
     {#if bluetooth === "picker"}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothPicker")}</p>{/if}
+    {#if bluetooth === "list"}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothList")}</p>{/if}
     {#if inSystemTool}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothSystem")}</p>{/if}
     <p class="note" data-testid="bridge-note">{t("prefs.bridge.note")}</p>
     <p class="note" data-testid="bridge-toggle-note">{t("prefs.bridge.toggleNote")}</p>
@@ -210,6 +257,7 @@
   .num { flex: none; color: var(--muted); font-size: 13px; }
   .ed { display: flex; align-items: center; gap: 6px; }
   .grow { flex: 1; }
+  small { display: block; font-size: 11px; color: var(--muted); }
   .chk { width: auto; min-height: 0; }
   input { width: 56px; min-height: 30px; padding: 0 6px; border: 0; border-radius: var(--radius-control); background: var(--fill); color: inherit; font: inherit; }
   select.kind { flex: none; }
