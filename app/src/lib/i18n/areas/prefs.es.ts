@@ -229,7 +229,7 @@ export const esPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.samePress": "Añadir a esta pulsación",
   "prefs.bridge.samePressNote": "Una pulsación puede recuperar varias plantillas, por ejemplo un ampli y sus EQ: elige «Añadir a esta pulsación» en una regla. Se ejecutan una tras otra, en el orden de la lista.",
   "prefs.bridge.effect.missing": "Una plantilla de efecto que ya no está aquí",
-  "prefs.bridge.effectNote": "Una plantilla de efecto se recupera con una pulsación (un CC de 64 o más, una nota o un program change) en el bloque que elijas, que debe estar en la cadena del preset. Guarda antes plantillas desde el menú Plantillas de un bloque. Actúa en vivo como una regla de parámetro: el preset no se marca como editado, no hay paso que deshacer, y elegir un preset recupera lo guardado. En el editor, la edición debe estar desbloqueada. En el modo Live, por ahora solo funciona con el simulador. Función de desarrollo, aún sin probar en un pedal real.",
+  "prefs.bridge.effectNote": "Una plantilla de efecto se recupera con una pulsación (un CC de 64 o más, una nota o un program change) en el bloque que elijas, que debe estar en la cadena del preset. Guarda antes plantillas desde el menú Plantillas de un bloque. Actúa en vivo como una regla de parámetro: el preset no se marca como editado, no hay paso que deshacer, y elegir un preset recupera lo guardado. En el editor, la edición debe estar desbloqueada. También funciona en el modo Live. Función de desarrollo, aún sin probar con un controlador MIDI real.",
   "prefs.bridge.numberAria": "Número",
   "prefs.bridge.learn": "Aprender",
   "prefs.bridge.listening": "Escuchando…",

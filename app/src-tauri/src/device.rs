@@ -751,8 +751,8 @@ pub struct LiveRecall {
 }
 
 /// Live mode's effect template by MIDI (the bridge's `effect:…`): set values and choose captures or IRs inside ONE
-/// chain block while the editing lock is on. Everything must lie under `block`, or nothing at all is sent. Simulator
-/// only (`WriteKind::LiveEffect`); each write is still gated and validated as usual.
+/// chain block while the editing lock is on. Everything must lie under `block`, or nothing at all is sent. Gated
+/// by `WriteKind::LiveEffect` (confirmed on a pedal over USB 2026-12-30); each write is still gated and validated as usual.
 pub(crate) fn recall_live_effect_in(
     session: Option<&mut Session>,
     block: &str,

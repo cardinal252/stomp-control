@@ -229,7 +229,7 @@ export const itPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.samePress": "Aggiungi a questa pressione",
   "prefs.bridge.samePressNote": "Una pressione può richiamare più modelli, per esempio un amp e i suoi EQ: scegli “Aggiungi a questa pressione” su una regola. Vengono eseguiti uno dopo l'altro, nell'ordine dell'elenco.",
   "prefs.bridge.effect.missing": "Un modello di effetto che non c'è più",
-  "prefs.bridge.effectNote": "Un modello di effetto si richiama con una pressione (un CC da 64 in su, una nota o un program change) sul blocco scelto, che deve essere nella catena del preset. Salva prima i modelli dal menu Modelli di un blocco. È dal vivo come una regola di parametro: il preset non risulta modificato, non c'è un passo da annullare e scegliere un preset riporta ciò che è salvato. Nell'editor la modifica deve essere sbloccata. In modalità Live per ora funziona solo con il simulatore. Funzione di sviluppo, non ancora provata su una pedaliera reale.",
+  "prefs.bridge.effectNote": "Un modello di effetto si richiama con una pressione (un CC da 64 in su, una nota o un program change) sul blocco scelto, che deve essere nella catena del preset. Salva prima i modelli dal menu Modelli di un blocco. È dal vivo come una regola di parametro: il preset non risulta modificato, non c'è un passo da annullare e scegliere un preset riporta ciò che è salvato. Nell'editor la modifica deve essere sbloccata. Funziona anche in modalità Live. Funzione di sviluppo, non ancora provata con un vero controller MIDI.",
   "prefs.bridge.numberAria": "Numero",
   "prefs.bridge.learn": "Impara",
   "prefs.bridge.listening": "In ascolto…",

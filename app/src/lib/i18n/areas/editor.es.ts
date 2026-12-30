@@ -250,7 +250,6 @@ export const esEditor: Record<keyof typeof enEditor, string> = {
   "editor.sim.controllers": "Asignar controladores solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",
   "editor.sim.irUpload": "Subir IRs solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",
   "editor.sim.knobAssign": "Asignar knobs solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",
-  "editor.sim.liveEffect": "Recuperar plantillas de efecto en el modo Live solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",
   "editor.sim.midiSend": "Enviar MIDI solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",
   "editor.sim.firmwareUpdate": "Instalar firmware solo es posible en el simulador con esta conexión (aún no probado en un pedal con esta app).",
   "editor.sim.outside": "Escribir fuera de los bloques de efectos solo funciona en el simulador con esta conexión (aún no confirmado en el pedal).",

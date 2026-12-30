@@ -229,7 +229,7 @@ export const dePrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.samePress": "Zu diesem Tastendruck hinzufügen",
   "prefs.bridge.samePressNote": "Ein Tastendruck kann mehrere Vorlagen abrufen, etwa einen Amp und seine EQs: Wähle bei einer Regel „Zu diesem Tastendruck hinzufügen“. Sie laufen nacheinander, in der Reihenfolge der Liste.",
   "prefs.bridge.effect.missing": "Eine Effektvorlage, die es hier nicht mehr gibt",
-  "prefs.bridge.effectNote": "Eine Effektvorlage wird auf Tastendruck (ein CC ab 64, eine Note oder ein Program Change) auf den gewählten Block abgerufen, der in der Kette des Presets sein muss. Speichere Vorlagen zuerst über das Vorlagen-Menü eines Blocks. Sie wirkt live wie eine Parameter-Regel: Das Preset gilt nicht als bearbeitet, es gibt keinen Rückgängig-Schritt, und die Wahl eines Presets bringt das Gespeicherte zurück. Im Editor muss die Bearbeitung entsperrt sein. Im Live-Modus geht es vorerst nur mit dem Simulator. Entwicklungsfunktion, noch nicht an einem echten Pedal ausprobiert.",
+  "prefs.bridge.effectNote": "Eine Effektvorlage wird auf Tastendruck (ein CC ab 64, eine Note oder ein Program Change) auf den gewählten Block abgerufen, der in der Kette des Presets sein muss. Speichere Vorlagen zuerst über das Vorlagen-Menü eines Blocks. Sie wirkt live wie eine Parameter-Regel: Das Preset gilt nicht als bearbeitet, es gibt keinen Rückgängig-Schritt, und die Wahl eines Presets bringt das Gespeicherte zurück. Im Editor muss die Bearbeitung entsperrt sein. Es geht auch im Live-Modus. Entwicklungsfunktion, noch nicht mit einem echten MIDI-Controller ausprobiert.",
   "prefs.bridge.numberAria": "Nummer",
   "prefs.bridge.learn": "Lernen",
   "prefs.bridge.listening": "Lausche…",

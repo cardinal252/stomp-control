@@ -137,17 +137,18 @@ describe("recalling over MIDI", () => {
     expect(narrow).toHaveBeenCalledTimes(1);
     store.exitLive();
   });
-  it("is refused in Live mode on a real pedal", async () => {
-    const id = await template(), before = val(MIX);
+  it.each(["usb", "ble", "wifi"] as const)("works in Live mode on a real pedal over %s", async (source) => {
+    const id = await template();
     store.enterLive();
-    store.source = "usb";
+    store.source = source;
     const narrow = vi.spyOn(api, "recallLiveEffect"), write = vi.spyOn(api, "writeValue");
     fire(effectTarget(id, DELAY));
+    await vi.waitFor(() => expect(val(MIX)).toBe(42));
     await settle();
-    expect(store.notice).toMatch(/simulator only/);
-    expect(narrow).not.toHaveBeenCalled();
-    expect(write).not.toHaveBeenCalled();
-    expect(val(MIX)).toBe(before);
+    expect(narrow).toHaveBeenCalledExactlyOnceWith(DELAY, [], [[MIX, 42]]);
+    expect(write).not.toHaveBeenCalled(); // Live's lock stays closed to everything else
+    expect(store.editing).toBe(false);
+    expect(store.notice).toBe("");
     store.source = "sim";
     store.exitLive();
   });

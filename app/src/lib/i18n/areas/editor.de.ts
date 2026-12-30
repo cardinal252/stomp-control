@@ -250,7 +250,6 @@ export const deEditor: Record<keyof typeof enEditor, string> = {
   "editor.sim.controllers": "Das Zuweisen von Controllern geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
   "editor.sim.irUpload": "Das Hochladen von IRs geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
   "editor.sim.knobAssign": "Das Zuweisen von Reglern geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
-  "editor.sim.liveEffect": "Effektvorlagen im Live-Modus abzurufen geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
   "editor.sim.midiSend": "Das Senden von MIDI geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",
   "editor.sim.firmwareUpdate": "Firmware installieren ist bei dieser Verbindung nur im Simulator möglich (mit dieser App noch nicht an einem Pedal getestet).",
   "editor.sim.outside": "Das Schreiben außerhalb der Effektblöcke geht über diese Verbindung nur im Simulator (am Pedal noch nicht bestätigt).",

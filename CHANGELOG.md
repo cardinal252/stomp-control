@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.11 - 2026-12-30
 
 ### Added
-- **MIDI bridge: one press for several effect templates** ([guide](docs/guide/settings-midi.md)), with Development features on: **Add to this press** on a rule adds another for the same press, so one footswitch can change the amp and its EQs together. In Live mode, templates still work with the simulator only.
+- **MIDI bridge: one press for several effect templates** ([guide](docs/guide/settings-midi.md)), with Development features on: **Add to this press** on a rule adds another for the same press, so one footswitch can change the amp and its EQs together.
+- **MIDI bridge: effect templates work in Live mode on a real pedal**, with Development features on. Before, Live recalled them with the simulator only.
 - **Captures and IRs: Move** (the ⇅ button) reorders the pedal's amp, drive, parametric and IR lists without dragging, as in Library > Presets: *Move here* or *Swap*. It works on iPad and phones, where a finger cannot drag a row.
 - **VxAmp can be added to the chain** on a pedal that has it (firmware 2.5.3): it is in Add effect, under *Amp and cab*. Before, a VxAmp taken out of a preset could not be put back.
 
@@ -17,10 +18,10 @@
 - **Live follows the pedal.** A block switched on the pedal now shows in Live's Stomp view and chain row, and in the grid and Faces views afterwards. Before, Live re-read only its four dials, which made the pedal's other changes disappear for every view. A slow read can no longer undo a tap on a block in Live.
 
 ### Unverified
-- The panel following the chain, and Move in the capture lists, were tried in an iPad simulator with the demo, not in the installed app or on a pedal. *Swap* there sends two of the moves already tried on the amp, drive and IR lists; the parametric lists remain untried.
-- Adding a VxAmp has been tried in automated tests only, not on a pedal.
+- The panel following the chain, and the Move buttons, were tried in an iPad simulator with the demo, not in the installed app. The requests behind *Move here* and *Swap* were tried on a pedal over USB on the amp, drive and IR lists; the parametric and VxAmp lists were empty there and remain untried.
+- Adding and removing a VxAmp was tried on a pedal over USB with a test program, not from the app, and without a VxAmp model loaded, so not by ear. Nor was it saved in a preset.
 - Following the pedal in Live has been tried in automated tests only, not on a real pedal, nor with two apps connected at once.
-- Several templates on one press have been tried in automated tests only, not with a real controller or on a pedal.
+- Effect templates in Live mode, one or several at a time, were tried on a pedal over USB with a test program (templates for both Graphic EQs, and an amp capture with its settings): not from the app, with a real MIDI controller, over Bluetooth or Wi-Fi, or by ear.
 
 ## 1.0.10 - 2026-12-30
 

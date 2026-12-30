@@ -2,7 +2,7 @@
 //!
 //! Most kinds were enabled after a controlled test on a pedal. Others were enabled on the project owner's decision
 //! ahead of one (2026-12-28, for tester builds); docs/write-policy.md says which, and what is still refused:
-//! installing firmware, MIDI test messages, Live knob assignment, effect templates in Live mode, Settings actions, and any write under `root\sys`
+//! installing firmware, MIDI test messages, Live knob assignment, Settings actions, and any write under `root\sys`
 //! other than the Wi-Fi name and password (the lock password has a kind of its own).
 //! One function decides, and the app, the UI mirror and the CLI all use it.
 
@@ -61,7 +61,8 @@ pub enum WriteKind {
     /// VoidX over USB 2026-12-08; our own sender has not been tried on a pedal, so it is simulator only until it has.
     FirmwareUpdate,
     /// Recalling an effect template onto one block while Live mode locks editing (the MIDI bridge's `effect:…`). The
-    /// writes are ordinary ones; the way past the editing lock is what is untried on a pedal, so simulator only.
+    /// writes are ordinary ones; the way past the editing lock was confirmed on a pedal over USB 2026-12-30 (graphic EQ
+    /// values, and an amp capture with its settings; `live_recall_tests.rs` in the app).
     LiveEffect,
     /// A Settings action (clear chain, load default, factory reset).
     Action,
@@ -199,7 +200,7 @@ pub fn hardware_write_allowed(source: &str, kind: WriteKind, path: &str) -> Resu
         WriteKind::ModelEdit => Ok(()),
         WriteKind::PresetRename => Ok(()),
         WriteKind::FirmwareUpdate => refuse("installing firmware"),
-        WriteKind::LiveEffect => refuse("recalling effect templates in Live mode"),
+        WriteKind::LiveEffect => Ok(()),
         WriteKind::Action => refuse("settings actions"),
         WriteKind::ValueBatch => Ok(()),
         // A login, not a settings write (see the variant's note). Enabled 2026-12-22, pending a controlled
@@ -348,7 +349,6 @@ mod tests {
                 WriteKind::KnobAssign,
                 WriteKind::MidiSend,
                 WriteKind::FirmwareUpdate,
-                WriteKind::LiveEffect,
                 WriteKind::Action,
             ] {
                 let e = hardware_write_allowed(src, k, "").unwrap_err();

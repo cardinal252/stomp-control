@@ -229,7 +229,7 @@ export const frPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.samePress": "Ajouter à cet appui",
   "prefs.bridge.samePressNote": "Un appui peut rappeler plusieurs modèles, par exemple un ampli et ses EQ : choisis « Ajouter à cet appui » sur une règle. Ils s'exécutent l'un après l'autre, dans l'ordre de la liste.",
   "prefs.bridge.effect.missing": "Un modèle d'effet qui n'est plus ici",
-  "prefs.bridge.effectNote": "Un modèle d'effet se rappelle sur un appui (un CC à 64 ou plus, une note ou un program change) sur le bloc choisi, qui doit être dans la chaîne du preset. Enregistre d'abord des modèles depuis le menu Modèles d'un bloc. Il agit en direct comme une règle de paramètre : le preset n'est pas marqué comme modifié, il n'y a pas d'étape à annuler, et choisir un preset rétablit ce qui est enregistré. Dans l'éditeur, l'édition doit être déverrouillée. En mode Live, cela ne fonctionne pour l'instant qu'avec le simulateur. Fonction de développement, pas encore essayée sur une vraie pédale.",
+  "prefs.bridge.effectNote": "Un modèle d'effet se rappelle sur un appui (un CC à 64 ou plus, une note ou un program change) sur le bloc choisi, qui doit être dans la chaîne du preset. Enregistre d'abord des modèles depuis le menu Modèles d'un bloc. Il agit en direct comme une règle de paramètre : le preset n'est pas marqué comme modifié, il n'y a pas d'étape à annuler, et choisir un preset rétablit ce qui est enregistré. Dans l'éditeur, l'édition doit être déverrouillée. Cela fonctionne aussi en mode Live. Fonction de développement, pas encore essayée avec un vrai contrôleur MIDI.",
   "prefs.bridge.numberAria": "Numéro",
   "prefs.bridge.learn": "Apprendre",
   "prefs.bridge.listening": "À l'écoute…",

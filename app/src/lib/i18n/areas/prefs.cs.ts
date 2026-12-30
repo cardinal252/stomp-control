@@ -229,7 +229,7 @@ export const csPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.samePress": "Přidat k tomuto stisku",
   "prefs.bridge.samePressNote": "Jeden stisk může vyvolat více šablon, třeba zesilovač a jeho EQ: u pravidla zvol “Přidat k tomuto stisku”. Provedou se jedna po druhé, v pořadí seznamu.",
   "prefs.bridge.effect.missing": "Šablona efektu, která tu už není",
-  "prefs.bridge.effectNote": "Šablona efektu se stiskem (CC od 64, nota nebo program change) vyvolá na zvolený blok, který musí být v řetězci presetu. Šablony nejdřív ulož z nabídky Šablony u bloku. Působí živě jako pravidlo parametru: preset se neoznačí jako upravený, nevzniká krok zpět a výběr presetu vrátí to, co je uloženo. V editoru musí být úpravy odemčené. V režimu Live to zatím funguje jen se simulátorem. Vývojová funkce, zatím nevyzkoušená na skutečném pedálu.",
+  "prefs.bridge.effectNote": "Šablona efektu se stiskem (CC od 64, nota nebo program change) vyvolá na zvolený blok, který musí být v řetězci presetu. Šablony nejdřív ulož z nabídky Šablony u bloku. Působí živě jako pravidlo parametru: preset se neoznačí jako upravený, nevzniká krok zpět a výběr presetu vrátí to, co je uloženo. V editoru musí být úpravy odemčené. Funguje to i v režimu Live. Vývojová funkce, zatím nevyzkoušená se skutečným MIDI kontrolérem.",
   "prefs.bridge.numberAria": "Číslo",
   "prefs.bridge.learn": "Naučit",
   "prefs.bridge.listening": "Naslouchám…",
