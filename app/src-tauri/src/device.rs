@@ -761,6 +761,16 @@ pub(crate) fn recall_live_effect_in(
 ) -> Result<LiveRecall, String> {
     let s = session.ok_or("not connected")?;
     hardware_write_allowed(&s.source, WriteKind::LiveEffect, block)?;
+    recall_in_block(s, block, models, values)
+}
+
+/// [`recall_live_effect_in`] behind its gate. Only that function and the pedal test (`live_recall_tests.rs`) call it.
+pub(crate) fn recall_in_block(
+    s: &mut Session,
+    block: &str,
+    models: &[(String, String)],
+    values: &[(String, Value)],
+) -> Result<LiveRecall, String> {
     if !stomp_core::chain::is_block(&s.tree, block) {
         return Err("only a block in the chain can take an effect template".into());
     }
