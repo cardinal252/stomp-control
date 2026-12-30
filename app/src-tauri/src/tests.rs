@@ -606,13 +606,32 @@ fn refresh_paths_reads_only_a_few_app_parameters() {
         ],
     );
     assert!(ok.is_ok());
-    for bad in ["root\\sys\\key", "root\\settings\\misc", "root"] {
+    // `root\\app` first finds a block switched on the pedal, though no switch is named (Live mode)
+    let on = s.tree.get("root\\app\\gate\\on_off").unwrap().value.clone();
+    let flipped = if on == json!("ON") { "OFF" } else { "ON" };
+    s.client
+        .write_unchecked("root\\app\\gate\\on_off", &json!(flipped))
+        .unwrap();
+    let c = refresh_paths_in(
+        Some(&mut s),
+        &["root\\app".into(), "root\\app\\amp\\low".into()],
+    )
+    .unwrap();
+    assert!(c
+        .iter()
+        .any(|c| c.path == "root\\app\\gate\\on_off" && c.value == json!(flipped)));
+    for bad in [
+        "root\\sys\\key",
+        "root\\settings\\misc",
+        "root",
+        "root\\apple",
+    ] {
         assert!(
             refresh_paths_in(Some(&mut s), &[bad.to_string()]).is_err(),
             "{bad}"
         );
     }
-    assert!(refresh_paths_in(Some(&mut s), &vec!["root\\app\\amp\\low".to_string(); 9]).is_err());
+    assert!(refresh_paths_in(Some(&mut s), &vec!["root\\app\\amp\\low".to_string(); 17]).is_err());
     assert!(refresh_paths_in(None, &[]).is_err());
 }
 

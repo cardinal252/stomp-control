@@ -577,7 +577,7 @@ export class AppStore {
     writing: () => this.busy,
     tryLock: () => { if (this.#busy) return false; this.#busy = true; return true; },
     unlock: () => { this.#busy = false; },
-    applyChanges: (c) => this.#applyChanges(c),
+    applyPolled: (c, started) => this.applyPolled(c, started),
     setNotice: (t) => { this.notice = t; },
     setValue: (p, v) => this.setValue(p, v),
   });

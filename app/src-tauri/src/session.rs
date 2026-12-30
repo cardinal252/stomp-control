@@ -607,20 +607,21 @@ pub async fn refresh<R: Runtime>(
     with_session(app, unit, refresh_in).await
 }
 
-/// Re-read a handful of parameters (Live mode's four dials). Read-only, and limited to `root\\app`.
+/// Re-read a handful of parameters, or `root\\app` itself for whatever changed on the pedal (Live mode). Read-only,
+/// limited to `root\\app`, and never more than one message.
 pub(crate) fn refresh_paths_in(
     session: Option<&mut Session>,
     paths: &[String],
 ) -> Result<Vec<ValueChange>, String> {
     let s = session.ok_or("not connected")?;
-    if paths.len() > 8
-        || paths
-            .iter()
-            .any(|p| !p.to_ascii_lowercase().starts_with("root\\app\\"))
-    {
+    let in_app = |p: &String| {
+        let p = p.to_ascii_lowercase();
+        p == "root\\app" || p.starts_with("root\\app\\")
+    };
+    if paths.len() > stomp_core::client::MAX_BATCH || !paths.iter().all(in_app) {
         return Err("only a few root\\app parameters can be re-read this way".into());
     }
-    // one frame for all of them (Live mode's four dials were four round trips about five times a second)
+    // one frame for all of them (Live mode reads about five times a second)
     match s.client.refresh_paths_changes(&mut s.tree, paths) {
         Ok(c) => Ok(changes(c)),
         Err(e) => Err(note_link(s, e)),

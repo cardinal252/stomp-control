@@ -2299,7 +2299,7 @@ describe("Live mode", () => {
     expect(write).not.toHaveBeenCalled();
     store.exitLive();
   });
-  it("while Live is open it re-reads only the four dial parameters about five times a second, and stops on leaving", async () => {
+  it("while Live is open it reads the changes and the four dials about five times a second, and stops on leaving", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
     try {
       await openDemo();
@@ -2308,7 +2308,7 @@ describe("Live mode", () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(read.mock.calls.length).toBeGreaterThanOrEqual(4);
       expect(read.mock.calls.length).toBeLessThanOrEqual(6);
-      expect(read.mock.calls[0][0]).toEqual(["root\\app\\amp\\low", "root\\app\\drive\\lvl", "root\\app\\amp\\treble", "root\\app\\amp\\gain"]);
+      expect(read.mock.calls[1][0]).toEqual(["root\\app", "root\\app\\amp\\low", "root\\app\\drive\\lvl", "root\\app\\amp\\treble", "root\\app\\amp\\gain"]);
       expect(store.tree!.get("root\\app\\amp\\low")!.value).toBe(7); // the dial follows the pedal
       store.exitLive();
       const n = read.mock.calls.length;

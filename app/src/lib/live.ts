@@ -1,6 +1,6 @@
 import { PRESET_COLOR } from "./policy";
-import { footswitchCount, isEditable, presetList, type Node, type Tree } from "./model";
-import { blockName } from "./blocks";
+import { chainSlots, footswitchCount, isEditable, presetList, type Node, type Tree } from "./model";
+import { blockName, EXP_VOLUME, EXP_WAH } from "./blocks";
 import { linkTargets, type ParamTarget } from "./midimap";
 
 /**
@@ -68,6 +68,13 @@ export function liveKnobs(tree: Tree): LiveKnob[] {
 
 /** The four paths the Live view re-reads while it is open (so the dials follow the physical knobs). */
 export const liveParamPaths = (tree: Tree): string[] => liveKnobs(tree).flatMap((k) => (k.node ? [k.node.path] : []));
+
+/** The on/off of every block in the chain; the expression block has one for the volume and one for the wah. */
+export const liveSwitchPaths = (tree: Tree): string[] =>
+  chainSlots(tree)
+    .flatMap(({ path }) => (!path ? [] : EXP_WAH.startsWith(`${path}\\`) ? [EXP_VOLUME, EXP_WAH] : [path]))
+    .map((p) => `${p}\\on_off`)
+    .filter((p) => tree.get(p));
 
 /** The current bank's three footswitch presets (A, B, C); `null` when the bank has no preset there. */
 export function bankSwitches(tree: Tree, current: string) {

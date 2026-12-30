@@ -4,10 +4,14 @@ import * as api from "./api";
 import { TunerSmoother, type TunerSample } from "./tuner";
 import type { Tree } from "./model";
 import { loadTunerStyle, saveTunerStyle, type TunerStyle } from "./prefs";
-import { liveParamPaths } from "./live";
+import { liveParamPaths, liveSwitchPaths } from "./live";
 
-/** Live mode re-reads its four dials this often (~5 Hz). */
+/** Live mode reads the pedal's changes and its four dials this often (~5 Hz). */
 export const LIVE_POLL_MS = 200;
+/** Every so many reads, the block switches are read by name instead of the dials (once a second). */
+const SWITCHES_EVERY = 5;
+/** The most paths the backend takes in one message (`refresh_paths`). */
+const MAX_PATHS = 16;
 export const TUNER_ON = "root\\settings\\tuner\\on_off";
 
 export type View = "main" | "settings" | "tuner" | "live";
@@ -25,7 +29,8 @@ export interface TunerLiveHost {
   /** The one-at-a-time lock shared with the main poll, so two reads never overlap. */
   tryLock(): boolean;
   unlock(): void;
-  applyChanges(changes: { path: string; value: unknown }[]): void;
+  /** Apply what a read begun at `started` found, leaving alone anything written since. */
+  applyPolled(changes: { path: string; value: unknown }[], started: number): void;
   setNotice(text: string): void;
   setValue(path: string, value: unknown): void;
 }
@@ -91,15 +96,24 @@ export class TunerLive {
     this.#host.setView("main");
     this.#host.setEditing(this.#editingBeforeLive);
   }
-  /** While Live is open: re-read just the four knob parameters ~5 times a second so the dials follow the pedal's knobs. */
+  /**
+   * While Live is open, follow the pedal ~5 times a second. `root\\app` goes first in every read: it returns whatever
+   * changed on the pedal (blocks, preset, knobs), and the pedal reports a change once, to whichever read comes first, so
+   * reading only the dials would lose it for every view. The dials, and once a second the block switches, are also read
+   * by name, in case another read has already used up the change.
+   */
   #startLive() {
     this.stopLive();
+    let n = 0;
     const tick = async () => {
       const tree = this.#host.tree();
       if (!tree || this.#host.view() !== "live" || this.#host.writing() || !this.#host.tryLock()) return;
+      const started = Date.now();
       try {
-        const changes = await api.refreshPaths(liveParamPaths(tree));
-        if (this.#host.tree() === tree && this.#host.view() === "live") this.#host.applyChanges(changes);
+        const named = n++ % SWITCHES_EVERY === 0 ? liveSwitchPaths(tree) : liveParamPaths(tree);
+        const changes = await api.refreshPaths(["root\\app", ...named].slice(0, MAX_PATHS));
+        // Also when Live was closed meanwhile: the pedal will not report these again.
+        if (this.#host.tree() === tree) this.#host.applyPolled(changes, started);
       } catch { /* a missed tick is fine; the main poll reports a dead link */ } finally { this.#host.unlock(); }
     };
     this.#liveTimer = setInterval(() => void tick(), LIVE_POLL_MS);

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Live follows the pedal.** A block switched on the pedal now shows in Live's Stomp view and chain row, and in the grid and Faces views afterwards. Before, Live re-read only its four dials, which made the pedal's other changes disappear for every view. A slow read can no longer undo a tap on a block in Live.
+
+### Unverified
+- Following the pedal in Live has been tried in automated tests only, not on a real pedal, nor with two apps connected at once.
+
 ## 1.0.10 - 2026-12-30
 
 ### Added
