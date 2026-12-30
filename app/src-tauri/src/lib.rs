@@ -181,4 +181,7 @@ mod tests;
 mod command_tests;
 
 #[cfg(test)]
+mod live_recall_tests;
+
+#[cfg(test)]
 mod lifecycle_proof_tests;

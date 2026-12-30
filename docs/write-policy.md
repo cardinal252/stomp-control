@@ -90,6 +90,17 @@ The first attempt (2026-12-05, USB) did not work: the write was accepted but the
 
 Save as, new, reorder and delete are all enabled now (see above); each was tried over USB only. The plain Save of the current preset uses the same request. **Confirmed 2026-12-05 (USB):** `stompctl save` on a throwaway blank preset after changing amp treble to 6.0 kept the value after selecting another preset and back; the throwaway was then deleted and the list matched the earlier note. The user also reported on 2026-12-06 that Save works (no further detail recorded), and on 2026-12-17 the maintainer reported saving presets as tested on the pedal.
 
+## Effect templates in Live mode: waiting for a pedal test
+Recalling an effect template by MIDI while Live locks editing (`recall_live_effect`, `WriteKind::LiveEffect`) is refused on a pedal. The writes themselves are ordinary ones; what is untried is the way past the lock. The test is `app/src-tauri/src/live_recall_tests.rs`. It calls the same code as Live, behind the gate, so the gate stays closed until the test has passed.
+
+1. On the pedal, make a throwaway preset named exactly `ZZ Live test`, with a Graphic EQ in the chain (add the second one too, to test both), save it, and leave it loaded. At least one other preset must exist.
+2. Quit the app and VoidX, connect the pedal over USB, turn the volume down, and do not touch the pedal during the test (a few seconds per EQ).
+3. `cd app/src-tauri && cargo test -- --ignored real_pedal_live_recall --nocapture`
+
+For each graphic EQ in the chain it recalls a gentle boost and then a clean-up (11 values each, at most 3 dB up) with editing locked, and reads the whole pedal back after each. It fails if a value is not what the template says, if anything else under `root\app` changed, if an ordinary edit or a value outside the block gets through, or if choosing the preset again does not bring everything back. It writes nothing unless that preset is loaded, never saves, and reloads the preset at the end; it switches to another preset and back on the way. If the link drops half way, choose the preset again on the pedal.
+
+It does not cover templates that also choose a capture or an IR, the other blocks, Bluetooth and Wi-Fi, a real MIDI controller, or how a recall sounds. After a pass, open the gate in `crates/core/src/policy.rs` and `app/src/lib/policy.ts` together, and record the date here.
+
 ## MIDI bridge (live writes from incoming CCs)
 **Status 2026-12-17:** MIDI is being tested on the real unit by the maintainer; record the results here when they are in.
 
