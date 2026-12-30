@@ -176,6 +176,46 @@ describe("recalling over MIDI", () => {
   });
 });
 
+describe("one press for several templates", () => {
+  const AMP = "root\\app\\amp", GAIN = `${AMP}\\gain`, MODEL = `${AMP}\\model`;
+  /** An amp template with another capture and gain, with the preset put back as stored. */
+  async function ampTemplate() {
+    const was = { model: String(val(MODEL)), gain: val(GAIN) };
+    const model = (store.tree!.get("root\\nam_amp")!.value as string[]).find((n) => n && n !== was.model)!;
+    await store.selectModel(MODEL, model);
+    store.setValue(GAIN, -3);
+    await vi.waitFor(() => expect(store.isPending(GAIN)).toBe(false));
+    const id = store.saveTemplate(AMP, "Lead")!.id;
+    while (store.canUndo) await store.undo();
+    expect([val(MODEL), val(GAIN)]).toEqual([was.model, was.gain]);
+    store.notice = "";
+    return { id, model };
+  }
+  it.each(["the editor", "Live mode"])("changes the amp's capture and another block together, in %s", async (where) => {
+    const delay = await template(), amp = await ampTemplate();
+    if (where === "Live mode") store.enterLive();
+    const narrow = vi.spyOn(api, "recallLiveEffect");
+    fire(effectTarget(amp.id, AMP)); // as the bridge reports them: both at once, in the order of the rules
+    fire(effectTarget(delay, DELAY));
+    await vi.waitFor(() => expect(val(MIX)).toBe(42));
+    await settle();
+    expect([val(MODEL), val(GAIN)]).toEqual([amp.model, -3]);
+    expect(store.dirty).toBe(false);
+    expect(store.canUndo).toBe(false);
+    expect(store.notice).toBe("");
+    expect(narrow.mock.calls.map((c) => c[0])).toEqual(where === "Live mode" ? [AMP, DELAY] : []);
+    if (where === "Live mode") store.exitLive();
+  });
+  it("still recalls the rest when one block is not in the preset, and says which", async () => {
+    const delay = await template();
+    fire(effectTarget(delay, DELAY2));
+    fire(effectTarget(delay, DELAY));
+    await vi.waitFor(() => expect(val(MIX)).toBe(42));
+    await settle();
+    expect(store.notice).toMatch(/Delay 2 is not in this preset's chain/);
+  });
+});
+
 describe("the rule's menu", () => {
   const options = () => Array.from((screen.getByTestId("bridge-target") as HTMLSelectElement).options).filter((o) => o.value.startsWith("effect:"));
   beforeEach(() => { (window as any).__TAURI_INTERNALS__ = {}; });
@@ -184,12 +224,30 @@ describe("the rule's menu", () => {
     const id = await template();
     store.bridgeRules = [{ channel: null, cc: 20, kind: "pitchbend", target: "", min: 0, max: 100 }];
     render(MidiBridge);
-    expect(options().map((o) => o.textContent)).toEqual(["Recall “Slapback” on Delay", "Recall “Slapback” on Delay 2"]);
+    expect(options().map((o) => o.textContent)).toEqual(["Recall “Slapback” on Delay", "Recall “Slapback” on Delay 2 (not in this preset)"]);
     await fireEvent.change(screen.getByTestId("bridge-target"), { target: { value: effectTarget(id, DELAY2) } });
     expect(store.bridgeRules[0]).toMatchObject({ target: effectTarget(id, DELAY2), kind: undefined });
     expect(screen.queryByLabelText("Minimum percent")).toBeNull();
     expect(Array.from((screen.getByTestId("bridge-kind") as HTMLSelectElement).options).map((o) => o.value)).toEqual(["cc", "note", "program"]);
     expect(screen.getByTestId("bridge-effect-note")).toBeTruthy();
+  });
+  it("adds a rule for the same press right after, and keeps learning the rule it was learning", async () => {
+    const id = await template();
+    const rule = { channel: 3, cc: 7, kind: "program" as const, target: effectTarget(id, DELAY), min: 0, max: 100, unit: "b" };
+    const last = { channel: null, cc: 1, target: MIX, min: 0, max: 100 };
+    store.bridgeRules = [rule, last];
+    store.bridgeLearn = 1;
+    render(MidiBridge);
+    expect(screen.getAllByTestId("bridge-same-press")).toHaveLength(1); // only on a rule that recalls a template
+    await fireEvent.click(screen.getByTestId("bridge-same-press"));
+    expect(store.bridgeRules).toHaveLength(3);
+    expect(store.bridgeRules[1]).toMatchObject({ channel: 3, cc: 7, kind: "program", target: "", unit: "b" });
+    expect(store.bridgeRules[2]).toMatchObject(last);
+    expect(store.bridgeLearn).toBe(2);
+    store.bridgeLearn = null;
+    expect((screen.getAllByTestId("bridge-kind")[1] as HTMLSelectElement).value).toBe("program");
+    await fireEvent.change(screen.getAllByTestId("bridge-target")[1], { target: { value: effectTarget(id, DELAY2) } });
+    expect(store.bridgeRules[1]).toMatchObject({ kind: "program", target: effectTarget(id, DELAY2) });
   });
   it("hides them without Development features, but still names a rule that has one", async () => {
     const id = await template();

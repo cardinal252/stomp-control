@@ -162,6 +162,129 @@ fn recall_each(
     Ok(())
 }
 
+const AMP: &str = "root\\app\\amp";
+const AMP_MODEL: &str = "root\\app\\amp\\model";
+type Recall = (String, Vec<(String, String)>, Vec<(String, Value)>);
+
+/// Two scenes, each an amp template that picks another capture (with quieter settings than a new preset has), then the
+/// EQ templates in the chain: what one press with several rules sends, in that order.
+fn scenes(s: &Session, eqs: &[String]) -> Result<[(&'static str, Vec<Recall>); 2], String> {
+    let stored = s.tree.get(AMP_MODEL).map(|n| n.value.clone());
+    let mut others = s
+        .tree
+        .strings("root\\nam_amp")
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|n| !n.is_empty() && Some(json!(n)) != stored);
+    let (Some(a), Some(b)) = (others.next(), others.next()) else {
+        return Err("two more amp captures are needed on the pedal; nothing was written".into());
+    };
+    let make = |i: usize, capture: String, gain: f64, lvl: f64, tone: f64| {
+        let v = |p: &str, x: f64| (format!("{AMP}\\{p}"), json!(x));
+        let amp = vec![
+            v("gain", gain),
+            v("lvl", lvl),
+            v("low", tone),
+            v("treble", -tone),
+        ];
+        let mut parts = vec![(AMP.to_string(), vec![(AMP_MODEL.to_string(), capture)], amp)];
+        for eq in eqs {
+            parts.push((eq.clone(), vec![], templates(eq)[i].1.clone()));
+        }
+        parts
+    };
+    Ok([
+        ("lead", make(0, a, -4.0, 30.0, -1.0)),
+        ("clean", make(1, b, -8.0, 25.0, 1.0)),
+    ])
+}
+
+/// Recall both scenes in turn with editing locked: every part must hold at once, and nothing outside the recalled
+/// blocks may change. A capture that brings other amp settings with it is printed, not failed.
+fn check_scenes(s: &mut Session, settle: Duration) -> Result<Vec<String>, String> {
+    let loaded = s.client.read_value("root\\app\\preset").map_err(err)?;
+    if loaded != json!(THROWAWAY) {
+        return Err(format!(
+            "load a preset named \"{THROWAWAY}\" first; nothing was written"
+        ));
+    }
+    let chain = stomp_core::chain::Chain::from_tree(&s.tree).map_err(err)?;
+    let has = |b: &str| chain.slots.iter().any(|x| x == b);
+    if !has(AMP)
+        || s.tree
+            .get(&format!("{AMP}\\type"))
+            .is_some_and(|n| n.value != json!("NAM"))
+    {
+        return Err("put an Amp of type NAM in the preset and save it; nothing was written".into());
+    }
+    let eqs: Vec<String> = ["root\\app\\eq", "root\\app\\eq2"]
+        .into_iter()
+        .filter(|b| has(b))
+        .map(String::from)
+        .collect();
+    let scenes = scenes(s, &eqs)?;
+    s.editing = false;
+    let mut wrong = Vec::new();
+    let outcome = recall_scenes(s, &scenes, settle, &mut wrong);
+    let back = reload(s, settle); // whatever happened above
+    outcome?;
+    back?;
+    Ok(wrong)
+}
+
+fn recall_scenes(
+    s: &mut Session,
+    scenes: &[(&str, Vec<Recall>)],
+    settle: Duration,
+    wrong: &mut Vec<String>,
+) -> Result<(), String> {
+    reload(s, settle)?;
+    let stored = s.client.browse("root").map_err(err)?;
+    for (name, parts) in scenes {
+        let t0 = std::time::Instant::now();
+        for (block, models, values) in parts {
+            let r = recall_in_block(s, block, models, values)?;
+            wrong.extend(r.error.map(|e| format!("{name}, {block}: {e}")));
+        }
+        eprintln!("{name}: {} blocks in {:?}", parts.len(), t0.elapsed());
+        std::thread::sleep(settle);
+        let held = s.client.browse("root").map_err(err)?;
+        let mut asked = Vec::new();
+        for (_, models, values) in parts {
+            let models = models.iter().map(|(p, m)| (p.clone(), json!(m)));
+            for (path, want) in models.chain(values.iter().cloned()) {
+                let got = held.get(&path).map(|n| n.value.clone()).unwrap_or_default();
+                if !same(&got, &want) {
+                    wrong.push(format!("{name}: {path} is {got}, not {want}"));
+                }
+                asked.push(path);
+            }
+        }
+        for p in differences(&stored, &held) {
+            if asked.contains(&p) {
+                continue;
+            }
+            if p.starts_with(&format!("{AMP}\\")) {
+                eprintln!("{name}: the capture also changed {p}");
+            } else {
+                wrong.push(format!("{name}: {p} changed too"));
+            }
+        }
+    }
+    let other = (AMP_MODEL.to_string(), "x".to_string());
+    if recall_in_block(s, "root\\app\\eq", &[other], &[]).is_ok() {
+        wrong.push("a capture outside the block was let through".into());
+    }
+    reload(s, settle)?;
+    let after = s.client.browse("root").map_err(err)?;
+    wrong.extend(
+        differences(&stored, &after)
+            .into_iter()
+            .map(|p| format!("{p} did not come back with the preset")),
+    );
+    Ok(())
+}
+
 fn simulated() -> Session {
     let (mut s, _) = open_session("sim", None).unwrap();
     s.client.store_preset(&mut s.tree, THROWAWAY, None).unwrap();
@@ -180,11 +303,48 @@ fn both_eq_templates_pass_the_check_on_the_simulator() {
 }
 
 #[test]
+fn scenes_with_an_amp_capture_pass_the_check_on_the_simulator() {
+    let mut s = simulated();
+    assert_eq!(
+        check_scenes(&mut s, Duration::ZERO).unwrap(),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        s.client.read_value("root\\app\\preset").unwrap(),
+        json!(THROWAWAY)
+    );
+}
+
+#[test]
+fn the_scenes_change_the_capture_and_every_value_from_one_to_the_other() {
+    let s = simulated();
+    let [(_, a), (_, b)] = scenes(&s, &["root\\app\\eq".to_string()]).unwrap();
+    assert_eq!(a.len(), 2);
+    for ((block, m1, v1), (_, m2, v2)) in a.iter().zip(&b) {
+        assert_eq!(m1.len(), usize::from(block == AMP));
+        for ((path, x), (_, y)) in m1.iter().zip(m2) {
+            assert_ne!(x, y);
+            s.tree.validate_model_select(path, x).unwrap();
+            s.tree.validate_model_select(path, y).unwrap();
+        }
+        for ((path, x), (_, y)) in v1.iter().zip(v2) {
+            assert!(!same(x, y), "{path}");
+            s.tree.validate_write(path, x).unwrap();
+            s.tree.validate_write(path, y).unwrap();
+        }
+    }
+}
+
+#[test]
 fn the_check_writes_nothing_on_any_other_preset() {
     let (mut s, _) = open_session("sim", None).unwrap();
     let before = s.client.browse("root").unwrap();
-    let e = check(&mut s, Duration::ZERO).unwrap_err();
-    assert!(e.contains(THROWAWAY) && e.contains("nothing was written"));
+    for e in [
+        check(&mut s, Duration::ZERO).unwrap_err(),
+        check_scenes(&mut s, Duration::ZERO).unwrap_err(),
+    ] {
+        assert!(e.contains(THROWAWAY) && e.contains("nothing was written"));
+    }
     let after = s.client.browse("root").unwrap();
     assert!(differences(&before, &after).is_empty());
 }
@@ -204,24 +364,38 @@ fn the_templates_fit_the_pedals_ranges_and_differ_in_every_value() {
     }
 }
 
+fn on_usb() -> Session {
+    let mut client: Client<Boxed> = Client::new(Box::new(
+        stomp_core::serial::SerialTransport::open_first().expect("no pedal on USB"),
+    ));
+    let tree = client.browse("root").unwrap();
+    Session {
+        client,
+        tree,
+        source: "usb".into(),
+        editing: false,
+        broken: false,
+    }
+}
+
 /// REAL PEDAL over USB (nothing else may be connected to it, and leave its controls alone while it runs). Load a
 /// throwaway preset named "ZZ Live test" with a Graphic EQ in it. Saves nothing.
 /// Run: `cargo test -- --ignored real_pedal_live_recall --nocapture`.
 #[test]
 #[ignore = "writes to a real pedal on USB"]
 fn real_pedal_live_recall_of_two_eq_templates_and_the_preset_comes_back() {
-    let mut client: Client<Boxed> = Client::new(Box::new(
-        stomp_core::serial::SerialTransport::open_first().expect("no pedal on USB"),
-    ));
-    let tree = client.browse("root").unwrap();
-    let mut s = Session {
-        client,
-        tree,
-        source: "usb".into(),
-        editing: false,
-        broken: false,
-    };
-    let wrong = check(&mut s, Duration::from_millis(500)).unwrap();
+    let wrong = check(&mut on_usb(), Duration::from_millis(500)).unwrap();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    eprintln!("PASSED");
+}
+
+/// REAL PEDAL over USB, the same preset with a NAM amp in it too: two scenes, each another amp capture with its settings
+/// and the EQ templates. A new capture can be louder, so turn the volume down. Saves nothing.
+/// Run: `cargo test -- --ignored real_pedal_live_scenes --nocapture`.
+#[test]
+#[ignore = "writes to a real pedal on USB"]
+fn real_pedal_live_scenes_with_an_amp_capture_and_the_preset_comes_back() {
+    let wrong = check_scenes(&mut on_usb(), Duration::from_millis(1500)).unwrap();
     assert!(wrong.is_empty(), "{wrong:#?}");
     eprintln!("PASSED");
 }

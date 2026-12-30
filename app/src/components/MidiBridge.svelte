@@ -2,6 +2,7 @@
   import { onMount, untrack } from "svelte";
   import { pedals, store } from "../lib/store.svelte";
   import { bluetoothMidiKind, bridgePorts, connectBluetoothMidi, disconnectBluetoothMidi, inTauri, knownBluetoothMidi, openBluetoothMidi, scanBluetoothMidi, type BluetoothMidi, type MidiController } from "../lib/api";
+  import { displayChain } from "../lib/chain";
   import { bridgeTargets, groupTargets, midiTargetGroup } from "../lib/midimap";
   import { TRANSFER_MAX_BYTES } from "../lib/transfer";
   import { t } from "../lib/i18n.svelte";
@@ -18,7 +19,11 @@
   // each have their own. With the switch off only a rule's own choice is listed, so the rule still reads right.
   const effectLabel = (unit: string | undefined, target: string) => {
     const a = parseEffectAction(target), tree = treeOf(unit), e = store.templates.find((x) => x.id === a?.id);
-    return a && e ? t("prefs.bridge.effect.recall", { name: e.template.name, block: tree?.get(a.block) ? midiTargetGroup(tree, a.block) : e.template.label }) : t("prefs.bridge.effect.missing");
+    if (!a || !e) return t("prefs.bridge.effect.missing");
+    const words = { name: e.template.name, block: tree?.get(a.block) ? midiTargetGroup(tree, a.block) : e.template.label };
+    // Still offered when the loaded preset lacks the block (a rule serves every preset), but it says so.
+    const chain = tree && displayChain(tree);
+    return t(chain && !chain.slots.includes(a.block) ? "prefs.bridge.effect.recallAway" : "prefs.bridge.effect.recall", words);
   };
   const effectsFor = (r: { unit?: string; target: string }) => {
     void store.rev;
@@ -92,6 +97,12 @@
   const set = (i: number, patch: Partial<(typeof store.bridgeRules)[number]>) => store.setBridgeRules(store.bridgeRules.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   // A new rule is for the pedal on screen.
   const add = () => store.setBridgeRules([...store.bridgeRules, { channel: null, cc: 1, target: "", min: 0, max: 100, ...(store.unit === DEFAULT_UNIT ? {} : { unit: store.unit }) }]);
+  /** Another rule on the same press, right after this one: rules on one press run in list order, so an amp and its EQs change together. */
+  function addToPress(i: number) {
+    const rules = store.bridgeRules;
+    if (store.bridgeLearn !== null && store.bridgeLearn > i) store.bridgeLearn++; // keeps pointing at the same rule
+    store.setBridgeRules([...rules.slice(0, i + 1), { ...rules[i], target: "", min: 0, max: 100, toggle: undefined }, ...rules.slice(i + 1)]);
+  }
   let fileInput = $state<HTMLInputElement>();
   let fileError = $state("");
   async function readRules(e: Event & { currentTarget: HTMLInputElement }) {
@@ -111,7 +122,7 @@
   // A rule points at a parameter or at a setlist action. Actions listen for a press (CC, note or program change);
   // parameters for a position (anything but a program change).
   type Rule = (typeof store.bridgeRules)[number];
-  const kindsFor = (r: Rule): readonly BridgeKind[] => (isActionTarget(r.target) ? actionKinds(r.target) : BRIDGE_KINDS.filter((k) => k !== "program"));
+  const kindsFor = (r: Rule): readonly BridgeKind[] => (isActionTarget(r.target) ? actionKinds(r.target) : BRIDGE_KINDS.filter((k) => k !== "program" || (!r.target && r.kind === "program")));
   function setTarget(i: number, r: Rule, value: string) {
     if (value === MODEL_AMP) { set(i, { target: value, toggle: undefined, kind: undefined, ...(r.kind && r.kind !== "cc" ? { cc: 1 } : {}) }); return; }
     if (parseViewAction(value) || parseEffectAction(value)) {
@@ -227,6 +238,9 @@
                 onchange={(e) => set(i, { toggle: e.currentTarget.checked || undefined })} />{t("prefs.bridge.toggle")}</label>
             {/if}
           {/if}
+          {#if effect && store.devMode}
+            <button type="button" data-testid="bridge-same-press" onclick={() => addToPress(i)}>{t("prefs.bridge.samePress")}</button>
+          {/if}
           <button type="button" aria-label={t("prefs.bridge.removeRule")} onclick={() => remove(i)}>✕</button>
         </div>
       {/each}
@@ -244,7 +258,8 @@
     <p class="note" data-testid="bridge-action-note">{t("prefs.bridge.actionNote")}</p>
     <p class="note" data-testid="bridge-view-note">{t("prefs.bridge.viewNote")}</p>
     <p class="note" data-testid="bridge-model-note">{t("prefs.bridge.modelNote")}</p>
-    {#if store.devMode}<p class="note" data-testid="bridge-effect-note">{t("prefs.bridge.effectNote")}</p>{/if}
+    {#if store.devMode}<p class="note" data-testid="bridge-effect-note">{t("prefs.bridge.effectNote")}</p>
+      <p class="note" data-testid="bridge-same-press-note">{t("prefs.bridge.samePressNote")}</p>{/if}
   {/if}
 </div>
 

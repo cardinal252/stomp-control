@@ -81,7 +81,7 @@ From earlier versions:
 - **Undo, redo and A/B**, and recalling or placing effect templates (recalling one writes ordinary effect values, which a pedal accepts).
 - **Backups**: the whole-pedal backup (**Back up whole pedal…**), its mute (the global volume goes to minimum and back while it runs) and the whole-setup bundle.
 - **Dual Amp controls** and the Global EQ band resets.
-- **Recalling effect templates from the MIDI bridge** (a development feature): automated tests only.
+- **Recalling effect templates from the MIDI bridge**, one or several on a press (a development feature): automated tests only.
 - **The MIDI bridge's** tuner rule, setlist and screen actions, and listening to two physical controllers at once.
 - **In-app updates**: none has been seen to install end to end yet.
 - **Connection diagnostics.**
