@@ -18,7 +18,7 @@ export interface FaceKnob {
   ends?: [string, string];
 }
 export interface Face {
-  kind: "amp" | "pedal" | "wah" | "geq" | "verb" | "chorus" | "phaser" | "delay" | "pitch" | "drive" | "flanger" | "studio" | "dyna" | "gate" | "detune" | "bend" | "pickup";
+  kind: "amp" | "pedal" | "wah" | "geq" | "verb" | "chorus" | "phaser" | "delay" | "pitch" | "drive" | "flanger" | "studio" | "dyna" | "gate" | "detune" | "bend" | "pickup" | "match";
   family?: AmpFamily;
   cat: Category;
   /** Printed on the enclosure. */
@@ -32,6 +32,8 @@ export interface Face {
   treadle?: string;
   /** Classic Pitch: the treadle bends the pitch only in Flex mode; otherwise it is drawn dimmed. */
   flex?: boolean;
+  /** VxAmp: the tone match loaded in the block, named on the screen (its menu stays below the plate). */
+  model?: string;
   /** Pickup Sim: the output pickup, on the big dial and in the display. */
   output?: string;
   /** Reverb and delay: the enum drawn as a rotary (reverb Mode, delay Subdivision).
@@ -91,6 +93,13 @@ export function faceFor(tree: Tree, shown: string, title: string): Face | null {
       face.dual = { power: `${shown}\\nam2`, model: tree.get(`${shown}\\nam2\\model`)?.path, pans };
     }
     return face;
+  }
+  if (key === "vxamp") {
+    // VxAmp plays a tone match, not an amp we could name a family for: its own head, with the match's name on a screen.
+    // Drawn with no match loaded too, as the knobs still work. Gain is a trim around 0 dB, so its middle is marked.
+    const knobs = pick([["gain", "GAIN"], ["bass", "BASS"], ["mid", "MIDDLE"], ["treble", "TREBLE"], ["sag", "SAG"], ["lvl", "VOLUME"]])
+      .map((k) => (k.legend === "GAIN" ? { ...k, marks: [{ value: 0, text: "0" }] } : k));
+    return knobs.length ? { kind: "match", cat, title, tag: "TONE MATCH", knobs, model: tree.get(`${shown}\\model`)?.path } : null;
   }
   if (key === "nam2") {
     // The second amp of the Dual Amp: same five controls, but the model is its own, so its own family.
@@ -210,6 +219,7 @@ export function faceFor(tree: Tree, shown: string, title: string): Face | null {
 }
 
 /** Every node path a faceplate draws, so the panel below does not list them twice.
+ *  Not the VxAmp's `model`: the screen only names it, the menu below picks it.
  *  Not the Pickup Sim's `output`: its dial has 18 unlabelled positions, so the menu stays too, to pick one by name. */
 export const facePaths = (f: Face): Set<string> =>
   new Set([

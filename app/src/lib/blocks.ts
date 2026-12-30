@@ -158,7 +158,7 @@ export function freeInstance(tree: Tree, entry: PickerEntry, placed: Iterable<st
   return blockPool(tree, entry.desc).find((p) => !inChain.has(p)) ?? null;
 }
 
-const stripVendor = (v: unknown) => String(v ?? "").replace(/^CR - /, "").replace(/^HP42 - /, "");
+export const stripVendor = (v: unknown) => String(v ?? "").replace(/^CR - /, "").replace(/^HP42 - /, "");
 const titleCase = (v: string) => v.charAt(0) + v.slice(1).toLowerCase();
 
 /** The one-line value under a chain tile's name, derived from the tree; blank when unknown. */
