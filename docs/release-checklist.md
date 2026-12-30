@@ -107,6 +107,9 @@ Back up the whole pedal first, use a throwaway preset, and note each result in [
 - [ ] Leave the tuner: the pedal is not left in tuner mode (check the pedal's screen), also after closing the window while it was open
 
 ## Live view
+- [ ] New in 1.0.11, seen over USB only: in Live's Stomp view, switch blocks on the pedal; Live follows within about a second, and the grid and Faces views agree afterwards. Repeat over Wi-Fi and Bluetooth
+- [ ] New in 1.0.11, unverified from the app: on 2.5.3, add a VxAmp from Add effect with a model loaded, save it in a ZZ preset, reselect the preset and check it held
+- [ ] New in 1.0.11, unverified from the app: Captures and IRs, Move here and Swap on two throwaway captures, by finger on an iPad and a phone; the list read back matches. Faces with the panel open: scrolling changes the panel to the block in the middle
 - [ ] Enter Live: editing locks; F1-F4 dials show amp Low, Mid, Treble, Gain and follow the pedal's knobs (about 5 Hz)
 - [ ] New in 1.0.4, unverified: **Stomp** shows a card per block, lit or dimmed as on the pedal, and follows a block switched on the pedal; a tap switches that block only; holding a card offers *Hide in this preset* and does not switch it. On an iPad, note how long the board takes to open
 - [ ] New in 1.0.4, unverified: **Choose** hides a block in this preset only; the choice is back after switching presets and after reconnecting, and choosing never switches a block on the pedal
