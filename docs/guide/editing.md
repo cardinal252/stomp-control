@@ -80,7 +80,7 @@ A block can run alongside the next one instead of after it: right-click it and c
 
 ![Parallel routing: Chorus and Overdrive in two lanes](../screenshots/parallel.png)
 
-**Faces view.** The Grid / Faces toggle above the chain swaps the tiles for each block's faceplate in a strip you scroll sideways, in signal order, at 75 % with zoom (50 % to 125 %; the current block stays in the middle). Parallel blocks stack in one column and scroll down. On a touch screen you can also pinch to zoom. On a phone the plates are pictures: slide a finger anywhere to move along the chain, tap a plate to open the block, and use the switch under it to turn it on or off.
+**Faces view.** The Grid / Faces toggle above the chain swaps the tiles for each block's faceplate in a strip you scroll sideways, in signal order, at 75 % with zoom (50 % to 125 %; the current block stays in the middle, and an open panel changes with it as you scroll). Parallel blocks stack in one column and scroll down. On a touch screen you can also pinch to zoom. On a phone the plates are pictures: slide a finger anywhere to move along the chain, tap a plate to open the block, and use the switch under it to turn it on or off.
 
 | Faces | Parallel in Faces |
 |---|---|

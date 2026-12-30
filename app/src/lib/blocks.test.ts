@@ -115,6 +115,23 @@ describe("Poly Pitch types (Virtual Capo / Dual Detune)", () => {
   });
 });
 
+describe("VxAmp (firmware 2.5.3)", () => {
+  const vx = "root\\app\\vxamp";
+  const with253 = () => new Tree([...(fx.nodes as any), { path: vx, meta: { type: "item", item_type: "block", desc: "VxAmp", value: "" } }, { path: `${vx}\\model`, meta: { type: "plist", desc: "Model", ref: "root\\vxamp_list", value: "Vx One" } }]);
+  const entry = PICKER.find((e) => e.label === "VxAmp")!;
+  it("can be added while it is not in the chain", () => {
+    expect(availability(with253(), [], entry)).toMatchObject({ n: 1, m: 1, enabled: true });
+    expect(freeInstance(with253(), entry, [])).toBe(vx);
+    expect(availability(with253(), [vx], entry)).toMatchObject({ n: 0, enabled: false });
+    expect(availability(tree(), [], entry).m).toBe(0);
+  });
+  it("is named, coloured and described as an amp", () => {
+    const t = with253();
+    expect([blockName(t, vx), blockSub(t, vx), blockCategory(vx)]).toEqual(["VxAmp", "Vx One", "amp"]);
+    expect(blockIcon("VxAmp")).toBeTruthy();
+  });
+});
+
 describe("tile one-line values", () => {
   it("derive from the tree and fall back to blank", () => {
     const t = tree();

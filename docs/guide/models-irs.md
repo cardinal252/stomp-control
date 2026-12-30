@@ -12,7 +12,7 @@ Open the **Library** (the books icon; on a phone, in the menu at the top right).
 
 The buttons above the lists choose **Amp captures**, **Drive captures** or **IRs**, each with how many slots the pedal has used. On firmware 2.5.3 the pedal's parametric amps, parametric drives and VxAmp models have buttons too: you can see and choose them, but the app has no files for them, and renaming, deleting or reordering in those lists has not been tried on a real pedal. The filter box searches both sides by name, and your files by tag and note as well.
 
-On a phone, **On the pedal** and **My library** are two tabs, and the "…" on a row opens its tools. Reordering needs a larger screen.
+On a phone, **On the pedal** and **My library** are two tabs, and the "…" on a row opens its tools.
 
 ### My library
 
@@ -30,7 +30,7 @@ IRs must be 48 kHz mono; the first 2048 samples are used, as VoidX does. Capture
 ### On the pedal
 
 - **Use** loads a capture or IR into the preset you are editing. When more than one block could take it, **Use in** chooses which. **In use** marks what the preset has loaded now; with the stereo IR on, that is both cab IRs.
-- With editing on, drag a row to reorder it, rename it (pencil) or delete it (bin, asks first).
+- With editing on, press **⇅** (Move) to reorder a row: every slot then offers *Move here*, which shifts those in between (into an empty slot nothing else shifts), and *Swap*, which exchanges the two. With a mouse you can also drag the row. Rename it (pencil) or delete it (bin, asks first).
 - The download button copies an amp or drive capture off the pedal into your library, in a folder called *From pedal*. IRs cannot be copied off.
 - On a PRO with firmware 2.5.3 or a Core (seen on 1.0.8), each capture or IR shows **Used by N presets** (hover for which), the delete question names those presets, and a warning above the list names any preset that uses a capture or IR no longer on the pedal; load that preset, choose another and save it to fix it. The pedal reports this when the app connects, so after you save, move, copy or delete a preset the counts are hidden until you reconnect. Older PRO firmware and the AMP Station do not report it.
 

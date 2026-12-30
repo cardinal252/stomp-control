@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import fx from "../public/tree.json";
 import App from "./App.svelte";
 import { models } from "./lib/models.svelte";
+import * as api from "./lib/api";
 import * as t3k from "./lib/tone3000";
 import { store } from "./lib/store.svelte";
 
@@ -122,6 +123,63 @@ describe("pedal rows", () => {
     await fireEvent.dragEnd(r[0]);
     expect(models.pedalDrag).toBeNull();
     expect(store.tree!.get("root\\nam_amp")!.value).toEqual(before);
+  });
+
+  it.each([["amp", "root\\nam_amp"], ["ir", "root\\ir_list"]] as const)("Move reorders the %s list without dragging: Move here shifts, Swap exchanges, an empty slot shifts nothing", async (kind, path) => {
+    store.setEditing(true);
+    await open(kind);
+    const list = () => [...(store.tree!.get(path)!.value as string[])];
+    const pickUp = async (n: string) => fireEvent.click(within(rows().find((r) => within(r).queryByText(n))!).getByTestId("mm-pedal-move"));
+    const slot = (k: number) => within(within(screen.getByTestId("mm-pedal-list")).getAllByRole("listitem")[k]);
+    const settled = () => waitFor(() => expect(models.pedalBusy).toBe(false));
+    const a = list();
+    expect(a.slice(0, 3).every(Boolean)).toBe(true);
+    // Cancel changes nothing
+    await pickUp(a[0]);
+    expect(screen.getByTestId("mm-moving").textContent).toContain(a[0]);
+    expect(slot(0).queryByTestId("mm-move-here")).toBeNull(); // not onto itself
+    await fireEvent.click(screen.getByTestId("mm-pedal-move-cancel"));
+    expect(list()).toEqual(a);
+    await pickUp(a[0]);
+    await fireEvent.click(slot(2).getByTestId("mm-move-here"));
+    await waitFor(() => expect(list()).toEqual([a[1], a[2], a[0], ...a.slice(3)]));
+    await settled();
+    await pickUp(a[0]);
+    await fireEvent.click(slot(0).getByTestId("mm-swap"));
+    await waitFor(() => expect(list()).toEqual([a[0], a[2], a[1], ...a.slice(3)]));
+    await settled();
+    const b = list(), free = b.indexOf("");
+    expect(free).toBeGreaterThan(0);
+    await pickUp(b[0]);
+    expect(slot(free).queryByTestId("mm-swap")).toBeNull();
+    await fireEvent.click(slot(free).getByTestId("mm-move-here"));
+    const want = [...b]; want[0] = ""; want[free] = b[0];
+    await waitFor(() => expect(list()).toEqual(want));
+  });
+
+  it("Move works in the drive list too", async () => {
+    store.setEditing(true);
+    await open("drive");
+    const list = () => [...(store.tree!.get("root\\nam_drive")!.value as string[])];
+    const a = list(), from = a.findIndex(Boolean), to = a.findIndex((n, k) => !!n && k > from);
+    await fireEvent.click(within(rows()[0]).getByTestId("mm-pedal-move"));
+    await fireEvent.click(within(within(screen.getByTestId("mm-pedal-list")).getAllByRole("listitem")[to]).getByTestId("mm-swap"));
+    const want = [...a]; [want[from], want[to]] = [want[to], want[from]];
+    await waitFor(() => expect(list()).toEqual(want));
+  });
+
+  it("a swap whose second move fails shows what the pedal has now, and says why", async () => {
+    store.setEditing(true);
+    await open("amp");
+    const list = () => [...(store.tree!.get("root\\nam_amp")!.value as string[])];
+    const a = list();
+    const real = api.moveModel;
+    let n = 0;
+    const spy = vi.spyOn(api, "moveModel").mockImplementation((...x) => (++n === 2 ? Promise.reject(new Error("lost it")) : real(...x)));
+    await models.swapOnPedal("root\\nam_amp", 2, 0);
+    spy.mockRestore();
+    expect(models.error).toBe("lost it");
+    expect(list()).toEqual([a[1], a[2], a[0], ...a.slice(3)]);
   });
 
   it("a rename can be cancelled with Escape and with Cancel", async () => {

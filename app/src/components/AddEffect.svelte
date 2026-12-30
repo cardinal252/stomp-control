@@ -17,10 +17,11 @@
 
   let query = $state("");
   let chip = $state("All");
+  // An effect this pedal has none of (VxAmp before firmware 2.5.3) is left out: "all in use" would be wrong.
   const sections = $derived.by(() => {
     const q = query.trim().toLowerCase();
     return PICKER_GROUPS.filter((g) => chip === "All" || g.id === chip)
-      .map((g) => ({ ...g, items: g.labels.filter((l) => !q || l.toLowerCase().includes(q)).map((l) => avail.get(l)!).filter(Boolean) }))
+      .map((g) => ({ ...g, items: g.labels.filter((l) => !q || l.toLowerCase().includes(q)).map((l) => avail.get(l)!).filter((x) => x && x.av?.m !== 0) }))
       .filter((g) => g.items.length);
   });
   const cols = $derived(viewport.narrow ? 2 : 4);

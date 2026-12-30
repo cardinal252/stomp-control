@@ -518,6 +518,21 @@ class ModelManager {
   async moveOnPedal(list: string, from: number, to: number) {
     await this.#pedalOp(() => store.editModel(list, () => api.moveModel(list, from, to), t("library.mm.movedNotice")));
   }
+  /** Exchange two slots of a pedal list (one may be empty): two moves, as for presets. */
+  async swapOnPedal(list: string, a: number, b: number) {
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    if (lo === hi) return;
+    await this.#pedalOp(async () => {
+      let half: string | null = null;
+      const err = await store.editModel(list, async () => {
+        const first = await api.moveModel(list, lo, hi);
+        if (hi - lo === 1) return first;
+        // If only the second move fails, keep what the first one did, so the list shown is the pedal's.
+        try { return [...first, ...(await api.moveModel(list, hi - 1, lo))]; } catch (e) { half = e instanceof Error ? e.message : String(e); return first; }
+      }, t("library.mm.movedNotice"));
+      return err ?? half;
+    });
+  }
   /** Copy a NAM model off the pedal into the library (folder "From pedal"), then show the library again. */
   async copyFromPedal(list: string, slot: number, name: string) {
     this.importNote = "";

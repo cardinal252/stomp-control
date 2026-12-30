@@ -255,6 +255,26 @@ describe("Library > Presets", () => {
   });
 });
 
+describe("adding a VxAmp", () => {
+  const vx = "root\\app\\vxamp";
+  it("is offered by a pedal that has the block, and goes into the chain; an older pedal does not list it", async () => {
+    const open = async () => { await fireEvent.click((await screen.findAllByTestId("wire-add"))[0]); await screen.findByTestId("picker-search"); return screen.getAllByTestId("picker-item").find((e) => e.textContent?.includes("VxAmp")); };
+    store.setEditing(true);
+    render(App);
+    expect(await open()).toBeUndefined();
+    await fireEvent.click(screen.getByTestId("picker-close"));
+    const extra = [{ path: vx, meta: { type: "item", item_type: "block", desc: "VxAmp", value: "" } }, { path: `${vx}\\on_off`, meta: { type: "enum", desc: "Enable", options: ["ON", "OFF"], value: "OFF" } }];
+    const pedal = Array.isArray(fx) ? [...fx, ...extra] : { ...(fx as object), nodes: [...(fx as { nodes: unknown[] }).nodes, ...extra] };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(pedal))));
+    await store.disconnect();
+    await store.connect("sim");
+    store.setEditing(true);
+    await fireEvent.click((await open())!);
+    await waitFor(() => expect(JSON.stringify(store.tree!.get("root\\app\\router")!.value)).toContain("vxamp"));
+    expect(store.selected).toBe(vx);
+  });
+});
+
 describe("the lists firmware 2.5.3 added", () => {
   const LISTS = [[PNAM_AMP_LIST, "Parametric Amps", "P Amp"], [PNAM_DRIVE_LIST, "Parametric Drives", "P Drive"], [VXAMP_LIST, "VxAmp", "Vx One"]];
   /** Connect again to a pedal that has the lists. */
