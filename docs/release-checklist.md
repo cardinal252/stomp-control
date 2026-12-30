@@ -46,6 +46,7 @@ and the factory reset stay hidden: if those two show with Development features o
 - [ ] Click an empty preset row (or right-click it, Create a preset here…): it asks for a name first, starts a blank preset, and the new preset has only the fixed amp, delay and reverb
 - [ ] Right-click a preset, Save as...: it lands in the first empty slot and becomes active; the original is unchanged
 - [ ] Drag a preset to a new place and onto an empty slot; the list read back from the pedal matches
+- [ ] New in 1.0.10, untried on a pedal: Library > Presets > Select, tick two ZZ presets and delete them together; only those two slots are empty, and with the loaded one among them the next preset loads
 - [ ] Change a parameter on a ZZ preset and Save; select another preset and back: the change is kept
 - [ ] New in 1.0.7, unverified from the app: rename a ZZ preset while it is loaded and again while another is; only its name changes, a save afterwards makes no second preset, and a setlist song that used it follows. Repeat over Wi-Fi and Bluetooth
 - [ ] New in 1.0.7, unverified from the app: change a ZZ preset's LED colour under the preset list and in Library > Presets; the footswitch LED matches, and after Save, another preset and back the colour is kept
