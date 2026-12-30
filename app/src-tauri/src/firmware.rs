@@ -276,6 +276,7 @@ mod tests {
             tree,
             source: source.into(),
             editing: false,
+            live: false,
             broken: false,
         }
     }

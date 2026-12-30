@@ -573,7 +573,7 @@ export class AppStore {
     view: () => this.view, setView: (v) => { this.view = v; },
     connected: () => this.status === "connected",
     tree: () => this.tree,
-    editing: () => this.editing, setEditing: (on) => this.setEditing(on),
+    editing: () => this.editing, setEditing: (on, live) => this.setEditing(on, live),
     writing: () => this.busy,
     tryLock: () => { if (this.#busy) return false; this.#busy = true; return true; },
     unlock: () => { this.#busy = false; },
@@ -750,12 +750,13 @@ export class AppStore {
     saveSidebar(this.name, this.sidebarOpen);
   }
 
-  setEditing(on: boolean) {
+  /** `live`: locked because Live mode opened, which does not stop the MIDI bridge as the padlock does. */
+  setEditing(on: boolean, live = false) {
     // Turning editing off leaves queued writes to finish; their final values are still sent.
     this.editing = on && this.status === "connected";
     if (this.status !== "connected") return;
     // The backend keeps its own lock; writes wait for it to be in step with the UI.
-    this.#lock = this.#api.setEditing(this.editing).catch((e) => {
+    this.#lock = this.#api.setEditing(this.editing, live).catch((e) => {
       this.editing = false;
       this.writeError = e instanceof Error ? e.message : String(e);
     });

@@ -3,18 +3,18 @@
 //!
 //! Preset safety: a bridged change is a live change of the working preset, exactly like a slider. Nothing here saves,
 //! nothing is re-applied after a preset change (a value is written only when a CC arrives), and pending values are
-//! dropped when the app switches preset. Writes go through `write_in`, so the hardware write policy and the editing
-//! lock apply as for any other write.
+//! dropped when the app switches preset. Writes go through `write_bridge_in`, so the hardware write policy and the
+//! editing lock apply as for any other write, except that the lock Live mode puts on does not stop them.
 //!
 //! Buffering: incoming CCs only queue the latest value per parameter; the worker flushes the queue every
-//! `FLUSH_EVERY` and sends everything that changed in one message where the connection allows it (`write_many_in`).
+//! `FLUSH_EVERY` and sends everything that changed in one message where the connection allows it (`write_bridge_in`).
 //!
 //! Several controllers: every port feeds the same queue and rules are matched on channel and CC only, so controllers
 //! are told apart by their MIDI channel (a merged or chained port works the same way). Two controllers on the same
 //! channel and CC cannot be separated, and a message does not say which port it came from.
 
 use crate::session::Session;
-use crate::{valid_unit, write_many_in, AppState, Units, ValueChange, DEFAULT_UNIT};
+use crate::{valid_unit, write_bridge_in, AppState, Units, ValueChange, DEFAULT_UNIT};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -205,7 +205,7 @@ impl BridgeTarget for Locked<'_> {
     }
 
     fn write(&mut self, batch: &[(String, Value)]) -> Vec<Result<ValueChange, String>> {
-        write_many_in(self.0.as_mut(), batch)
+        write_bridge_in(self.0.as_mut(), batch)
     }
 }
 
@@ -807,7 +807,7 @@ pub async fn bridge_stop<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Session;
+    use crate::{write_many_in, Session};
     use serde_json::{json, Value};
     use stomp_core::{Client, SimDevice};
 
@@ -821,6 +821,7 @@ mod tests {
             tree,
             source: "sim".into(),
             editing,
+            live: false,
             broken: false,
         })))
     }
@@ -910,6 +911,71 @@ mod tests {
     }
 
     #[test]
+    fn live_mode_locks_the_screen_but_not_the_bridge() {
+        const GATE: &str = "root\\app\\gate\\on_off";
+        const FDBK: &str = "root\\app\\delay\\fdbk";
+        let (shared, st) = (Shared::default(), state(true));
+        let lock =
+            |on, live| crate::set_editing_in(st.0.lock().unwrap().as_mut(), on, live).unwrap();
+        let errors = |out: &[Out]| out.iter().any(|o| matches!(o, Out::Error(_)));
+        let toggle = BridgeRule {
+            toggle: true,
+            ..rule(41, GATE, 0.0, 100.0)
+        };
+        shared.set_rules(vec![toggle, rule(40, FDBK, 0.0, 100.0)]);
+        lock(false, true);
+        // a footswitch flips the block each time it is pressed, one write at a time
+        let mut was = value(&st, GATE);
+        for _ in 0..2 {
+            shared.on_message(&[0xB0, 41, 127]);
+            assert!(!errors(&run(&shared, &st)));
+            shared.on_message(&[0xB0, 41, 0]);
+            run(&shared, &st);
+            assert_ne!(value(&st, GATE), was);
+            was = value(&st, GATE);
+        }
+        // and several at once, in one frame
+        shared.on_message(&[0xB0, 41, 127]);
+        shared.on_message(&[0xB0, 40, 127]);
+        assert!(!errors(&run(&shared, &st)));
+        assert_ne!(value(&st, GATE), was);
+        assert_eq!(value(&st, FDBK).as_f64(), Some(100.0));
+        // everything else is still locked
+        let item = [(FDBK.to_string(), json!(1.0))];
+        assert!(write_many_in(st.0.lock().unwrap().as_mut(), &item)[0].is_err());
+        // the padlock closed in the editor stops the bridge as before
+        lock(false, false);
+        shared.on_message(&[0xB0, 40, 0]);
+        assert!(errors(&run(&shared, &st)));
+        assert_eq!(value(&st, FDBK).as_f64(), Some(100.0));
+    }
+
+    /// A pedal that answers every request with the same reply.
+    struct Canned(&'static str);
+    impl stomp_core::Transport for Canned {
+        fn request(&mut self, _: &[String]) -> stomp_core::Result<String> {
+            Ok(self.0.into())
+        }
+    }
+
+    #[test]
+    fn a_block_switched_on_the_pedal_during_a_bridge_write_still_reaches_the_screen() {
+        let (shared, st) = (Shared::default(), state(true));
+        st.0.lock().unwrap().as_mut().unwrap().client = Client::new(Box::new(Canned(
+            "root\\app\\delay\\fdbk:{\"value\":100.0}\r\nroot\\app\\gate\\on_off:{\"value\":\"ON\"}",
+        )));
+        shared.set_rules(vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)]);
+        shared.on_message(&[0xB0, 40, 127]);
+        let out = run(&shared, &st);
+        let Some(Out::Changes(c)) = out.iter().find(|o| matches!(o, Out::Changes(_))) else {
+            panic!("no changes")
+        };
+        assert!(c
+            .iter()
+            .any(|c| c.path == "root\\app\\gate\\on_off" && c.value == json!("ON")));
+    }
+
+    #[test]
     fn switching_preset_drops_waiting_values_and_changed_rules_start_clean() {
         let (shared, st) = (Shared::default(), state(true));
         shared.set_rules(vec![rule(40, "root\\app\\delay\\fdbk", 0.0, 100.0)]);
@@ -970,6 +1036,7 @@ mod tests {
             tree,
             source: source.into(),
             editing: true,
+            live: false,
             broken: false,
         })));
         (st, n)

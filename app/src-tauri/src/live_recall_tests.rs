@@ -374,6 +374,7 @@ fn on_usb() -> Session {
         tree,
         source: "usb".into(),
         editing: false,
+        live: false,
         broken: false,
     }
 }

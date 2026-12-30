@@ -23,7 +23,7 @@ export interface TunerLiveHost {
   connected(): boolean;
   tree(): Tree | null;
   editing(): boolean;
-  setEditing(on: boolean): void;
+  setEditing(on: boolean, live?: boolean): void;
   /** A preset switch or chain write is in flight. */
   writing(): boolean;
   /** The one-at-a-time lock shared with the main poll, so two reads never overlap. */
@@ -82,11 +82,12 @@ export class TunerLive {
     if (this.#host.tree()?.get(TUNER_ON)?.value === "ON") this.#host.setValue(TUNER_ON, "OFF");
   }
 
-  /** Live mode: performance screen. Editing is locked while it is open and restored on leaving. */
+  /** Live mode: performance screen. Editing is locked while it is open (the MIDI bridge still
+   *  writes) and restored on leaving. */
   enterLive() {
     if (this.#host.view() === "live" || !this.#host.connected()) return;
     this.#editingBeforeLive = this.#host.editing();
-    this.#host.setEditing(false);
+    this.#host.setEditing(false, true);
     this.#host.setView("live");
     this.#startLive();
   }

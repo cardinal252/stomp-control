@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import fx from "../../public/tree.json";
 import { store } from "../lib/store.svelte";
+import * as api from "../lib/api";
 import { currentPreset, presetList } from "../lib/model";
 import { getPref } from "../lib/prefs";
 import LiveView from "./LiveView.svelte";
@@ -199,6 +200,19 @@ describe("Live wake lock", () => {
     const r = render(LiveView);
     await waitFor(() => expect(request).toHaveBeenCalled());
     expect(() => r.unmount()).not.toThrow();
+  });
+});
+
+describe("Live and the MIDI bridge", () => {
+  it("tells the backend the lock is Live's, so the bridge keeps writing, and leaving gives the padlock back", () => {
+    const set = vi.spyOn(api, "setEditing").mockResolvedValue();
+    store.enterLive();
+    expect(set).toHaveBeenLastCalledWith(false, true);
+    // Controls, Stomp and Notes are all Live: moving between them leaves the lock alone
+    store.setLiveStomp(true); store.liveNotes = true; store.liveNotes = false; store.setLiveStomp(false);
+    expect(set).toHaveBeenCalledTimes(1);
+    store.exitLive();
+    expect(set).toHaveBeenLastCalledWith(false, false);
   });
 });
 

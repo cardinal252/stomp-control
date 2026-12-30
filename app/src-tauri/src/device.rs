@@ -681,10 +681,22 @@ pub(crate) fn write_in_changes(
     path: &str,
     value: &Value,
 ) -> Result<Vec<ValueChange>, String> {
+    write_one(session, path, value, require_editing)
+}
+
+/// The editing lock a write has to pass: [`require_editing`], or [`require_editing_or_live`] for the MIDI bridge.
+type Lock = fn(&Session) -> Result<(), String>;
+
+fn write_one(
+    session: Option<&mut Session>,
+    path: &str,
+    value: &Value,
+    lock: Lock,
+) -> Result<Vec<ValueChange>, String> {
     let s = session.ok_or("not connected")?;
     hardware_write_allowed(&s.source, WriteKind::Value, path)?;
     if path != TUNER_ON && path != TUNER_REF {
-        require_editing(s)?;
+        lock(s)?;
     }
     let changes = s
         .client
@@ -824,11 +836,24 @@ pub(crate) fn recall_in_block(
 /// validation as [`write_in`]; the ones that pass are sent in a single frame when the connection may do that
 /// (`WriteKind::ValueBatch`, allowed on every connection since 2026-12-07), else one at a time. A link failure fails every item that was
 /// in flight and marks the link broken, as `write_in` does.
+#[cfg(test)]
 pub(crate) fn write_many_in(
     session: Option<&mut Session>,
     items: &[(String, Value)],
 ) -> Vec<Result<ValueChange, String>> {
     write_many_in_changes(session, items).0
+}
+
+/// The MIDI bridge's writes: like [`write_many_in_changes`], but Live mode's lock does not stop them. The other changes
+/// the pedal reported follow the items' own results: the pedal reports each once, so a block switched on the pedal
+/// would otherwise never reach the screen.
+pub(crate) fn write_bridge_in(
+    session: Option<&mut Session>,
+    items: &[(String, Value)],
+) -> Vec<Result<ValueChange, String>> {
+    let (mut results, extra) = write_many(session, items, require_editing_or_live);
+    results.extend(extra.into_iter().map(Ok));
+    results
 }
 
 /// Like [`write_many_in`], but also returns any OTHER `root\app` changes the pedal attached to the
@@ -837,6 +862,14 @@ pub(crate) fn write_many_in(
 pub(crate) fn write_many_in_changes(
     session: Option<&mut Session>,
     items: &[(String, Value)],
+) -> (Vec<Result<ValueChange, String>>, Vec<ValueChange>) {
+    write_many(session, items, require_editing)
+}
+
+fn write_many(
+    session: Option<&mut Session>,
+    items: &[(String, Value)],
+    lock: Lock,
 ) -> (Vec<Result<ValueChange, String>>, Vec<ValueChange>) {
     let Some(s) = session else {
         return (
@@ -851,7 +884,7 @@ pub(crate) fn write_many_in_changes(
         let results = items
             .iter()
             .map(|(p, v)| {
-                write_in_changes(Some(&mut *s), p, v).map(|mut cs| {
+                write_one(Some(&mut *s), p, v, lock).map(|mut cs| {
                     let primary = cs.remove(0);
                     extra.append(&mut cs);
                     primary
@@ -866,7 +899,7 @@ pub(crate) fn write_many_in_changes(
     for (i, (path, _)) in items.iter().enumerate() {
         let allowed = hardware_write_allowed(&s.source, WriteKind::Value, path).and_then(|()| {
             if path != TUNER_ON && path != TUNER_REF {
-                require_editing(s)
+                lock(s)
             } else {
                 Ok(())
             }
