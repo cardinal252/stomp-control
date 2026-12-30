@@ -569,6 +569,7 @@
     .slots.table .dots, .files .dots { min-width: 44px; min-height: 44px; padding: 0; background: transparent; }
     .dots[aria-expanded="true"] { background: var(--fill); }
     .slots.table .rowtools, .slots.table .ask { order: 1; flex: 1 0 100%; margin: 0; }
+    .slots.table .rowtools { flex-wrap: wrap; } /* four labelled tools do not fit on one line in every language */
     .rowtools button { flex: 1; height: 44px; }
     .slots.table .ask ~ [data-testid^="mm-pedal-delete"] { order: 2; flex: 1; }
     .slots.table li.renaming .renamein { flex: 1 0 calc(100% - 40px); }
