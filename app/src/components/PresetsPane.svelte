@@ -17,16 +17,17 @@
   const renameBlock = $derived(hardwareBlock(store.source, "presetRename") ?? need);
   const moveBlock = $derived(hardwareBlock(store.source, "presetMove") ?? need);
   let colouring = $state(false);
-  // Ticking presets to export or delete them together; "Select all" takes what the search shows.
+  // Ticking presets to export or delete them together; "Select all" takes what the search shows. Kept by name, not by
+  // slot: a preset moved meanwhile (in the preset list, or on the pedal) keeps its own tick.
   let picking = $state(false);
-  let chosen = $state<number[]>([]);
-  const picked = $derived(stored.filter((p) => chosen.includes(p.index)));
-  const allPicked = $derived(shown.length > 0 && shown.every((p) => chosen.includes(p.index)));
+  let chosen = $state<string[]>([]);
+  const picked = $derived(stored.filter((p) => chosen.includes(p.name)));
+  const allPicked = $derived(shown.length > 0 && shown.every((p) => chosen.includes(p.name)));
   function endPick() { picking = false; chosen = []; }
-  const toggle = (i: number) => { chosen = chosen.includes(i) ? chosen.filter((c) => c !== i) : [...chosen, i]; };
+  const toggle = (name: string) => { chosen = chosen.includes(name) ? chosen.filter((c) => c !== name) : [...chosen, name]; };
   function toggleAll() {
-    const ids = shown.map((p) => p.index);
-    chosen = allPicked ? chosen.filter((c) => !ids.includes(c)) : [...new Set([...chosen, ...ids])];
+    const names = shown.map((p) => p.name);
+    chosen = allPicked ? chosen.filter((c) => !names.includes(c)) : [...new Set([...chosen, ...names])];
   }
   async function exportPicked() { if (await store.exportPresets(picked.map((p) => p.name))) endPick(); }
   // Moving one: the list shows every slot, empty ones too, and each offers to take it (a finger cannot drag here).
@@ -66,7 +67,7 @@
     <li class:on aria-current={on ? "true" : undefined} data-testid="pr-item">
       <span class="no">{presetLabel(p.index, store.footswitches)}</span>
       {#if picking}
-        <label class="nm"><input type="checkbox" checked={chosen.includes(p.index)} aria-label={t("chrome.presets.selectNamed", { name: p.name })} data-testid="pr-check" onchange={() => toggle(p.index)} />{p.name}</label>
+        <label class="nm"><input type="checkbox" checked={chosen.includes(p.name)} aria-label={t("chrome.presets.selectNamed", { name: p.name })} data-testid="pr-check" onchange={() => toggle(p.name)} />{p.name}</label>
       {:else if from >= 0}
         <span class="nm" class:muted={!p.name}>{p.name || t("chrome.presets.empty")}</span>
         {#if p.index !== from}<span class="acts">

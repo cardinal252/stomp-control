@@ -138,6 +138,24 @@ describe("Library > Presets", () => {
     expect(screen.getByTestId("pr-picked").textContent).toContain("0");
   });
 
+  it("a tick stays with its preset when the presets are moved meanwhile", async () => {
+    render(App);
+    librarySheet.show("presets");
+    await screen.findByTestId("pr-items");
+    const home = active();
+    const [a, b] = slots().filter((n) => n && n !== home);
+    const ticked = (n: string) => (within(row(n)).getByTestId("pr-check") as HTMLInputElement).checked;
+    await fireEvent.click(screen.getByTestId("pr-select"));
+    await fireEvent.click(within(row(a)).getByTestId("pr-check"));
+    await store.swapPreset(slots().indexOf(a), slots().indexOf(b));
+    await waitFor(() => expect(ticked(a)).toBe(true));
+    expect(ticked(b)).toBe(false);
+    await fireEvent.click(screen.getByTestId("pr-delete-picked"));
+    await fireEvent.click(screen.getByTestId("delete-confirm"));
+    await waitFor(() => expect(slots()).not.toContain(a));
+    expect(slots()).toContain(b);
+  });
+
   it("Select all takes what the search shows; deleting everything keeps the loaded preset", async () => {
     render(App);
     librarySheet.show("presets");
