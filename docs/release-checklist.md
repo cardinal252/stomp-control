@@ -94,7 +94,7 @@ Back up the whole pedal first, use a throwaway preset, and note each result in [
 - [ ] PRO on 2.5.3, Captures and IRs > On the pedal: "Used by N presets" matches the presets that use a capture (load two of them to check), the delete question names them (answer Keep), and the missing-capture warning lists presets whose capture is not in the list
 - [ ] PRO on 2.5.3: the amp, drive and Dual Amp show one model picker; switching Type to Parametric NAM shows the other (empty without a Parametric NAM model), and back
 - [ ] Connect screen over Bluetooth: the signal wording changes when you move the pedal away
-- [ ] Settings > MIDI > MIDI bridge > **Bluetooth MIDI…** with a Bluetooth MIDI controller: on iPad, Apple's screen opens, the controller connects, Done closes it and the controller is listed as an input that moves a parameter after Start; on macOS, Audio MIDI Setup opens and the controller is listed when you come back; on Android, it is found and connected from the app's own list, moves a parameter while the pedal is also on Bluetooth, and comes back by itself after being switched off and on, and after the app was closed and opened; after Forget it stays away
+- [ ] Settings > MIDI > MIDI bridge > **Bluetooth MIDI…** with a Bluetooth MIDI controller: on iPad, Apple's screen opens, the controller connects, Done closes it and the controller is listed as an input that moves a parameter after Start; on macOS, Audio MIDI Setup opens and the controller is listed when you come back; on Android, it is found and connected from the app's own list, moves a parameter while the pedal is also on Bluetooth, and comes back by itself after being switched off and on, and after the app was closed and opened; after Forget it stays away; on Windows, the Bluetooth settings open, a paired controller is listed and moves a parameter, and USB controllers still work, also after unplugging and plugging back in while the bridge runs (new MIDI backend, never run)
 - [ ] MIDI bridge setlist actions with a real controller and a pedal: make a setlist, add rules for next, previous, song N and setlist N (a CC press, a note and a program change), press Start, and check each press chooses the right song's preset once (a release does nothing); with no setlist active a press shows a notice and changes nothing
 - [ ] Settings > About > Pedal firmware: Check firmware reports the right state for the installed version; the app installs nothing
 
@@ -123,6 +123,7 @@ Back up the whole pedal first, use a throwaway preset, and note each result in [
 - [ ] Connect via Bluetooth, change a parameter, select a preset, open the tuner
 
 ## Android (a real phone; never tried)
+- [ ] Library > TONE3000: Continue opens tone3000.com in a tab, signing in returns to the app, Browse picks a tone and it downloads (`stompcontrol://callback` must be registered with TONE3000)
 - [ ] New in 1.0.7: press *Also look over Bluetooth*: the app asks for the permission, finds the pedal and connects. Refuse it once, and switch Bluetooth off once: the start screen says what to do. The rest is in [android.md](android.md)
 
 ## Other units (only if one is at hand; none is owned by the developer)

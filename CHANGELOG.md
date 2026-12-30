@@ -4,6 +4,8 @@
 
 ### Added
 - **MIDI bridge on Android** ([Android](docs/android.md#midi-bridge)): USB MIDI controllers are listed in Settings > MIDI > MIDI bridge and work as on the other systems, also after unplugging and plugging back in. **Bluetooth MIDI…** there finds Bluetooth MIDI controllers and connects them. A controller connected once reconnects by itself while the app is open, until you press Disconnect or Forget.
+- **TONE3000 on Android:** sign in, browse and download as on the other systems; TONE3000 opens in a browser tab over the app.
+- **Bluetooth MIDI controllers on Windows:** a controller paired in Windows' Bluetooth settings is now listed in the MIDI bridge, and **Bluetooth MIDI…** opens those settings. The app now uses Windows' newer MIDI system, so inputs may have other names than before: check which are ticked. Not yet tried on Windows.
 - **Library > Presets: Select** ([guide](docs/guide/presets-library.md)): tick some presets, or **Select all**, then export or delete them together. A pedal needs one preset, so deleting all of them keeps the loaded one.
 - **Library > Presets: Move** (the ⇅ button) puts a preset in another slot without dragging, which a finger cannot do there: into an empty slot, between two others, or swapped with one.
 - **Library > Snapshots: Delete all…** empties the list, after a question.

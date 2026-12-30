@@ -168,6 +168,7 @@ export const frPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.bluetooth": "MIDI Bluetooth…",
   "prefs.bridge.bluetoothPicker": "Connectez les contrôleurs MIDI Bluetooth ici avec MIDI Bluetooth…, pas dans Réglages › Bluetooth. Un contrôleur déjà connecté dans une autre app apparaît aussi. Un contrôleur connecté pendant que le pont tourne est pris en compte en quelques secondes.",
   "prefs.bridge.bluetoothSystem": "Dans Configuration audio et MIDI, choisissez Fenêtre › Afficher le studio MIDI, puis Bluetooth, et connectez votre contrôleur. Il apparaît ici à votre retour.",
+  "prefs.bridge.bluetoothSettings": "Dans les paramètres Bluetooth de Windows, choisis Ajouter un appareil › Bluetooth et associe ton contrôleur. Il apparaît ici à ton retour.",
   "prefs.bridge.bluetoothList": "Allume le contrôleur et appuie ici sur MIDI Bluetooth…, pas dans les paramètres Bluetooth d'Android. Une fois connecté, il se reconnecte tout seul tant que l'app est ouverte, jusqu'à ce que tu appuies sur Déconnecter ou Oublier.",
   "prefs.bridge.bt.looking": "Recherche de contrôleurs MIDI Bluetooth…",
   "prefs.bridge.bt.none": "Aucun contrôleur MIDI Bluetooth trouvé. Allume-le, déconnecte-le des autres appareils, puis appuie de nouveau sur MIDI Bluetooth….",

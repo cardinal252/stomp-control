@@ -6,7 +6,8 @@
 //! bridge then finds it like any other input. On macOS the same is done in Audio MIDI Setup (Window › Show MIDI
 //! Studio, then Bluetooth), which this opens. Android has no such screen, so the app lists the controllers itself: it
 //! scans, connects and holds the link (`MidiPlugin.kt`), and Android then lists the controller as a MIDI input until
-//! it is disconnected, switched off or the app closes. Windows and Linux have nothing here.
+//! it is disconnected, switched off or the app closes. Windows lists a controller once it is paired in its Bluetooth
+//! settings, which this opens. Linux has nothing here.
 
 use serde::{Deserialize, Serialize};
 use tauri::Runtime;
@@ -25,6 +26,8 @@ pub enum Kind {
     Picker,
     /// The system's own tool, opened beside the app (Audio MIDI Setup on macOS).
     System,
+    /// The system's Bluetooth settings, where a controller is paired (Windows).
+    Settings,
     /// The app's own list of controllers to connect (Android).
     List,
     /// Nothing: pair the device in the operating system, if it can.
@@ -38,6 +41,8 @@ pub const fn kind() -> Kind {
         Kind::System
     } else if cfg!(target_os = "android") {
         Kind::List
+    } else if cfg!(windows) {
+        Kind::Settings
     } else {
         Kind::None
     }
@@ -141,7 +146,13 @@ fn open<R: Runtime>(_webview: tauri::Webview<R>) -> Result<(), String> {
         })
 }
 
-#[cfg(not(any(target_os = "ios", target_os = "macos")))]
+#[cfg(windows)]
+fn open<R: Runtime>(_webview: tauri::Webview<R>) -> Result<(), String> {
+    // As with macOS, the ports are listed again when the window is back in front.
+    open::that("ms-settings:bluetooth").map_err(|e| format!("Could not open Settings: {e}"))
+}
+
+#[cfg(not(any(target_os = "ios", target_os = "macos", windows)))]
 fn open<R: Runtime>(_webview: tauri::Webview<R>) -> Result<(), String> {
     Err("Connect a Bluetooth MIDI device in your system's Bluetooth settings".into())
 }
@@ -239,6 +250,8 @@ mod tests {
             "\"system\""
         } else if cfg!(target_os = "android") {
             "\"list\""
+        } else if cfg!(windows) {
+            "\"settings\""
         } else {
             "\"none\""
         };

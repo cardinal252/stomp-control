@@ -168,6 +168,7 @@ export const itPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.bluetooth": "MIDI Bluetooth…",
   "prefs.bridge.bluetoothPicker": "Collega i controller MIDI Bluetooth qui con MIDI Bluetooth…, non in Impostazioni › Bluetooth. Compare anche un controller già collegato in un'altra app. Un controller collegato mentre il bridge è in funzione viene riconosciuto in pochi secondi.",
   "prefs.bridge.bluetoothSystem": "In Configurazione MIDI Audio scegli Finestra › Mostra MIDI Studio, poi Bluetooth, e collega il controller. Quando torni qui compare nell'elenco.",
+  "prefs.bridge.bluetoothSettings": "Nelle impostazioni Bluetooth di Windows scegli Aggiungi dispositivo › Bluetooth e associa il controller. Quando torni qui compare nell'elenco.",
   "prefs.bridge.bluetoothList": "Accendi il controller e premi qui MIDI Bluetooth…, non nelle impostazioni Bluetooth di Android. Dopo il primo collegamento si ricollega da solo mentre l'app è aperta, finché non premi Scollega o Dimentica.",
   "prefs.bridge.bt.looking": "Ricerca di controller MIDI Bluetooth…",
   "prefs.bridge.bt.none": "Nessun controller MIDI Bluetooth trovato. Accendilo, scollegalo dagli altri dispositivi e premi di nuovo MIDI Bluetooth….",

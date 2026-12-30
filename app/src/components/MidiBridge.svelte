@@ -33,7 +33,7 @@
     try { ports = await bridgePorts(); portError = ""; } catch (e) { portError = e instanceof Error ? e.message : String(e); }
   }
   const listening = $derived(ports.filter((p) => !store.bridgeOff.includes(p)).length);
-  // Bluetooth MIDI: Apple's screen inside the app on iPad, Audio MIDI Setup on macOS (then the ports are listed again
+  // Bluetooth MIDI: Apple's screen inside the app on iPad, Audio MIDI Setup on macOS and the Bluetooth settings on Windows (then the ports are listed again
   // when this window is back in front), our own list of controllers on Android, nothing elsewhere.
   let bluetooth = $state<BluetoothMidi>("none");
   let inSystemTool = $state(false);
@@ -80,7 +80,7 @@
     portError = "";
     try {
       await openBluetoothMidi(bluetooth === "picker" ? () => void refreshPorts() : undefined);
-      inSystemTool = bluetooth === "system";
+      inSystemTool = bluetooth === "system" || bluetooth === "settings";
     } catch (e) { portError = e instanceof Error ? e.message : String(e); }
   }
   const backInFront = () => { if (inSystemTool && !store.bridgeOn) void refreshPorts(); };
@@ -238,7 +238,7 @@
     {#if store.bridgeError || portError || fileError}<p class="note err" data-testid="bridge-error">{fileError || store.bridgeError || portError}</p>{/if}
     {#if bluetooth === "picker"}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothPicker")}</p>{/if}
     {#if bluetooth === "list"}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothList")}</p>{/if}
-    {#if inSystemTool}<p class="note" data-testid="bridge-bluetooth-note">{t("prefs.bridge.bluetoothSystem")}</p>{/if}
+    {#if inSystemTool}<p class="note" data-testid="bridge-bluetooth-note">{t(bluetooth === "settings" ? "prefs.bridge.bluetoothSettings" : "prefs.bridge.bluetoothSystem")}</p>{/if}
     <p class="note" data-testid="bridge-note">{t("prefs.bridge.note")}</p>
     <p class="note" data-testid="bridge-toggle-note">{t("prefs.bridge.toggleNote")}</p>
     <p class="note" data-testid="bridge-action-note">{t("prefs.bridge.actionNote")}</p>

@@ -168,6 +168,7 @@ export const nlPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.bluetooth": "Bluetooth-MIDI…",
   "prefs.bridge.bluetoothPicker": "Verbind Bluetooth-MIDI-controllers hier met Bluetooth-MIDI…, niet in Instellingen › Bluetooth. Een controller die al in een andere app is verbonden, staat ook in de lijst. Een controller die wordt verbonden terwijl de brug draait, wordt binnen enkele seconden opgepikt.",
   "prefs.bridge.bluetoothSystem": "Kies in Audio/MIDI-configuratie Venster › Toon MIDI-studio, dan Bluetooth, en verbind je controller. Als je terugkomt, staat hij hier in de lijst.",
+  "prefs.bridge.bluetoothSettings": "Kies in de Bluetooth-instellingen van Windows Apparaat toevoegen › Bluetooth en koppel je controller. Als je terugkomt, staat hij hier in de lijst.",
   "prefs.bridge.bluetoothList": "Zet de controller aan en druk hier op Bluetooth-MIDI…, niet in de Bluetooth-instellingen van Android. Na de eerste keer maakt hij vanzelf opnieuw verbinding zolang de app open is, tot je op Verbreken of Vergeten drukt.",
   "prefs.bridge.bt.looking": "Zoeken naar Bluetooth-MIDI-controllers…",
   "prefs.bridge.bt.none": "Geen Bluetooth-MIDI-controller gevonden. Zet hem aan, verbreek de verbinding met andere apparaten en druk opnieuw op Bluetooth-MIDI….",

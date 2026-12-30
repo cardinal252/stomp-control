@@ -67,3 +67,43 @@ pub(super) fn wait_for_callback(
         }
     }
 }
+
+/// What the browser tab over the app reports on Android.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(super) enum PageEvent {
+    /// The app's own link was opened.
+    Link(String),
+    /// The user closed the tab.
+    Closed,
+}
+
+/// Wait for the app's link with our `state`; any other link is ignored, as any page can open one.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(super) fn wait_for_link(
+    events: &std::sync::mpsc::Receiver<PageEvent>,
+    state: &str,
+    cancel: &AtomicBool,
+    timeout: Duration,
+) -> Result<Callback, String> {
+    use std::sync::mpsc::RecvTimeoutError;
+    let start = std::time::Instant::now();
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err("Sign-in cancelled.".into());
+        }
+        if start.elapsed() > timeout {
+            return Err("Sign-in timed out. Try again.".into());
+        }
+        match events.recv_timeout(Duration::from_millis(50)) {
+            Ok(PageEvent::Link(url)) => {
+                if let Some(cb) = parse_link(&url, state) {
+                    return Ok(cb);
+                }
+            }
+            Ok(PageEvent::Closed) | Err(RecvTimeoutError::Disconnected) => {
+                return Err("Sign-in cancelled.".into())
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+    }
+}

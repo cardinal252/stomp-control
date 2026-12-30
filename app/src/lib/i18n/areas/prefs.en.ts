@@ -167,6 +167,7 @@ export const enPrefs = {
   "prefs.bridge.bluetooth": "Bluetooth MIDI…",
   "prefs.bridge.bluetoothPicker": "Connect Bluetooth MIDI controllers with Bluetooth MIDI… here, not in Settings › Bluetooth. A controller already connected in another app is listed too. A controller connected while the bridge runs is picked up within a few seconds.",
   "prefs.bridge.bluetoothSystem": "In Audio MIDI Setup choose Window › Show MIDI Studio, then Bluetooth, and connect your controller. It is listed here when you come back.",
+  "prefs.bridge.bluetoothSettings": "In Windows' Bluetooth settings choose Add device › Bluetooth and pair your controller. It is listed here when you come back.",
   "prefs.bridge.bluetoothList": "Switch the controller on and press Bluetooth MIDI… here, not in Android's Bluetooth settings. Once connected, it reconnects by itself while the app is open, until you press Disconnect or Forget.",
   "prefs.bridge.bt.looking": "Looking for Bluetooth MIDI controllers…",
   "prefs.bridge.bt.none": "No Bluetooth MIDI controller found. Switch it on, disconnect it from other devices, then press Bluetooth MIDI… again.",

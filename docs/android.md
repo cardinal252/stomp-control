@@ -23,8 +23,9 @@ The output is an unsigned APK under `src-tauri/gen/android/app/build/outputs/apk
 
 ## Known gaps
 - One tester has run 1.0.8 on a real Android phone with a pedal over Bluetooth (reported 2026-12-29): the pedal is found and connects, but loading is slow. Everything else is emulator only; Wi-Fi to a pedal has not been tried on Android at all.
-- Not built for Android: USB serial, the in-app updater and the TONE3000 sign-in (it opens the system browser; see [tone3000.md](tone3000.md)). Updates are manual (install a new APK, signed with the same key).
+- Not built for Android: USB serial, the in-app updater, installing firmware from a file and **Add files…** in Captures and IRs (the last two are desktop only, so missing on iPad too). Updates are manual (install a new APK, signed with the same key).
 - mDNS discovery may need a Wi-Fi multicast lock on real devices (the manifest has the permissions; the lock is not taken). Entering the pedal's address by hand works regardless.
+- TONE3000 sign-in was tried on an emulator against a stand-in for tone3000.com, not against the real one ([tone3000.md](tone3000.md#sign-in)).
 
 ## MIDI bridge
 `midir` has no Android backend, so `MidiPlugin.kt` lists and opens the inputs through Android's MIDI service (`MidiManager`) and passes the raw bytes to `android_midi.rs`; from there `bridge.rs` works as on the other systems, including noticing a controller that is unplugged or comes back (it looks every 2 s). Clock and active sensing are dropped on the Kotlin side. USB needs no permission.

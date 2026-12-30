@@ -435,6 +435,20 @@ fn input_names() -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// An open `midir` input. Closed by hand: on Windows (WinRT) dropping midir's connection does not stop it, and an input
+/// that is opened again would be heard twice.
+#[cfg(not(target_os = "android"))]
+struct Listening(Option<midir::MidiInputConnection<()>>);
+
+#[cfg(not(target_os = "android"))]
+impl Drop for Listening {
+    fn drop(&mut self) {
+        if let Some(c) = self.0.take() {
+            c.close();
+        }
+    }
+}
+
 /// Open the port at `index` of the current list, provided it still has this `name` (the list can change between
 /// listing and opening). Two identical controllers share a name, so ports are opened by position.
 #[cfg(not(target_os = "android"))]
@@ -460,7 +474,7 @@ fn connect_at<S: EventSink>(index: usize, name: &str, sink: Arc<S>) -> Result<Co
         },
         (),
     )
-    .map(|c| Box::new(c) as Conn)
+    .map(|c| Box::new(Listening(Some(c))) as Conn)
     .map_err(|e| e.to_string())
 }
 

@@ -46,7 +46,14 @@ fn pick_client_id(run_time: Option<String>, build_time: Option<&str>) -> Option<
         .filter(|s| !s.is_empty())
 }
 
+/// The way back into the app on Android, to be registered with TONE3000 as well. The same scheme and host as in
+/// AndroidManifest.xml.
+const APP_REDIRECT: &str = "stompcontrol://callback";
+
 fn redirect_uri() -> String {
+    if cfg!(target_os = "android") {
+        return APP_REDIRECT.into();
+    }
     format!("http://127.0.0.1:{CALLBACK_PORT}/callback")
 }
 
@@ -171,6 +178,20 @@ fn parse_callback(request_line: &str, state: &str) -> Option<Callback> {
     if path != "/callback" {
         return None;
     }
+    parse_answer(query, state)
+}
+
+/// Read the app's own link (Android); `None` means "not ours", as in [`parse_callback`].
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn parse_link(url: &str, state: &str) -> Option<Callback> {
+    let rest = url.strip_prefix(APP_REDIRECT)?;
+    parse_answer(
+        rest.strip_prefix('/').unwrap_or(rest).strip_prefix('?')?,
+        state,
+    )
+}
+
+fn parse_answer(query: &str, state: &str) -> Option<Callback> {
     let mut cb = Callback::default();
     let mut got_state = None;
     for kv in query.split('&') {
@@ -482,7 +503,7 @@ fn fetch_selection(http: &Http, token: &str, tone_id: u64) -> Result<Selection, 
     })
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 const SIGN_IN_WINDOW: &str = "tone3000";
 
 /// TONE3000's sign-in and tone browser open in a window of this app (it has no access to the app's own
@@ -528,17 +549,12 @@ fn open_sign_in<R: Runtime>(app: &AppHandle<R>, url: &str) -> Result<(), String>
     })
 }
 
-#[cfg(target_os = "android")]
-fn open_sign_in<R: Runtime>(_app: &AppHandle<R>, _url: &str) -> Result<(), String> {
-    Err("Signing in to TONE3000 is not available on this device yet.".into())
-}
-
 #[cfg(target_os = "ios")]
 fn close_sign_in<R: Runtime>(app: &AppHandle<R>) {
     ios::close(app);
 }
 
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
 fn close_sign_in<R: Runtime>(app: &AppHandle<R>) {
     // coverage: needs a live window.
     if let Some(w) = app.get_webview_window(SIGN_IN_WINDOW) {
@@ -577,15 +593,14 @@ async fn claim_sign_in(st: &Tone3000State) -> Result<crate::ClearOnDrop<'_>, Str
     Ok(crate::ClearOnDrop(&st.signing_in))
 }
 
-/// The blocking part of a sign-in, on the bound redirect `listener`: show the sign-in page (`open`), wait for
-/// the redirect, close the page, exchange the code. `dir` is asked for only once the redirect has come.
+/// The blocking part of a sign-in: show the sign-in page (`open`), `wait` for the redirect (given the `state` it must
+/// carry), close the page, exchange the code. `dir` is asked for only once the redirect has come.
 #[allow(clippy::too_many_arguments)]
 fn sign_in_blocking(
     cid: &str,
     opts: &SignInOpts,
     st: &Tone3000State,
-    listener: TcpListener,
-    timeout: Duration,
+    wait: impl FnOnce(&str, &AtomicBool) -> Result<Callback, String>,
     open: impl FnOnce(&str) -> Result<(), String>,
     close: impl FnOnce(),
     dir: impl FnOnce() -> Result<PathBuf, String>,
@@ -593,11 +608,9 @@ fn sign_in_blocking(
     let (verifier, challenge) = pkce(&random_bytes::<48>());
     let state = B64.encode(random_bytes::<18>());
     open(&authorize_url(cid, &challenge, &state, opts))?;
-    let cb = wait_for_callback(&listener, &state, &st.cancel, timeout);
+    let cb = wait(&state, &st.cancel);
     close();
-    let cb = cb?;
-    drop(listener);
-    finish_sign_in(&st.http, cid, cb, &verifier, opts, &dir()?, st)
+    finish_sign_in(&st.http, cid, cb?, &verifier, opts, &dir()?, st)
 }
 
 #[tauri::command]
@@ -612,18 +625,34 @@ pub async fn tone3000_sign_in<R: Runtime>(
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || -> Result<Option<Selection>, String> {
         let st = app2.state::<Tone3000State>();
-        let listener = TcpListener::bind(("127.0.0.1", CALLBACK_PORT))
-            .map_err(|e| format!("Port {CALLBACK_PORT} is busy, so sign-in cannot start ({e})."))?;
-        sign_in_blocking(
-            &cid,
-            &opts,
-            &st,
-            listener,
-            SIGN_IN_TIMEOUT,
-            |url| open_sign_in(&app2, url),
-            || close_sign_in(&app2),
-            || base_dir(&app2),
-        )
+        #[cfg(not(target_os = "android"))]
+        {
+            let listener = TcpListener::bind(("127.0.0.1", CALLBACK_PORT)).map_err(|e| {
+                format!("Port {CALLBACK_PORT} is busy, so sign-in cannot start ({e}).")
+            })?;
+            sign_in_blocking(
+                &cid,
+                &opts,
+                &st,
+                move |state, cancel| wait_for_callback(&listener, state, cancel, SIGN_IN_TIMEOUT),
+                |url| open_sign_in(&app2, url),
+                || close_sign_in(&app2),
+                || base_dir(&app2),
+            )
+        }
+        #[cfg(target_os = "android")]
+        {
+            let (tx, rx) = std::sync::mpsc::channel();
+            sign_in_blocking(
+                &cid,
+                &opts,
+                &st,
+                move |state, cancel| wait_for_link(&rx, state, cancel, SIGN_IN_TIMEOUT),
+                move |url| android::sign_in(url, tx),
+                android::done,
+                || base_dir(&app2),
+            )
+        }
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -907,7 +936,7 @@ pub fn library_add_model<R: Runtime>(
     library::add_model_bytes(&library_dir(&base_dir(app)?), "From pedal", name, bytes)
 }
 
-/// Open a tone3000.com page in the system browser, or on iPad in a sheet (the webview does not follow external links).
+/// Open a tone3000.com page in the system browser, or on iPad in a sheet and on Android in a browser tab (the webview does not follow external links).
 #[tauri::command]
 pub async fn tone3000_open_url<R: Runtime>(app: AppHandle<R>, url: String) -> Result<(), String> {
     if !is_tone3000_page(&url) {
@@ -925,7 +954,9 @@ pub async fn tone3000_open_url<R: Runtime>(app: AppHandle<R>, url: String) -> Re
     #[cfg(target_os = "android")]
     {
         let _ = app;
-        Err("Not available on this device.".into())
+        tauri::async_runtime::spawn_blocking(move || android::show(&url))
+            .await
+            .map_err(|e| e.to_string())?
     }
 }
 
@@ -936,6 +967,8 @@ fn is_tone3000_page(url: &str) -> bool {
     ) && !url.contains(['\r', '\n', ' '])
 }
 
+#[cfg(target_os = "android")]
+pub mod android;
 mod callback;
 mod http;
 #[cfg(target_os = "ios")]

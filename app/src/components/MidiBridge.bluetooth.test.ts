@@ -146,6 +146,17 @@ describe("Bluetooth MIDI button", () => {
     expect(screen.getByTestId("bt-link").textContent).toBe("Connect");
   });
 
+  it("on Windows opens the Bluetooth settings and lists the ports again when the window is back", async () => {
+    shell.kind = "settings";
+    render(MidiBridge);
+    await fireEvent.click(await screen.findByTestId("bridge-bluetooth"));
+    expect((await screen.findByTestId("bridge-bluetooth-note")).textContent).toMatch(/Windows' Bluetooth settings/);
+    expect(shell.calls).toContain("bluetooth_midi_open");
+    shell.ports = ["FootCtrl BLE"];
+    await fireEvent.focus(window);
+    expect(await screen.findByText("FootCtrl BLE")).toBeTruthy();
+  });
+
   it("shows a failure to open and offers nothing where there is no Bluetooth MIDI screen", async () => {
     shell.fail = true;
     render(MidiBridge);

@@ -1076,8 +1076,7 @@ fn a_sign_in_shows_the_page_waits_for_the_redirect_and_stores_the_session() {
         "cid",
         &SignInOpts::default(),
         &st,
-        listener,
-        Duration::from_secs(10),
+        move |s, c| wait_for_callback(&listener, s, c, Duration::from_secs(10)),
         |url| {
             assert!(url.contains("client_id=cid") && url.contains("code_challenge_method=S256"));
             let state = url.split("state=").nth(1).unwrap().to_string();
@@ -1107,8 +1106,7 @@ fn a_sign_in_that_cannot_open_or_is_cancelled_stops_without_exchanging_anything(
         "c",
         &SignInOpts::default(),
         &st,
-        l(),
-        Duration::from_secs(1),
+        |s, c| wait_for_callback(&l(), s, c, Duration::from_secs(1)),
         |_| Err("no browser".into()),
         || panic!("nothing was opened"),
         never,
@@ -1120,8 +1118,7 @@ fn a_sign_in_that_cannot_open_or_is_cancelled_stops_without_exchanging_anything(
         "c",
         &SignInOpts::default(),
         &st,
-        l(),
-        Duration::from_secs(5),
+        |s, c| wait_for_callback(&l(), s, c, Duration::from_secs(5)),
         |_| Ok(()),
         || closed.store(true, Ordering::SeqCst),
         never,
@@ -1423,4 +1420,53 @@ fn files_move_between_folders_with_their_details_and_empty_folders_go() {
     assert!(move_in(lib.path(), "models/B.nam", "..").is_err());
     assert!(move_in(lib.path(), "models/../B.nam", "x").is_err());
     assert!(move_in(lib.path(), "models/Nope.nam", "x").is_err());
+}
+
+#[test]
+fn the_apps_own_link_answers_only_the_sign_in_it_belongs_to() {
+    let cb = parse_link("stompcontrol://callback?code=a%2Bb&state=S&tone_id=7", "S").unwrap();
+    assert_eq!((cb.code.as_deref(), cb.tone_id), (Some("a+b"), Some(7)));
+    assert!(
+        parse_link("stompcontrol://callback/?canceled=true&state=S", "S")
+            .is_some_and(|c| c.canceled)
+    );
+    for bad in [
+        "stompcontrol://callback?code=a&state=OTHER",
+        "stompcontrol://callback?code=a",
+        "stompcontrol://callback",
+        "stompcontrol://callbackx?code=a&state=S",
+        "stompcontrol://other?code=a&state=S",
+        "https://evil.io/callback?code=a&state=S",
+    ] {
+        assert!(parse_link(bad, "S").is_none(), "{bad}");
+    }
+}
+
+#[test]
+fn waiting_for_the_link_skips_strays_and_ends_when_the_tab_closes() {
+    let (go, second) = (AtomicBool::new(false), Duration::from_secs(1));
+    let link = |s: &str| PageEvent::Link(format!("stompcontrol://callback?code=c&state={s}"));
+    let (tx, rx) = std::sync::mpsc::channel();
+    tx.send(link("stray")).unwrap();
+    tx.send(link("S")).unwrap();
+    let cb = wait_for_link(&rx, "S", &go, second).unwrap();
+    assert_eq!(cb.code.as_deref(), Some("c"));
+    tx.send(PageEvent::Closed).unwrap();
+    let e = wait_for_link(&rx, "S", &go, second).unwrap_err();
+    assert!(e.contains("cancelled"));
+    let e = wait_for_link(&rx, "S", &go, Duration::from_millis(60)).unwrap_err();
+    assert!(e.contains("timed out"));
+    let e = wait_for_link(&rx, "S", &AtomicBool::new(true), second).unwrap_err();
+    assert!(e.contains("cancelled"));
+    drop(tx);
+    assert!(wait_for_link(&rx, "S", &go, second).is_err());
+}
+
+#[test]
+fn the_manifest_has_the_link_the_sign_in_comes_back_by() {
+    let m = include_str!("../../gen/android/app/src/main/AndroidManifest.xml");
+    let (scheme, host) = APP_REDIRECT.split_once("://").unwrap();
+    assert!(m.contains(&format!(
+        r#"<data android:scheme="{scheme}" android:host="{host}" />"#
+    )));
 }

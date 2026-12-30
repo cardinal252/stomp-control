@@ -54,7 +54,9 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(android_midi::plugin());
+    let builder = builder
+        .plugin(android_midi::plugin())
+        .plugin(tone3000::android::plugin());
     builder
         .plugin(bluetooth::plugin())
         .manage(Units::default())

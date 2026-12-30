@@ -734,9 +734,10 @@ export const bridgeStop = () => (inTauri() ? invoke<void>("bridge_stop") : Promi
 
 /**
  * How this device connects a Bluetooth MIDI controller: `picker` is Apple's Bluetooth MIDI screen inside the app
- * (iPad, iPhone), `system` opens Audio MIDI Setup (macOS), `list` is the app's own list (Android), `none` leaves it to the system's Bluetooth settings.
+ * (iPad, iPhone), `system` opens Audio MIDI Setup (macOS), `settings` opens
+ * the Bluetooth settings (Windows), `list` is the app's own list (Android), `none` leaves it to the system's Bluetooth settings.
  */
-export type BluetoothMidi = "picker" | "system" | "list" | "none";
+export type BluetoothMidi = "picker" | "system" | "settings" | "list" | "none";
 export async function bluetoothMidiKind(): Promise<BluetoothMidi> {
   return inTauri() ? invoke<BluetoothMidi>("bluetooth_midi_kind") : "none";
 }

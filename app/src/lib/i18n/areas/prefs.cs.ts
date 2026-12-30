@@ -168,6 +168,7 @@ export const csPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.bluetooth": "Bluetooth MIDI…",
   "prefs.bridge.bluetoothPicker": "Bluetooth MIDI ovladače připojte zde tlačítkem Bluetooth MIDI…, ne v Nastavení › Bluetooth. Zobrazí se i ovladač, který je už připojený v jiné aplikaci. Ovladač připojený za běhu mostu se zachytí během několika sekund.",
   "prefs.bridge.bluetoothSystem": "V Nastavení Audio MIDI zvolte Okno › Zobrazit MIDI studio, pak Bluetooth, a připojte ovladač. Až se vrátíte, bude zde v seznamu.",
+  "prefs.bridge.bluetoothSettings": "V nastavení Bluetooth ve Windows zvolte Přidat zařízení › Bluetooth a spárujte ovladač. Až se vrátíte, bude zde v seznamu.",
   "prefs.bridge.bluetoothList": "Zapněte ovladač a stiskněte Bluetooth MIDI… zde, ne v nastavení Bluetooth v Androidu. Po prvním připojení se při otevřené aplikaci připojuje sám, dokud nestisknete Odpojit nebo Zapomenout.",
   "prefs.bridge.bt.looking": "Hledají se Bluetooth MIDI ovladače…",
   "prefs.bridge.bt.none": "Nenalezen žádný Bluetooth MIDI ovladač. Zapněte ho, odpojte ho od jiných zařízení a znovu stiskněte Bluetooth MIDI….",
