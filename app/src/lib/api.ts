@@ -114,7 +114,7 @@ export async function refresh(): Promise<ValueChange[]> {
   return inTauri() ? invoke<ValueChange[]>("refresh") : [];
 }
 
-/** Read-only: re-read a few `root\\app` parameters and return only those that changed (Live mode's dials). */
+/** Read-only: re-read `root\\app` (what changed on the pedal) or a few parameters in it, and return only what changed (Live mode). */
 export async function refreshPaths(paths: string[]): Promise<ValueChange[]> {
   return inTauri() ? invoke<ValueChange[]>("refresh_paths", { paths }) : [];
 }

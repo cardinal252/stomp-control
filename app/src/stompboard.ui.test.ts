@@ -7,6 +7,7 @@ import LiveView from "./components/LiveView.svelte";
 import { setlistsKey } from "./lib/library";
 import { chainSlots, currentPreset, presetList } from "./lib/model";
 import { loadStompHidden } from "./lib/prefs";
+import * as api from "./lib/api";
 import { store } from "./lib/store.svelte";
 
 const AMP = "root\\app\\amp";
@@ -49,6 +50,23 @@ it("lights what is on, follows the pedal, and a tap switches a block", async () 
   await fireEvent.click(amp());
   await waitFor(() => expect(lit()).toBe(true));
   expect(store.editing).toBe(false);
+});
+
+it("follows a block switched on the pedal, and shows what was switched in the editor before", async () => {
+  store.exitLive();
+  store.setEditing(true);
+  const power = `${AMP}\\on_off`, was = store.tree!.get(power)!.value, flipped = was === "ON" ? "OFF" : "ON";
+  store.toggleBlock(AMP); // in the grid or the faces
+  await waitFor(() => expect(store.tree!.get(power)!.value).toBe(flipped));
+  store.setLiveStomp(true);
+  store.enterLive();
+  render(LiveView);
+  const lit = () => screen.getAllByTestId("stomp").find((s) => s.dataset.path === AMP)!.classList.contains("on");
+  expect(lit()).toBe(flipped === "ON");
+  // like the pedal: the change comes back only from a read that covers it
+  const read = vi.spyOn(api, "refreshPaths").mockImplementation(async (paths) => (paths.includes("root\\app") ? [{ path: power, value: was }] : []));
+  await waitFor(() => expect(lit()).toBe(was === "ON"));
+  read.mockRestore();
 });
 
 it("leaves out the blocks not chosen, remembers them, and switches nothing while choosing", async () => {

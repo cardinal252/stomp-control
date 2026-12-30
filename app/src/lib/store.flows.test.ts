@@ -4,6 +4,7 @@ import * as api from "./api";
 import * as blocks from "./blocks";
 import { LIVE_POLL_MS, LOCK_EXEMPT, TRANSPORT_LOOK_MS, WRITE_INTERVAL_MS, affectsPreset, store } from "./store.svelte";
 import { PICKER } from "./blocks";
+import { liveParamPaths } from "./live";
 import { loadLastUnitHasWifi } from "./prefs";
 import { ROUTER, parseChain, chainToValue, moved } from "./chain";
 
@@ -240,7 +241,7 @@ describe("Live mode", () => {
     release();
     await tick();
   });
-  it("swallows a failed read and drops a reply that arrives after leaving", async () => {
+  it("swallows a failed read and keeps a reply that arrives after leaving: the pedal reports a change only once", async () => {
     const spy = vi.spyOn(api, "refreshPaths").mockRejectedValueOnce(new Error("blip"));
     store.enterLive();
     await tick(LIVE_POLL_MS);
@@ -252,7 +253,34 @@ describe("Live mode", () => {
     store.exitLive();
     reply();
     await tick();
-    expect(val(GATE)).toBe(-60);
+    expect(val(GATE)).toBe(-1);
+  });
+  it("reads every change first, so a block switched on the pedal is not lost, and the block switches once a second", async () => {
+    const spy = vi.spyOn(api, "refreshPaths").mockResolvedValue([]);
+    store.enterLive();
+    await tick(LIVE_POLL_MS * 6);
+    const reads = spy.mock.calls.map(([paths]) => paths);
+    expect(reads).toHaveLength(6);
+    for (const r of reads) {
+      expect(r[0]).toBe("root\\app"); // any read uses up the pending changes, so the one that returns them goes first
+      expect(r.length).toBeLessThanOrEqual(16); // one message
+    }
+    expect(reads.map((r) => r.includes("root\\app\\amp\\on_off"))).toEqual([true, false, false, false, false, true]);
+    expect(reads[1]).toEqual(["root\\app", ...liveParamPaths(store.tree!)]);
+  });
+  it("does not let a read that began before a tap undo the tap", async () => {
+    const AMP_ON = "root\\app\\amp\\on_off";
+    const was = val(AMP_ON), now = was === "ON" ? "OFF" : "ON";
+    let reply!: () => void;
+    vi.spyOn(api, "refreshPaths").mockImplementation(() => new Promise((r) => { reply = () => r([{ path: AMP_ON, value: was }]); }));
+    store.enterLive();
+    await tick(LIVE_POLL_MS);
+    await tick(1);
+    store.toggleLiveBlock("root\\app\\amp");
+    await tick();
+    reply();
+    await tick();
+    expect(val(AMP_ON)).toBe(now);
   });
   it("skips ticks while a preset operation is running", async () => {
     const spy = vi.spyOn(api, "refreshPaths").mockResolvedValue([]);

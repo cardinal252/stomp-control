@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
 import fx from "../../public/tree.json";
 import { Tree } from "./model";
-import { assignableParams, DEFAULT_KNOBS, FALLBACK_KNOBS, KNOB_CONTROLLERS, bankSwitches, liveKnobs, liveParamPaths } from "./live";
+import { assignableParams, DEFAULT_KNOBS, FALLBACK_KNOBS, KNOB_CONTROLLERS, bankSwitches, liveKnobs, liveParamPaths, liveSwitchPaths } from "./live";
 
 const full = () => new Tree(fx.nodes as any);
 const tiny = (nodes: [string, Record<string, unknown>][]) => new Tree(nodes.map(([path, meta]) => ({ path, meta })));
+
+describe("liveSwitchPaths", () => {
+  it("names the on/off of each block in the chain, both halves of the expression block, and nothing the unit lacks", () => {
+    const t = full();
+    const paths = liveSwitchPaths(t);
+    expect(paths).toContain("root\\app\\amp\\on_off");
+    expect(paths.every((p) => t.get(p) && p.endsWith("\\on_off"))).toBe(true);
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(paths.length).toBeLessThanOrEqual(15);
+    expect(liveSwitchPaths(tiny([]))).toEqual([]);
+  });
+});
 
 describe("liveKnobs", () => {
   it("uses the amp defaults when nothing is assigned", () => {
