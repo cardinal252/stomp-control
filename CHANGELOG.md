@@ -20,7 +20,7 @@
 ### Unverified
 - The panel following the chain, and the Move buttons, were tried in an iPad simulator with the demo, not in the installed app. The requests behind *Move here* and *Swap* were tried on a pedal over USB on the amp, drive and IR lists; the parametric and VxAmp lists were empty there and remain untried.
 - Adding and removing a VxAmp was tried on a pedal over USB with a test program, not from the app, and without a VxAmp model loaded, so not by ear. Nor was it saved in a preset.
-- Following the pedal in Live has been tried in automated tests only, not on a real pedal, nor with two apps connected at once.
+- Following the pedal in Live was tried on a PRO over USB from the app (macOS), not over Bluetooth or Wi-Fi, nor with two apps connected at once.
 - Effect templates in Live mode, one or several at a time, were tried on a pedal over USB with a test program (templates for both Graphic EQs, and an amp capture with its settings): not from the app, with a real MIDI controller, over Bluetooth or Wi-Fi, or by ear.
 
 ## 1.0.10 - 2026-12-30

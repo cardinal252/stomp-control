@@ -46,7 +46,7 @@ Building from source, running the tests and the command-line tool are covered in
 
 ## New in 1.0.11
 
-- **Live follows the pedal:** a block switched on the pedal now shows in Live's Stomp view, and in the grid and Faces views afterwards ([guide](docs/guide/live-and-tuner.md)). Not yet tried on a real pedal.
+- **Live follows the pedal:** a block switched on the pedal now shows in Live's Stomp view, and in the grid and Faces views afterwards ([guide](docs/guide/live-and-tuner.md)). Tried on a real pedal over USB only.
 - **MIDI bridge: one press for the amp and its EQs** (with *Development features* on): several effect templates can share a footswitch, in Live mode too ([guide](docs/guide/settings-midi.md)). Tried on a pedal over USB by a test program, not yet from the app or with a real controller.
 - **Faces view:** the open panel follows the block in the middle of the strip. Tried in an iPad simulator only.
 - **Captures and IRs: Move** reorders the pedal's lists without dragging, on iPad and phones too ([guide](docs/guide/models-irs.md)). Its requests were tried on a pedal over USB on the amp, drive and IR lists.
