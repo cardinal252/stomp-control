@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.10 - 2026-12-30
 
 ### Added
 - **MIDI bridge on Android** ([Android](docs/android.md#midi-bridge)): USB MIDI controllers are listed in Settings > MIDI > MIDI bridge and work as on the other systems, also after unplugging and plugging back in. **Bluetooth MIDI…** there finds Bluetooth MIDI controllers and connects them. A controller connected once reconnects by itself while the app is open, until you press Disconnect or Forget.
+- **TONE3000 on iPad and iPhone:** signing in works there now; TONE3000 opens in a sheet over the app, and **Done** cancels.
 - **TONE3000 on Android:** sign in, browse and download as on the other systems; TONE3000 opens in a browser tab over the app.
 - **Bluetooth MIDI controllers on Windows:** a controller paired in Windows' Bluetooth settings is now listed in the MIDI bridge, and **Bluetooth MIDI…** opens those settings. The app now uses Windows' newer MIDI system, so inputs may have other names than before: check which are ticked. Not yet tried on Windows.
 - **Library > Presets: Select** ([guide](docs/guide/presets-library.md)): tick some presets, or **Select all**, then export or delete them together. A pedal needs one preset, so deleting all of them keeps the loaded one.
@@ -14,7 +15,12 @@
 - **Restoring a backup says what to do.** *Restore from a backup file…*, and importing a backup, now show the steps above the snapshots: choose the file, then create or apply a preset from each snapshot you want back.
 - Android asks for a faster Bluetooth connection, so reading the pedal should take less time.
 
+### Fixed
+- **Captures and IRs: In use** now marks both cab IRs when the stereo IR is on, and the Dual Amp's second capture.
+
 ### Unverified
+- TONE3000 sign-in on iPad and Android was tried in a simulator and an emulator against a stand-in for tone3000.com, not with the real one or on a real device.
+- Bluetooth MIDI on Windows, and the newer MIDI system it brings for USB controllers there, has never been run.
 - The faster Bluetooth connection has not been timed on a phone with a real pedal.
 - The Android MIDI bridge was tried on emulators with stand-in controllers (one built in, one over Bluetooth) and the simulated pedal, not with a real controller or a phone, nor with a Bluetooth pedal and a Bluetooth controller together.
 - Deleting several presets at once has not been tried on a real pedal; it repeats the single delete, which has.
