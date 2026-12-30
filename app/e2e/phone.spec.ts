@@ -180,7 +180,7 @@ test("the captures list shows whole names, with the tools behind one button", as
   expect((await box(name)).width).toBeGreaterThan(150);
   await expect(row.getByTestId("mm-pedal-rename")).toHaveCount(0);
   await row.getByTestId("mm-more-tools").tap();
-  for (const id of ["mm-pedal-rename", "mm-pedal-download", "mm-pedal-delete"]) {
+  for (const id of ["mm-pedal-rename", "mm-pedal-move", "mm-pedal-download", "mm-pedal-delete"]) {
     const b = await box(row.getByTestId(id));
     expect(b.height, id).toBeGreaterThanOrEqual(43.5);
     expect(b.x + b.width, id).toBeLessThanOrEqual(390);
@@ -342,5 +342,28 @@ for (const [width, height] of [[375, 667], [402, 874], [500, 1100], [874, 402]])
       const { knobs } = await knobsOnPlate(page.locator(`[data-testid="stomp"][data-path="root\\\\app\\\\${id}"] [data-testid="faceplate"]`), `${id} on the board`);
       if (id !== "rotary") expect(knobs[0].x + knobs[0].width, id).toBeLessThan(knobs[1].x);
     }
+  });
+}
+
+for (const language of ["en", "de", "nl", "it", "fr", "es", "cs"]) {
+  test(`${language}: a capture's four tools stay on a 375 px screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.evaluate((l) => localStorage.setItem("stomp.locale", l), language);
+    await page.reload();
+    await page.getByTestId("connect-demo").tap();
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await page.getByTestId("header-menu").tap();
+    await page.getByTestId("open-library").tap();
+    await page.getByTestId("ls-tab-models").tap();
+    const row = page.getByTestId("mm-pedal-row").nth(1);
+    await row.getByTestId("mm-more-tools").tap();
+    const tools = [];
+    for (const id of ["mm-pedal-rename", "mm-pedal-move", "mm-pedal-download", "mm-pedal-delete"]) {
+      const b = await box(row.getByTestId(id));
+      expect(b.x, id).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width, id).toBeLessThanOrEqual(375);
+      tools.push(b);
+    }
+    for (const [i, x] of tools.entries()) for (const y of tools.slice(i + 1)) expect(overlap(x, y)).toBe(false);
   });
 }
