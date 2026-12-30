@@ -9,6 +9,7 @@
   import FaceRotary from "./FaceRotary.svelte";
   import SegDisplay from "./SegDisplay.svelte";
   import { formatFloat, isEditable } from "../lib/model";
+  import { stripVendor } from "../lib/blocks";
   let { face, power, on, testid = "faceplate" }: { face: Face; power: string | null; on: boolean | null; testid?: string } = $props();
   const nodes = $derived.by(() => { void store.rev; return face.knobs.flatMap((k) => { const n = store.tree?.get(k.path); return n ? [{ n, legend: k.legend }] : []; }); });
   const treadle = $derived.by(() => { void store.rev; return face.treadle ? store.tree?.get(face.treadle) ?? null : null; });
@@ -28,6 +29,8 @@
     const [, family, name] = /^(Humbucker|Single Coil)\s*(.*)$/i.exec(String(outNode?.value ?? "")) ?? [null, String(outNode?.value ?? ""), ""];
     return [family, name].map((s) => s.toUpperCase().replace(/\s+/g, "_").slice(0, 11).padEnd(11, "_"));
   });
+  // The tone match loaded in a VxAmp, without the vendor's prefix, as the picker's tile shows it.
+  const matchName = $derived.by(() => { void store.rev; return face.model ? stripVendor(store.tree?.get(face.model)?.value).trim() : ""; });
   const words = $derived(face.title.trim().split(/\s+/));
   // The reverb's type on a 7-cell display: the name, or its last word when it is longer (ETHEREAL ABYSS -> ABYSS).
   const typeShort = $derived(modeVal.length > 7 ? modeVal.split(/\s+/).pop()!.slice(0, 7) : modeVal);
@@ -66,6 +69,33 @@
       </div>
     </div>
     <div class="lower"><div class="cloth"></div>{#if fam === "american"}<span class="badge">Fairmount</span>{/if}</div>
+  </div>
+{:else if face.kind === "match"}
+  <!-- VxAmp: a tone-match head. Glowing valves behind a slotted vent, a screen with the loaded match's name over two
+       response curves (an emblem, not a measurement), and the block's six controls. -->
+  <div class="rig mat" class:lit={on === true} data-testid={testid} data-face="match" style="--cat: var(--cat-{face.cat})">
+    <div class="handle"></div>
+    <div class="mbox">
+      <i class="screw tl"></i><i class="screw tr"></i><i class="screw bl"></i><i class="screw br"></i>
+      <div class="mtop">
+        <div class="mvent" aria-hidden="true">{#each [0, 1, 2, 3] as v (v)}<i></i>{/each}</div>
+        <div class="mbrand"><span class="mname">{face.title}</span><span class="mtag">{face.tag}</span></div>
+      </div>
+      <div class="mpanel">
+        <div class="mscreen" data-testid="face-match" title={matchName || undefined}>
+          <svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true">
+            <path class="grid" d="M0 15H200M0 30H200M0 45H200M40 0V60M80 0V60M120 0V60M160 0V60" />
+            <path class="ref" d="M0 54C16 30 28 18 48 20S78 38 98 34S128 8 146 12S176 42 200 57" />
+            <path class="fit" d="M0 57C16 33 28 22 48 23S78 35 98 31S128 12 146 15S176 39 200 54" />
+          </svg>
+          <span class="mmodel">{matchName || "NO MATCH LOADED"}</span>
+        </div>
+        <div class="mknobs">
+          {#each nodes as k (k.n.path)}<FaceKnob node={k.n} legend={k.legend} look="white" under labels={marksOf(k.n.path)} wrap={74} body={52} />{/each}
+        </div>
+        <div class="lamp"><span class="jl">POWER</span><span class="ring"><span class="gem" class:lit={on === true}></span></span></div>
+      </div>
+    </div>
   </div>
 {:else if face.kind === "geq"}
   <!-- Graphic EQ: landscape box, VOL fader first, a dark slot per band with a lamp in the cap, printed dB scales, badge, footswitch and name along the bottom. -->
@@ -393,6 +423,34 @@
   .american .lower { position: relative; height: 216px; margin: 0; padding: 12px 14px 14px; border-radius: 0 0 10px 10px; -webkit-mask-image: none; mask-image: none; box-shadow: 0 18px 34px rgba(0,0,0,.55); }
   .american .cloth { border: 2px solid var(--amp-tolexLo); border-radius: 2px; background: radial-gradient(circle, rgba(255,255,255,.55) 0 .8px, transparent 1.2px) 0 0/6px 6px, repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.14) 0 1px, transparent 1px 3px), linear-gradient(160deg, var(--amp-sparkle), var(--amp-sparkleLo)); box-shadow: inset 0 2px 8px rgba(0,0,0,.45); }
   .badge { position: absolute; left: 34px; bottom: 30px; padding: 3px 10px 5px; border-radius: 3px; background: var(--amp-plate); box-shadow: 0 1px 3px rgba(0,0,0,.6), inset 0 0 0 1px var(--amp-chromeLo); font: 400 17px/1 "Snell Roundhand", "Apple Chancery", "Brush Script MT", "Segoe Script", cursive; color: var(--amp-chromeHi); }
+
+  /* ---- VxAmp (tone-match head) ---- */
+  .mat { width: min(100%, 720px); --face-ink: var(--amp-cream); }
+  .mbox { position: relative; box-sizing: border-box; padding: 18px 24px 20px; border-radius: 10px; display: flex; flex-direction: column; gap: 14px;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, rgba(0,0,0,.05) 1px 3px), linear-gradient(180deg, var(--amp-chrome), var(--amp-chromeLo) 45%, var(--amp-plateHi));
+    box-shadow: 0 16px 34px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(0,0,0,.35); }
+  .mtop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+  .mvent { position: relative; flex: 1 1 260px; height: 66px; overflow: hidden; display: flex; justify-content: space-evenly; align-items: flex-end; border-radius: 6px; background: var(--amp-tolexLo); box-shadow: inset 0 3px 10px #000, 0 1px 0 rgba(255,255,255,.25); }
+  .mvent::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--amp-chromeLo) 0 4px, transparent 4px 13px); }
+  .mvent i { width: 30px; height: 56px; border-radius: 14px 14px 3px 3px; background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+  .mat.lit .mvent i { background: radial-gradient(ellipse at 50% 72%, var(--amp-goldHi), var(--cat-drive) 34%, rgba(255,102,0,.16) 74%); box-shadow: 0 0 22px 7px rgba(255,102,0,.38), inset 0 0 0 1px rgba(255,255,255,.18); }
+  .mbrand { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; color: var(--amp-ink); }
+  .mname { font: 800 italic 34px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: -.01em; }
+  .mtag { padding: 4px 7px; border-radius: 3px; background: var(--amp-tolexLo); color: var(--amp-cream); font: 700 9px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .22em; }
+  .mpanel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; padding: 14px 16px; border-radius: 6px; border-top: 3px solid var(--cat);
+    background: linear-gradient(180deg, var(--amp-plateHi), var(--amp-plate) 40%, var(--amp-tolexLo)); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 0 rgba(255,255,255,.2); }
+  .mscreen { order: 0; flex: 1 1 180px; min-width: 0; height: 84px; box-sizing: border-box; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; border-radius: 5px; background: var(--amp-tolexLo); box-shadow: inset 0 2px 8px #000, 0 0 0 1px var(--amp-chromeLo); }
+  .mscreen svg { flex: 1; min-height: 0; width: 100%; opacity: .4; }
+  .mscreen path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .mscreen .grid { stroke: rgba(255,255,255,.1); stroke-width: 1; }
+  .mscreen .ref { stroke: var(--amp-chrome); stroke-dasharray: 4 4; }
+  .mscreen .fit { stroke: var(--amp-jewelHi); }
+  /* contain: a long name must be cut on the screen, not widen the plate where it is sized by its content (Faces, Stomp) */
+  .mmodel { flex: none; contain: inline-size; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px/1.25 ui-monospace, Menlo, Consolas, monospace; color: var(--amp-jewelHi); opacity: .55; }
+  .mat.lit .mscreen svg, .mat.lit .mmodel { opacity: 1; }
+  .mpanel .lamp { order: 1; }
+  .mknobs { order: 2; flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 10px 4px; }
+  .mat :global(.legend) { font-size: 10px; letter-spacing: .08em; }
 
   /* ---- pedal ---- */
   .pedal { position: relative; width: 232px; }

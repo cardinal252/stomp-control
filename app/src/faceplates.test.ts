@@ -8,9 +8,20 @@ import { Tree } from "./lib/model";
 import { ampFamily, faceFor, facePaths } from "./lib/faceplates";
 import { loadControlStyle } from "./lib/prefs";
 import { store } from "./lib/store.svelte";
+import Faceplate from "./components/Faceplate.svelte";
 
 const A = "root\\app\\";
 const tree = () => new Tree(fx.nodes as any);
+// VxAmp came with firmware 2.5.3; the demo tree is older. Shapes from tests/fixtures/pro_253_tree.txt.
+const VX = `${A}vxamp`;
+const vxNodes = (model: string) => [
+  { path: VX, meta: { type: "item", item_type: "block", desc: "VxAmp", value: "" } },
+  { path: `${VX}\\on_off`, meta: { type: "enum", desc: "Enable", options: ["ON", "OFF"], value: "ON" } },
+  { path: `${VX}\\model`, meta: { type: "plist", desc: "Model", ref: "root\\vxamp_list", value: model } },
+  { path: `${VX}\\gain`, meta: { type: "float", desc: "Gain", min: -20, max: 20, shape: 0.5, dec: 1, unit: "dB", value: 0 } },
+  ...[["lvl", "Volume"], ["bass", "Bass"], ["mid", "Mid"], ["treble", "Treble"], ["sag", "Sag"]].map(([k, desc]) => ({ path: `${VX}\\${k}`, meta: { type: "float", desc, min: 0, max: 100, shape: 0.5, dec: 0, unit: "%", value: 50 } })),
+];
+const withVx = (model = "CR - My Match") => new Tree([...(fx.nodes as any[]), ...vxNodes(model)] as any);
 
 describe("faceFor", () => {
   it("picks an amp family from the model name; an unknown name gets the generic one, no name gets none", () => {
@@ -152,6 +163,15 @@ describe("faceFor", () => {
     expect(facePaths(f).has(`${A}pickup\\in_pick`)).toBe(true);
     expect(facePaths(f).has(`${A}pickup\\out_pick`)).toBe(false);
   });
+  it("a VxAmp is a tone-match head: its six controls and the loaded match; the match's menu stays below", () => {
+    const f = faceFor(withVx(), VX, "VxAmp")!;
+    expect(f).toMatchObject({ kind: "match", cat: "amp", tag: "TONE MATCH", model: `${VX}\\model` });
+    expect(f.knobs.map((k) => [k.legend, k.path.split("\\").pop()])).toEqual([["GAIN", "gain"], ["BASS", "bass"], ["MIDDLE", "mid"], ["TREBLE", "treble"], ["SAG", "sag"], ["VOLUME", "lvl"]]);
+    expect(f.knobs[0].marks).toEqual([{ value: 0, text: "0" }]);
+    expect(facePaths(f)).toEqual(new Set(f.knobs.map((k) => k.path)));
+    expect(faceFor(withVx(""), VX, "VxAmp")?.kind).toBe("match"); // nothing loaded: the knobs still work
+    expect(faceFor(tree(), VX, "VxAmp")).toBeNull(); // firmware without the block
+  });
   it("blocks with no drawing (cab, parametric EQ) return null; the EQ is its bands and level", () => {
     const t = tree();
     for (const k of ["ir", "parametric_eq", "crossover"]) expect(faceFor(t, `${A}${k}`, k)).toBeNull();
@@ -278,6 +298,19 @@ describe("the Faceplates control style", () => {
     await fireEvent.keyDown(faders[0], { key: "ArrowDown" });
     await fireEvent.keyDown(faders[0], { key: "Home" });
     await waitFor(() => expect(faders[0].getAttribute("aria-valuenow")).toBe("0"));
+  });
+
+  it.each([["CR - My Match", "My Match"], ["", "NO MATCH LOADED"]])("the VxAmp's screen names the loaded match (%s), and its knobs work", async (model, shown) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...fx, nodes: [...(fx.nodes as any[]), ...vxNodes(model)] }))));
+    await store.connect("sim");
+    store.editing = true;
+    render(Faceplate, { face: faceFor(store.tree!, VX, "VxAmp")!, power: VX, on: true });
+    expect(screen.getByTestId("faceplate").getAttribute("data-face")).toBe("match");
+    expect(screen.getByTestId("face-match").textContent?.trim()).toBe(shown);
+    expect(screen.getAllByTestId("face-knob")).toHaveLength(6);
+    const sag = screen.getByRole("slider", { name: "Sag" });
+    await fireEvent.keyDown(sag, { key: "End" });
+    await waitFor(() => expect(sag.getAttribute("aria-valuenow")).toBe("1"));
   });
 
   it("blocks without a drawing show the dials as usual", async () => {

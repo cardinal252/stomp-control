@@ -30,7 +30,7 @@ Adding **Volume**, **Wah**, **Virtual Capo** or **Dual Detune** places a block a
 
 **Typing a value.** Press and hold any dial, slider, fader or faceplate knob for half a second without moving, and its value opens for typing.
 
-**Faceplates** draw the amp and the effect blocks as the real thing: the Amp as a head and cab, the EQ as a graphic EQ with a slider per band, and the reverb, delay, chorus, phaser, flanger, overdrive, compressors, noise gate, wah, pitch effects and pickup simulator as pedals of their own; other effects share a plain pedal. The knobs and sliders on them are the block's real parameters. Anything a faceplate doesn't draw (capture menus and the extra parameters) stays below it as dials. Faceplates print no numbers: double-click or right-click a knob or fader (or press Enter on it) to type its value while editing is on; with editing off the value shows for a moment, and hovering shows it.
+**Faceplates** draw the amp and the effect blocks as the real thing: the Amp as a head and cab, the VxAmp (firmware 2.5.3) as a tone-match head with the loaded model's name on its screen, the EQ as a graphic EQ with a slider per band, and the reverb, delay, chorus, phaser, flanger, overdrive, compressors, noise gate, wah, pitch effects and pickup simulator as pedals of their own; other effects share a plain pedal. The knobs and sliders on them are the block's real parameters. Anything a faceplate doesn't draw (capture menus and the extra parameters) stays below it as dials. Faceplates print no numbers: double-click or right-click a knob or fader (or press Enter on it) to type its value while editing is on; with editing off the value shows for a moment, and hovering shows it.
 
 | Amp | Compressor |
 |---|---|
