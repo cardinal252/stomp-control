@@ -99,7 +99,13 @@ Recalling an effect template by MIDI while Live locks editing (`recall_live_effe
 
 For each graphic EQ in the chain it recalls a gentle boost and then a clean-up (11 values each, at most 3 dB up) with editing locked, and reads the whole pedal back after each. It fails if a value is not what the template says, if anything else under `root\app` changed, if an ordinary edit or a value outside the block gets through, or if choosing the preset again does not bring everything back. It writes nothing unless that preset is loaded, never saves, and reloads the preset at the end; it switches to another preset and back on the way. If the link drops half way, choose the preset again on the pedal.
 
-It does not cover templates that also choose a capture or an IR, the other blocks, Bluetooth and Wi-Fi, a real MIDI controller, or how a recall sounds. After a pass, open the gate in `crates/core/src/policy.rs` and `app/src/lib/policy.ts` together, and record the date here.
+**With an amp capture** (a template that also picks a capture, and the EQs on the same press): put an Amp of type NAM in the same preset as well, have at least two other captures in the pedal's amp list, and keep the volume down, since another capture can be louder. Then run
+
+`cd app/src-tauri && cargo test -- --ignored real_pedal_live_scenes --nocapture`
+
+It recalls two scenes in turn, each a capture, four amp settings and the EQ templates in the chain, and makes the same checks with every part held at once. Amp settings that a capture brings with it are printed, not failed.
+
+These tests do not cover templates that choose an IR or a drive capture, the other blocks, Bluetooth and Wi-Fi, a real MIDI controller, or how a recall sounds. After both pass, open the gate in `crates/core/src/policy.rs` and `app/src/lib/policy.ts` together, and record the date here.
 
 ## MIDI bridge (live writes from incoming CCs)
 **Status 2026-12-17:** MIDI is being tested on the real unit by the maintainer; record the results here when they are in.

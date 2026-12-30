@@ -2,11 +2,18 @@
 
 ## Unreleased
 
+### Added
+- **MIDI bridge: one press for several effect templates** ([guide](docs/guide/settings-midi.md)), with Development features on: **Add to this press** on a rule adds another for the same press, so one footswitch can change the amp and its EQs together. In Live mode, templates still work with the simulator only.
+
+### Changed
+- The MIDI bridge's list of effect templates says when a block is not in the loaded preset, for example *Graphic EQ 2 (not in this preset)*. It can still be chosen, for presets that have the block.
+
 ### Fixed
 - **Live follows the pedal.** A block switched on the pedal now shows in Live's Stomp view and chain row, and in the grid and Faces views afterwards. Before, Live re-read only its four dials, which made the pedal's other changes disappear for every view. A slow read can no longer undo a tap on a block in Live.
 
 ### Unverified
 - Following the pedal in Live has been tried in automated tests only, not on a real pedal, nor with two apps connected at once.
+- Several templates on one press have been tried in automated tests only, not with a real controller or on a pedal.
 
 ## 1.0.10 - 2026-12-30
 

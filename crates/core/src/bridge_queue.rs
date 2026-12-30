@@ -625,6 +625,31 @@ mod tests {
     }
 
     #[test]
+    fn one_press_fires_every_rule_on_it_in_the_order_of_the_rules() {
+        let effect = |id: &str, block: &str| ActionRule {
+            channel: None,
+            trigger: crate::bridge::ActionTrigger::Cc(80),
+            action: format!("effect:{id}@root\\app\\{block}"),
+        };
+        let scene = [effect("a", "amp"), effect("b", "eq2"), effect("c", "eq")];
+        let s = rules(vec![]);
+        s.set_actions(scene.to_vec());
+        s.on_event(&cc(1, 80, 127));
+        let out = flush(&s, &mut Fake::new());
+        let fired: Vec<&str> = out
+            .iter()
+            .filter_map(|o| match o {
+                BridgeOut::Actions(a) => Some(a),
+                _ => None,
+            })
+            .flatten()
+            .map(|f| f.action.as_str())
+            .collect();
+        let expected: Vec<&str> = scene.iter().map(|r| r.action.as_str()).collect();
+        assert_eq!(fired, expected);
+    }
+
+    #[test]
     fn actions_are_reported_in_order_without_collapsing_presses_and_need_no_pedal() {
         use crate::bridge::ActionTrigger;
         let s = rules(vec![BridgeRule::cc(None, 1, MIX, 0.0, 100.0)]);
