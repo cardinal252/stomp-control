@@ -447,7 +447,7 @@ fn live_block_taps_work_while_locked_but_only_on_block_switches() {
 }
 
 #[test]
-fn an_effect_is_recalled_while_locked_only_inside_its_block_and_only_in_the_simulator() {
+fn an_effect_is_recalled_while_locked_only_inside_its_block_on_every_connection() {
     let mut s = session();
     s.editing = false; // Live locks editing
     let (delay, amp) = ("root\\app\\delay", "root\\app\\amp");
@@ -486,10 +486,13 @@ fn an_effect_is_recalled_while_locked_only_inside_its_block_and_only_in_the_simu
 
     for source in ["usb", "ble", "wifi"] {
         s.source = source.into();
-        let e = recall_live_effect_in(Some(&mut s), delay, &[], &[mix(44.0)]).unwrap_err();
-        assert!(e.contains("simulator"), "{source}: {e}");
+        let r = recall_live_effect_in(Some(&mut s), delay, &[], &[mix(44.0)]).unwrap();
+        assert_eq!((r.error, &r.changes[0].value), (None, &json!(44.0)));
+        // the lock and the block's edge hold on a pedal too
+        assert!(write_in(Some(&mut s), &mix(1.0).0, &json!(1.0)).is_err());
+        let outside = ("root\\app\\output\\vol".to_string(), json!(1.0));
+        assert!(recall_live_effect_in(Some(&mut s), delay, &[], &[outside]).is_err());
     }
-    assert_eq!(s.tree.get(&mix(0.0).0).unwrap().value, json!(35.0));
     assert!(!s.editing);
     assert_eq!(
         recall_live_effect_in(None, delay, &[], &[]).unwrap_err(),

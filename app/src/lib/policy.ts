@@ -3,7 +3,7 @@
  * the authority; this copy lets the UI explain "simulator only on this connection" instead of failing.
  * Most kinds were enabled after a controlled test on a pedal, some on the project owner's decision ahead of one
  * (2026-12-28); docs/write-policy.md says which. Still refused: installing firmware, MIDI test messages, Live knob
- * assignment, effect templates in Live mode, Settings actions, and `root\sys` values other than the Wi-Fi name and password.
+ * assignment, Settings actions, and `root\sys` values other than the Wi-Fi name and password.
  */
 import { t, type MessageKey } from "./i18n.svelte";
 
@@ -43,12 +43,11 @@ const under = (path: string, base: string) => {
   return p === base || p.startsWith(`${base}\\`);
 };
 
-const WHAT: Record<Exclude<WriteKind, "value" | "presetSelect" | "chain" | "presetSave" | "presetStore" | "presetDelete" | "presetMove" | "presetStoreAt" | "presetNew" | "controllerAssign" | "model" | "modelUpload" | "modelEdit" | "unlock" | "presetRename" | "presetImport" | "levelMatch">, MessageKey> = {
+const WHAT: Record<Exclude<WriteKind, "value" | "presetSelect" | "chain" | "presetSave" | "presetStore" | "presetDelete" | "presetMove" | "presetStoreAt" | "presetNew" | "controllerAssign" | "model" | "modelUpload" | "modelEdit" | "unlock" | "presetRename" | "presetImport" | "levelMatch" | "liveEffect">, MessageKey> = {
   knobAssign: "editor.sim.knobAssign",
   midiSend: "editor.sim.midiSend",
   irUpload: "editor.sim.irUpload",
   firmwareUpdate: "editor.sim.firmwareUpdate",
-  liveEffect: "editor.sim.liveEffect", // the way past Live's editing lock is untried on a pedal
   action: "editor.sim.action",
   lockPassword: "editor.sim.lockPassword",
 };
@@ -60,6 +59,7 @@ export function hardwareBlock(source: string | null, kind: WriteKind, path = "")
   if (kind === "unlock") return null; // proving a locked pedal's password is a login, not a write (enabled 2026-12-22, pending a hardware test; see write-policy.md)
   if (kind === "lockPassword") return source === "ble" ? no(WHAT.lockPassword) : null;
   if (kind === "presetImport" || kind === "levelMatch") return null; // series of writes allowed one at a time; the runs are untried on a pedal (enabled 2026-12-28)
+  if (kind === "liveEffect") return null; // the way past Live's editing lock: confirmed over USB 2026-12-30 (EQ values, and an amp capture with its settings)
   if (kind === "presetRename") return null; // confirmed over USB 2026-12-28 on a throwaway preset
   if (kind === "presetSelect" || kind === "irUpload") return null; // IR upload confirmed over USB 2026-12-06
   if (kind === "model" || kind === "modelUpload" || kind === "modelEdit") return null; // modelEdit (rename, delete, reorder): confirmed over USB 2026-12-09 on the amp, IR and drive lists // model select and NAM upload confirmed over USB 2026-12-09

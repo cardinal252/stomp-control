@@ -52,7 +52,6 @@ Checked against the code on 2026-12-28. On a real pedal the app refuses these an
 |---|---|---|
 | Installing firmware from a file | Settings > About (needs Development features, in the demo too) | A failed install could leave a pedal unusable. Use the vendor's guide. |
 | The MIDI test message | Settings > MIDI | A pedal takes MIDI on its own input, which the app cannot reach. |
-| Recalling effect templates by MIDI in Live mode | A MIDI bridge rule (needs Development features) | It gets past the editing lock Live puts on. In the editor it is allowed, but not tried on a pedal. |
 | Assigning the Live knobs F1 to F4 | Settings > MIDI (on a real pedal, shown only with Development features) | How the pedal stores them is not known. |
 
 **Not working anywhere yet**, in the demo or on a pedal: clear chain, load default and factory reset in Settings > Chain, and changing a CC number in Settings > MIDI. The app shows the controls, but they send nothing.
@@ -81,7 +80,7 @@ From earlier versions:
 - **Undo, redo and A/B**, and recalling or placing effect templates (recalling one writes ordinary effect values, which a pedal accepts).
 - **Backups**: the whole-pedal backup (**Back up whole pedal…**), its mute (the global volume goes to minimum and back while it runs) and the whole-setup bundle.
 - **Dual Amp controls** and the Global EQ band resets.
-- **Recalling effect templates from the MIDI bridge**, one or several on a press (a development feature): automated tests only.
+- **Recalling effect templates from the MIDI bridge**, one or several on a press (a development feature): what Live mode sends was tried on a pedal over USB (2026-12-30: Graphic EQ templates, and an amp template with its capture), but not from the app, with a real controller, over Bluetooth or Wi-Fi, or by ear.
 - **The MIDI bridge's** tuner rule, setlist and screen actions, and listening to two physical controllers at once.
 - **In-app updates**: none has been seen to install end to end yet.
 - **Connection diagnostics.**

@@ -38,7 +38,7 @@ describe("knob assignment and preset store", () => {
       expect(hardwareBlock(src, "presetDelete")).toBeNull(); // delete, confirmed 2026-12-05
       expect(hardwareBlock(src, "presetNew")).toBeNull(); // a blank new preset, confirmed 2026-12-05
       expect(hardwareBlock(src, "midiSend")).toContain("simulator only");
-      expect(hardwareBlock(src, "liveEffect")).toContain("simulator only");
+      expect(hardwareBlock(src, "liveEffect")).toBeNull(); // confirmed over USB 2026-12-30
       expect(hardwareBlock(src, "firmwareUpdate")).toContain("simulator only"); // our sender is untried on a pedal (the wire format was recorded from VoidX 2026-12-08)
       expect(hardwareBlock(src, "modelUpload")).toBeNull(); // `.nam` upload confirmed over USB 2026-12-09
       expect(hardwareBlock(src, "irUpload")).toBeNull(); // confirmed over USB 2026-12-06

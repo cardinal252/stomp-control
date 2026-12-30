@@ -1,5 +1,5 @@
-//! The controlled test to pass before effect templates may be recalled in Live mode on a pedal
-//! (`WriteKind::LiveEffect`). The same check runs on the simulator with the ordinary tests, and on a real pedal over
+//! The controlled test behind recalling effect templates in Live mode on a pedal (`WriteKind::LiveEffect`): passed over
+//! USB 2026-12-30. Run it again after a change to the recall. The same check runs on the simulator with the ordinary tests, and on a real pedal over
 //! USB only when asked for by name (docs/write-policy.md, "Effect templates in Live mode").
 
 use super::*;

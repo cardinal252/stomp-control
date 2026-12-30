@@ -671,8 +671,8 @@ export class AppStore {
   }
   /**
    * Recall an effect template from a MIDI bridge rule (`effect:<id>@<block>`), live like the bridge's other changes. A
-   * development feature: with it off the rule only says so. Works in Live mode although Live locks editing (simulator
-   * only for now: "liveEffect" in policy.ts); with the padlock closed in the editor it is refused.
+   * development feature: with it off the rule only says so. Works in Live mode although Live locks editing
+   * ("liveEffect" in policy.ts); with the padlock closed in the editor it is refused.
    */
   async runEffectAction(target: string): Promise<void> {
     const a = parseEffectAction(target), tree = this.tree;

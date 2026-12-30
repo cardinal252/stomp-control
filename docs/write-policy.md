@@ -7,6 +7,8 @@ Back to [development.md](development.md). One function decides what may be sent 
 ## Models and IRs already on the pedal (rename, delete, reorder, download)
 Captured from VoidX 2026-12-09 (protocol.md). Reading a model back (`Client::download_model`, `stompctl pull-model`, the download button on the pedal list) only reads, so it is allowed on every connection. Renaming, deleting and reordering are `WriteKind::ModelEdit`: **confirmed on the pedal over USB 2026-12-09 on all three lists (amp, IR and drive)**. The IR run (two throwaway copies of a real 48 kHz IR sent with `send-ir`, then `rename-model`, a swap, a three-slot move and its reverse, and two deletes) left every other slot as it was and ended with the list as it began. Test done with two throwaway copies of one model (`stompctl send-model`, then `pull-model`, `rename-model`, `move-model`, `delete-model`): the copy read back byte-identical before and after the rename and every move, a one-slot swap and a three-slot move left every other slot as expected (the entries between closed up, as `dmove` does for presets), and the two deletes emptied exactly their slots; the list ended as it began. The drive run: two throwaway copies sent with `send-model drive`, a copy-off byte-identical before and after the rename and a swap, a move through two empty slots and back, two deletes. Unverified: copying an IR back off (never captured), the name length limit (a 15-character name was used), deleting or moving the model the active preset has selected (do not try it), Wi-Fi and Bluetooth.
 
+**Swap and moves into an empty slot (2026-12-30, USB, PRO):** the two `dmove`s behind the app's *Swap* (`lo` to `hi`, then `hi-1` to `lo`), a move over several slots and a move into an empty slot, each followed by its reverse, on the IR, amp and drive lists (`stompctl move-model`, entries the loaded preset does not use). Every list read back as expected after each step and ended as it began. The parametric and VxAmp lists were empty on that pedal, so they are still untried.
+
 ### Controlled test plan: rename, delete, reorder, download (USB; done 2026-12-09 on the amp, IR and drive lists)
 Needs the app, VoidX and the recording proxy closed (one client at a time). Uses two throwaway copies of one small `.nam`; nothing already on the pedal is touched, and neither throwaway is ever the selected model. Each step is read back with `stompctl browse`-style output printed by the command; stop at the first surprise and note the pedal's list.
 1. Put the two throwaways in with `send-model amp A.nam B.nam` (already confirmed). Note their slots, call them SA and SB (next empty slots in order).
@@ -90,8 +92,12 @@ The first attempt (2026-12-05, USB) did not work: the write was accepted but the
 
 Save as, new, reorder and delete are all enabled now (see above); each was tried over USB only. The plain Save of the current preset uses the same request. **Confirmed 2026-12-05 (USB):** `stompctl save` on a throwaway blank preset after changing amp treble to 6.0 kept the value after selecting another preset and back; the throwaway was then deleted and the list matched the earlier note. The user also reported on 2026-12-06 that Save works (no further detail recorded), and on 2026-12-17 the maintainer reported saving presets as tested on the pedal.
 
-## Effect templates in Live mode: waiting for a pedal test
-Recalling an effect template by MIDI while Live locks editing (`recall_live_effect`, `WriteKind::LiveEffect`) is refused on a pedal. The writes themselves are ordinary ones; what is untried is the way past the lock. The test is `app/src-tauri/src/live_recall_tests.rs`. It calls the same code as Live, behind the gate, so the gate stays closed until the test has passed.
+## Effect templates in Live mode
+Recalling an effect template by MIDI while Live locks editing (`recall_live_effect`, `WriteKind::LiveEffect`) is allowed on every connection since 2026-12-30. The writes themselves are ordinary ones; what needed a test was the way past the lock. The feature still needs Development features on.
+
+**Confirmed on a PRO over USB, firmware 2.5.3, 2026-12-30**, on a throwaway copy of a factory preset: both tests below passed. Two EQ templates on each of the two Graphic EQs (11 values each), then two scenes of another amp capture, four amp settings and both EQs (about 70 ms to send). Every value read back as asked, nothing else under `root\app` changed, ordinary edits stayed refused, and choosing the preset again brought everything back.
+
+The tests are in `app/src-tauri/src/live_recall_tests.rs` and call the same code as Live. To run them again:
 
 1. On the pedal, make a throwaway preset named exactly `ZZ Live test`, with a Graphic EQ in the chain (add the second one too, to test both), save it, and leave it loaded. At least one other preset must exist.
 2. Quit the app and VoidX, connect the pedal over USB, turn the volume down, and do not touch the pedal during the test (a few seconds per EQ).
@@ -105,7 +111,7 @@ For each graphic EQ in the chain it recalls a gentle boost and then a clean-up (
 
 It recalls two scenes in turn, each a capture, four amp settings and the EQ templates in the chain, and makes the same checks with every part held at once. Amp settings that a capture brings with it are printed, not failed.
 
-These tests do not cover templates that choose an IR or a drive capture, the other blocks, Bluetooth and Wi-Fi, a real MIDI controller, or how a recall sounds. After both pass, open the gate in `crates/core/src/policy.rs` and `app/src/lib/policy.ts` together, and record the date here.
+These tests do not cover templates that choose an IR or a drive capture, the other blocks, Bluetooth and Wi-Fi, a real MIDI controller, or how a recall sounds. All of those are untried on a pedal.
 
 ## MIDI bridge (live writes from incoming CCs)
 **Status 2026-12-17:** MIDI is being tested on the real unit by the maintainer; record the results here when they are in.

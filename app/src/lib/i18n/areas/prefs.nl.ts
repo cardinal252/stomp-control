@@ -229,7 +229,7 @@ export const nlPrefs: Record<keyof typeof enPrefs, string> = {
   "prefs.bridge.samePress": "Aan deze druk toevoegen",
   "prefs.bridge.samePressNote": "Eén druk kan meerdere sjablonen oproepen, bijvoorbeeld een amp en zijn EQ's: kies bij een regel “Aan deze druk toevoegen”. Ze worden na elkaar uitgevoerd, in de volgorde van de lijst.",
   "prefs.bridge.effect.missing": "Een effectsjabloon dat hier niet meer is",
-  "prefs.bridge.effectNote": "Een effectsjabloon wordt met een druk (een CC van 64 of meer, een noot of een program change) opgeroepen op het gekozen blok, dat in de keten van de preset moet staan. Bewaar eerst sjablonen via het sjablonenmenu van een blok. Het werkt live, net als een parameterregel: de preset geldt niet als bewerkt, er is geen stap om ongedaan te maken, en een preset kiezen brengt terug wat is opgeslagen. In de editor moet bewerken ontgrendeld zijn. In de Live-modus werkt het voorlopig alleen met de simulator. Ontwikkelfunctie, nog niet op een echt pedaal geprobeerd.",
+  "prefs.bridge.effectNote": "Een effectsjabloon wordt met een druk (een CC van 64 of meer, een noot of een program change) opgeroepen op het gekozen blok, dat in de keten van de preset moet staan. Bewaar eerst sjablonen via het sjablonenmenu van een blok. Het werkt live, net als een parameterregel: de preset geldt niet als bewerkt, er is geen stap om ongedaan te maken, en een preset kiezen brengt terug wat is opgeslagen. In de editor moet bewerken ontgrendeld zijn. Het werkt ook in de Live-modus. Ontwikkelfunctie, nog niet met een echte MIDI-controller geprobeerd.",
   "prefs.bridge.numberAria": "Nummer",
   "prefs.bridge.learn": "Leren",
   "prefs.bridge.listening": "Luistert…",

@@ -228,7 +228,7 @@ export const enPrefs = {
   "prefs.bridge.samePress": "Add to this press",
   "prefs.bridge.samePressNote": "One press can recall several templates, say an amp and its EQs: press “Add to this press” on a rule. They run one after another, in the order of the list.",
   "prefs.bridge.effect.missing": "An effect template that is no longer here",
-  "prefs.bridge.effectNote": "An effect template recalls on a press (a CC at 64 or more, a note, or a program change) onto the block you choose, which must be in the preset's chain. Save templates from a block's Templates menu first. It is live like a parameter rule: the preset is not marked edited, there is no undo step, and choosing a preset brings back what is stored. In the editor, editing must be unlocked. In Live mode it works with the simulator only for now. Development feature, not yet tried on a real pedal.",
+  "prefs.bridge.effectNote": "An effect template recalls on a press (a CC at 64 or more, a note, or a program change) onto the block you choose, which must be in the preset's chain. Save templates from a block's Templates menu first. It is live like a parameter rule: the preset is not marked edited, there is no undo step, and choosing a preset brings back what is stored. In the editor, editing must be unlocked. It works in Live mode too. Development feature, not yet tried with a real MIDI controller.",
   "prefs.bridge.numberAria": "Number",
   "prefs.bridge.learn": "Learn",
   "prefs.bridge.listening": "Listening…",
