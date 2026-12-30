@@ -344,6 +344,8 @@ jobs:
         working-directory: app
         run: pnpm tauri android build --apk --ci
         env:
+          # As for the iPad build: the publishable client id, under a name the Tauri CLI passes on.
+          TAURI_TONE3000_CLIENT_ID: ${{ secrets.TONE3000_CLIENT_ID }}
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
 
       - name: Sign the APK

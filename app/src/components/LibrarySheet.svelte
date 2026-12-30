@@ -65,6 +65,7 @@ import { t, tn } from "../lib/i18n.svelte";
       } catch (err) { fail(err); }
     }
     if (added) store.notice = tn("library.snapshotsAdded", added);
+    if (added > 1) sheet.guide = true;
     if (store.libraryError) sheet.error = store.libraryError;
   }
   let slFile = $state<HTMLInputElement>();
@@ -124,7 +125,28 @@ import { t, tn } from "../lib/i18n.svelte";
             <input bind:this={fileInput} type="file" accept=".json,.zip,application/json,application/zip" multiple hidden data-testid="ls-file" onchange={readFile} />
             <span class="grow"></span>
             <span class="muted small" data-testid="ls-count">{t("library.ofTotal", { n: store.library.length, total: store.libraryLimit })}</span>
+            {#if store.library.length && !sheet.confirmDeleteAll}<button type="button" class="pill-btn" data-testid="ls-delete-all" onclick={() => (sheet.confirmDeleteAll = true)}>{t("library.deleteAll")}</button>{/if}
           </div>
+          {#if store.library.length && sheet.confirmDeleteAll}
+            <div class="report" role="alert" data-testid="ls-delete-all-ask">
+              {tn("library.deleteAllAsk", store.library.length)}
+              <span class="acts">
+                <button type="button" class="pill-btn danger" data-testid="ls-delete-all-yes" onclick={() => { store.clearLibrary(); sheet.confirmDeleteAll = false; sheet.compareId = null; sheet.confirmDelete = null; }}>{t("library.delete")}</button>
+                <button type="button" class="pill-btn" data-testid="ls-delete-all-no" onclick={() => (sheet.confirmDeleteAll = false)}>{t("library.keep")}</button>
+              </span>
+            </div>
+          {/if}
+          {#if sheet.guide}
+            <div class="report" data-testid="ls-guide">
+              <b>{t("library.restore.title")}</b>
+              <ol>
+                <li>{t("library.restore.import", { import: t("library.importFile") })}</li>
+                <li>{t("library.restore.create", { create: t("library.createPreset") })}</li>
+                <li>{t("library.restore.apply", { apply: t("library.applyToPreset") })}</li>
+              </ol>
+              <button type="button" class="pill-btn" data-testid="ls-guide-close" onclick={() => (sheet.guide = false)}>{t("library.dismiss")}</button>
+            </div>
+          {/if}
           <p class="muted small">{t("library.snapshotHelp")}</p>
           {#if store.applyReport}
             {@const r = store.applyReport}
@@ -323,6 +345,7 @@ import { t, tn } from "../lib/i18n.svelte";
   .note, .snote { width: 100%; }
   .report { padding: 10px 12px; border-radius: 10px; background: var(--fill); margin: 8px 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   .report ul { margin: 4px 0 0 18px; padding: 0; font-size: 12px; }
+  .report ol { margin: 0 0 0 20px; padding: 0; display: grid; gap: 4px; }
   .diff table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
   .diff th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; }
   .diff td { padding: 4px 6px; border-top: 1px solid var(--color-separator); font-variant-numeric: tabular-nums; }

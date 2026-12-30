@@ -2,6 +2,7 @@
 import * as api from "./api";
 import { currentPreset, presetList as presetListOf } from "./model";
 import { captureSnapshot, serializeSnapshot, snapshotFileName, type Snapshot } from "./snapshot";
+import { librarySheet } from "./librarysheet.svelte";
 import { MAX_ENTRIES, addToLibrary, parseImport, loadLibrary, saveLibrary, serializeBackup, type Backup, type LibraryEntry } from "./library";
 import type { Tree } from "./model";
 import { t } from "./i18n.svelte";
@@ -81,6 +82,10 @@ export class SnapshotLibrary {
     this.entries = this.entries.filter((e) => e.id !== id);
     this.#persist();
   }
+  clear() {
+    this.entries = [];
+    this.#persist();
+  }
   setNote(id: string, note: string) {
     this.entries = this.entries.map((e) => (e.id === id ? { ...e, note: note.slice(0, 500) } : e));
     this.#persist();
@@ -124,6 +129,7 @@ export class SnapshotLibrary {
     if (!snaps.length) return problem;
     if (snaps.length === 1 && files.length === 1) { await this.#host.importAsNew(snaps[0]); return null; }
     const added = this.add(snaps);
+    if (added.length > 1) librarySheet.guide = true; // the Snapshots tab says what to do with them
     this.#host.setNotice(t("library.importedSome", { added: added.length, total: snaps.length }));
     return problem ?? (this.error || null);
   }

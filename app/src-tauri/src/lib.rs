@@ -1,6 +1,8 @@
 //! Tauri shell: owns the device session and exposes read-only commands to the UI.
 //! All protocol logic lives in `stomp-core`; this file is glue.
 
+#[cfg(target_os = "android")]
+mod android_midi;
 mod bluetooth;
 mod bluetooth_midi;
 mod bridge;
@@ -51,6 +53,10 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_dialog::init());
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(target_os = "android")]
+    let builder = builder
+        .plugin(android_midi::plugin())
+        .plugin(tone3000::android::plugin());
     builder
         .plugin(bluetooth::plugin())
         .manage(Units::default())
@@ -131,6 +137,10 @@ pub fn run() {
             bluetooth::bluetooth_prepare,
             bluetooth_midi::bluetooth_midi_kind,
             bluetooth_midi::bluetooth_midi_open,
+            bluetooth_midi::bluetooth_midi_scan,
+            bluetooth_midi::bluetooth_midi_known,
+            bluetooth_midi::bluetooth_midi_connect,
+            bluetooth_midi::bluetooth_midi_disconnect,
             bridge::bridge_ports,
             bridge::bridge_start,
             bridge::bridge_set_rules,

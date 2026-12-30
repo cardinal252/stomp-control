@@ -734,9 +734,10 @@ export const bridgeStop = () => (inTauri() ? invoke<void>("bridge_stop") : Promi
 
 /**
  * How this device connects a Bluetooth MIDI controller: `picker` is Apple's Bluetooth MIDI screen inside the app
- * (iPad, iPhone), `system` opens Audio MIDI Setup (macOS), `none` leaves it to the system's Bluetooth settings.
+ * (iPad, iPhone), `system` opens Audio MIDI Setup (macOS), `settings` opens
+ * the Bluetooth settings (Windows), `list` is the app's own list (Android), `none` leaves it to the system's Bluetooth settings.
  */
-export type BluetoothMidi = "picker" | "system" | "none";
+export type BluetoothMidi = "picker" | "system" | "settings" | "list" | "none";
 export async function bluetoothMidiKind(): Promise<BluetoothMidi> {
   return inTauri() ? invoke<BluetoothMidi>("bluetooth_midi_kind") : "none";
 }
@@ -757,6 +758,21 @@ export async function openBluetoothMidi(closed?: () => void): Promise<void> {
     throw e;
   }
 }
+
+/** A Bluetooth MIDI controller in reach or remembered (Android's list). `id` is only for connecting; a `known` one reconnects by itself. */
+export interface MidiController { id: string; name: string; connected: boolean; known: boolean }
+/** Look for controllers for a few seconds, asking for the Bluetooth permission first. */
+export async function scanBluetoothMidi(): Promise<MidiController[]> {
+  const problem = bluetoothProblem(await bluetoothPrepare());
+  if (problem) throw new Error(problem);
+  return invoke<MidiController[]>("bluetooth_midi_scan");
+}
+/** The remembered controllers, without a scan. */
+export const knownBluetoothMidi = () => invoke<MidiController[]>("bluetooth_midi_known");
+/** Connect and remember. */
+export const connectBluetoothMidi = (id: string) => invoke<void>("bluetooth_midi_connect", { id });
+/** Disconnect and forget. */
+export const disconnectBluetoothMidi = (id: string) => invoke<void>("bluetooth_midi_disconnect", { id });
 
 /** Peak levels in dB per channel (-110 is silence); `null` where the pedal reports nothing for a channel. */
 export interface Meters { inputs: (number | null)[]; outputs: (number | null)[]; /** Pedal changes found by the same read (the pedal gives each change to the first read). */ changes?: ValueChange[] }

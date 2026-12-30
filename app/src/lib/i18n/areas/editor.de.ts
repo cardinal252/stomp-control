@@ -176,6 +176,8 @@ export const deEditor: Record<keyof typeof enEditor, string> = {
   "editor.msg.busy": "Das Pedal ist beschäftigt; versuche es gleich noch einmal.",
   "editor.msg.created": "„{name}“ erstellt.",
   "editor.msg.deleted": "„{name}“ gelöscht.",
+  "editor.msg.deletedMany.one": "{count} Preset gelöscht.",
+  "editor.msg.deletedMany.other": "{count} Presets gelöscht.",
   "editor.msg.lastPreset": "Das letzte Preset kann nicht gelöscht werden.",
   "editor.msg.lostConnection": "Verbindung verloren: {why}",
   "editor.msg.nameLength": "Ein Preset-Name muss 1 bis 32 Zeichen lang sein.",

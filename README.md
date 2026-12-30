@@ -44,6 +44,15 @@ This is the browser build, which only offers the demo; the desktop apps enable U
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.10
+
+- **MIDI bridge on Android**, with USB and Bluetooth MIDI controllers; a Bluetooth one reconnects by itself while the app is open ([guide](docs/guide/settings-midi.md)). Tried on emulators only.
+- **TONE3000 sign-in on iPad, iPhone and Android** ([guide](docs/guide/models-irs.md)). Tried in simulators and emulators against a stand-in for TONE3000 only.
+- **Bluetooth MIDI controllers on Windows:** pair one in Windows' Bluetooth settings and the bridge lists it. MIDI inputs may have other names than before, so check which are ticked. Not yet tried on Windows.
+- **Library > Presets:** tick some or all presets to export or delete them together, and move a preset without dragging ([guide](docs/guide/presets-library.md)). Deleting several at once has not been tried on a real pedal.
+- **Library > Snapshots: Delete all…** empties the list, and restoring a backup says what to do next.
+- **Android asks for a faster Bluetooth connection** to the pedal. Not yet timed on a real phone.
+
 ## New in 1.0.9
 
 - **Faceplate knobs stay on the plate:** on an iPhone or in a narrow window, the Delay and Reverb show their display above the knobs instead of losing the right-hand ones off the edge, and the Rotary's knobs no longer hang over its side. Checked in iPhone and iPad simulators, not on a real one.
@@ -60,7 +69,7 @@ Building from source, running the tests and the command-line tool are covered in
 ## New in 1.0.7
 
 - **Rename presets and change their LED colour**, from the preset list or the Library ([guide](docs/guide/presets-library.md)). Tried on a real pedal over USB only.
-- **Library > Presets:** the presets stored on the pedal, to load, rename, copy or delete ([guide](docs/guide/presets-library.md)).
+- **Library > Presets:** the presets stored on the pedal, to load, rename, copy, move or delete, one or several at a time ([guide](docs/guide/presets-library.md)).
 - **Parametric amps, parametric drives and VxAmp models** are listed under Captures and IRs (firmware 2.5.3). Files cannot be sent to them yet.
 - **Bluetooth on Android** ([Android](docs/android.md)). Tried between emulators only, never on a real phone or with a real pedal.
 
@@ -167,7 +176,7 @@ First App Store release (iPhone and iPad, free).
 
 ## New in 0.9.9
 
-- **Bluetooth MIDI… in the MIDI bridge** ([guide](docs/guide/settings-midi.md)): on iPad and iPhone it opens Apple's Bluetooth MIDI screen inside the app, which is where iPadOS connects Bluetooth MIDI controllers (not Settings > Bluetooth); on a Mac it opens Audio MIDI Setup. The controller is then listed as a bridge input. Not yet tried with a real Bluetooth MIDI controller or on a real iPad.
+- **Bluetooth MIDI… in the MIDI bridge** ([guide](docs/guide/settings-midi.md)): on iPad and iPhone it opens Apple's Bluetooth MIDI screen inside the app, which is where iPadOS connects Bluetooth MIDI controllers (not Settings > Bluetooth); on a Mac it opens Audio MIDI Setup; on Android the app lists the controllers itself (tried between emulators only). The controller is then listed as a bridge input. Not yet tried with a real Bluetooth MIDI controller or on a real iPad.
 
 ## New in 0.9.8
 

@@ -10,7 +10,9 @@ use crate::client::Transport;
 use crate::diag;
 use crate::error::{Error, Result};
 use crate::frame::{encode, FrameReader};
-use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter, WriteType};
+use btleplug::api::{
+    Central, ConnectionParameterPreset, Manager as _, Peripheral as _, ScanFilter, WriteType,
+};
 use btleplug::platform::{Manager, Peripheral};
 use futures::{FutureExt, StreamExt};
 use std::sync::mpsc;
@@ -246,7 +248,9 @@ pub fn start_android(env: &mut jni::Env) -> Result<()> {
 }
 
 /// Android ignores an app's sixth scan start within 30 s without an error: the scan just hears nothing.
-const SCAN_STARTS: usize = 5;
+/// One of the five is kept free for the Android plugin, which listens for a missing MIDI controller (MidiPlugin.kt
+/// starts that at most once in the window).
+const SCAN_STARTS: usize = 4;
 const SCAN_STARTS_WINDOW: Duration = Duration::from_secs(31);
 
 /// How long to wait before starting a scan now, given the `ages` of the earlier starts, newest first.
@@ -256,8 +260,9 @@ pub fn scan_start_wait(ages: &[Duration]) -> Duration {
     })
 }
 
-/// Android only: wait until another scan start is allowed, and count it.
-async fn wait_for_scan_start() {
+/// Android only: wait until another scan start is allowed, and count it. The limit is the whole app's, so any other
+/// scan (Bluetooth MIDI) has to ask here too.
+pub async fn wait_for_scan_start() {
     static STARTS: std::sync::Mutex<Vec<std::time::Instant>> = std::sync::Mutex::new(Vec::new());
     loop {
         let wait = {
@@ -274,7 +279,7 @@ async fn wait_for_scan_start() {
         diag::log(
             "ble",
             format!(
-                "waiting {} ms: Android allows {SCAN_STARTS} scans in 30 s",
+                "waiting {} ms: Android limits scans to a few in 30 s",
                 wait.as_millis()
             ),
         );
@@ -471,6 +476,17 @@ impl Heard {
 
 async fn connect_peripheral(p: Peripheral, name: String) -> Result<(Peripheral, String)> {
     p.connect().await.map_err(ble_err)?;
+    if cfg!(target_os = "android") {
+        // Android starts a link at a relaxed pace, which makes reading the whole tree slow; ask for the quick one. It
+        // is only a request: refused, the link works as before.
+        match p
+            .request_connection_parameters(ConnectionParameterPreset::ThroughputOptimized)
+            .await
+        {
+            Ok(()) => diag::log("ble", "asked Android for a fast link"),
+            Err(e) => diag::log("ble", format!("no fast link: {e}")),
+        }
+    }
     diag::log("ble", "connected; discovering services");
     crate::progress::stage("Connected, setting up the link");
     p.discover_services().await.map_err(ble_err)?;
@@ -515,15 +531,12 @@ mod tests {
     }
 
     #[test]
-    fn a_sixth_scan_in_half_a_minute_waits_for_android() {
+    fn a_fifth_scan_in_half_a_minute_waits_for_android() {
         let s = Duration::from_secs;
         assert_eq!(scan_start_wait(&[]), Duration::ZERO);
-        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(4)]), Duration::ZERO);
-        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(4), s(10)]), s(21));
-        assert_eq!(
-            scan_start_wait(&[s(1), s(2), s(3), s(4), s(40)]),
-            Duration::ZERO
-        );
+        assert_eq!(scan_start_wait(&[s(1), s(2), s(3)]), Duration::ZERO);
+        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(10)]), s(21));
+        assert_eq!(scan_start_wait(&[s(1), s(2), s(3), s(40)]), Duration::ZERO);
     }
 
     #[test]

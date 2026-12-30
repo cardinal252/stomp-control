@@ -36,13 +36,13 @@ IRs must be 48 kHz mono; the first 2048 samples are used, as VoidX does. Capture
 
 ### TONE3000
 
-**Continue** signs you in to [TONE3000](https://www.tone3000.com): it opens tone3000.com in a window of its own (on iPad and iPhone, a sheet over the app; **Done** cancels), and the app waits for you to finish there. The tab then lists your Favorites, Created and Downloaded tones, with search, and **Browse TONE3000** opens the whole catalogue. You can choose NAM captures, IRs or both, and the NAM architecture. A tone's page shows its creator and licence, and each capture has a **Download** button that puts it in your library.
+**Continue** signs you in to [TONE3000](https://www.tone3000.com): it opens tone3000.com in a window of its own (on iPad and iPhone, a sheet over the app; **Done** cancels; on Android, a browser tab over the app, and closing it cancels), and the app waits for you to finish there. The tab then lists your Favorites, Created and Downloaded tones, with search, and **Browse TONE3000** opens the whole catalogue. You can choose NAM captures, IRs or both, and the NAM architecture. A tone's page shows its creator and licence, and each capture has a **Download** button that puts it in your library.
 
 ![Library > TONE3000, signed in](../screenshots/models-tone3000.png)
 
 ![A TONE3000 tone with its creator, licence and downloads](../screenshots/models-detail.png)
 
-A build made without a TONE3000 key cannot browse TONE3000 (the tab says so), and signing in is not built for Android; the library and sending files still work.
+A build made without a TONE3000 key cannot browse TONE3000 (the tab says so); the library and sending files still work.
 
 Captures and IRs belong to their creators, so check each licence before using one.
 
@@ -50,6 +50,6 @@ Captures and IRs belong to their creators, so check each licence before using on
 
 - **On a real pedal over USB:** sending IRs (2026-12-06), sending and choosing captures (2026-12-09), and renaming, deleting, reordering and copying on the amp, drive and IR lists (2026-12-09; IRs cannot be copied off). The maintainer confirmed sending captures and IRs again on 2026-12-17.
 - **Not recorded over Wi-Fi or Bluetooth.** See [Known limits](limits.md).
-- **TONE3000:** signing in works on a Mac; it has not been tried on Windows, Linux or a real iPad, and downloads have not been confirmed. These screenshots are from the demo, which uses a stand-in for tone3000.com.
+- **TONE3000:** signing in works on a Mac; it has not been tried on Windows, Linux, a real iPad or Android, and downloads have not been confirmed. These screenshots are from the demo, which uses a stand-in for tone3000.com.
 
 For developers: [docs/tone3000.md](../tone3000.md).

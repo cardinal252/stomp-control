@@ -176,6 +176,8 @@ export const csEditor: Record<keyof typeof enEditor, string> = {
   "editor.msg.busy": "Pedál je zaneprázdněn; zkuste to za chvíli.",
   "editor.msg.created": "Vytvořeno “{name}”.",
   "editor.msg.deleted": "Smazáno “{name}”.",
+  "editor.msg.deletedMany.one": "Smazán {count} preset.",
+  "editor.msg.deletedMany.other": "Smazáno {count} presetů.",
   "editor.msg.lastPreset": "Poslední preset nelze smazat.",
   "editor.msg.lostConnection": "Spojení ztraceno: {why}",
   "editor.msg.nameLength": "Název presetu musí mít 1 až 32 znaků.",
@@ -299,6 +301,7 @@ export const csEditor: Record<keyof typeof enEditor, string> = {
 
 // Czech 2-4 form (CLDR "few") for each counted key above.
 export const csEditorFew: Record<string, string> = {
+  "editor.msg.deletedMany.few": "Smazány {count} presety.",
   "editor.block.bands.few": "{count} pásma",
   "editor.live.songs.few": "{count} skladby",
   "editor.undo.recalled.few": "Vyvoláno “{name}”: {count} hodnoty. Uložením je zachováte.",

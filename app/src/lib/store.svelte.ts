@@ -10,7 +10,7 @@ import { displayChain, lockedNotice, inParallel, leftParallel, parallelLane, ROU
 import { availability, effectiveBlock, freeInstance, type PickerEntry } from "./blocks";
 import { applyAppearance, checkedAccent, loadAccent, loadControlStyle, loadDevMode, saveDevMode, loadChainView, saveChainView, type ChainView, FACES_ZOOM, FACES_ZOOM_START, type BridgeRule, loadSidebar, loadLiveStomp, loadStompHidden, saveLiveStomp, saveStompHidden, type StompHidden, loadTheme, saveAccent, saveLastUnitHasWifi, saveControlStyle, saveSidebar, saveTheme, type ControlStyle, type Theme, type TunerStyle, nicknameFor, saveNickname, DEFAULT_UNIT } from "./prefs";
 import { PRESET_COLOR, hardwareBlock, WIFI_SETTINGS } from "./policy";
-import { t, type MessageKey } from "./i18n.svelte";
+import { t, tn, type MessageKey } from "./i18n.svelte";
 import { bandResetChanges, type BandReset } from "./eqBand";
 import { UndoCompare } from "./undo.svelte";
 import { pathLabel, type Snapshot } from "./snapshot";
@@ -255,7 +255,8 @@ export class AppStore {
   /** `copyOf` set: Save as (a copy of that preset, with any unsaved edits if it is the active one); otherwise a blank new preset. */
   nameDialog = $state<{ slot: number; value: string; copyOf?: string; renameOf?: string } | null>(null);
   /** The "Delete this preset?" question while one is open. */
-  deleteDialog = $state<{ slot: number; name: string } | null>(null);
+  /** `many`: several presets, ticked in the Library (`slot` and `name` are the first of them); `kept` is one that stays because a pedal needs a preset. */
+  deleteDialog = $state<{ slot: number; name: string; many?: { slot: number; name: string }[]; kept?: string } | null>(null);
   /** Main view or the full-screen Settings sheet, and which of its sections is open. */
   view = $state<View>("main");
   settingsSection = $state(0);
@@ -1212,9 +1213,25 @@ export class AppStore {
     if (names.filter(Boolean).length < 2) { this.notice = t("editor.msg.lastPreset"); return; }
     this.deleteDialog = { slot, name: names[slot] };
   }
+  /** Ask before deleting several presets. When that would be all of them, the active one stays. */
+  beginDeleteMany(slots: number[]) {
+    if (!this.tree || !this.requireEditing("delete presets")) return;
+    const blocked = hardwareBlock(this.source, "presetDelete");
+    if (blocked) { this.notice = blocked; return; }
+    const stored = presetSlots(this.tree).filter((p) => p.name).map((p) => ({ slot: p.index, name: p.name }));
+    let many = stored.filter((p) => slots.includes(p.slot));
+    let kept: string | undefined;
+    if (many.length === stored.length) {
+      const stays = many.find((p) => p.name === currentPreset(this.tree!)) ?? many[0];
+      if (!stays) return;
+      kept = stays.name;
+      many = many.filter((p) => p !== stays);
+      if (!many.length) { this.notice = t("editor.msg.lastPreset"); return; }
+    }
+    if (many.length) this.deleteDialog = { ...many[0], many, kept };
+  }
   cancelDelete() { this.deleteDialog = null; }
 
-  /** Delete it. If it was the active preset, the next one (else the previous one) is selected instead. */
   /** Send a library IR to an empty IR slot (confirmed on a pedal over USB 2026-12-06; see docs/tone3000.md). Resolves to an error message, or null when it worked. */
   async uploadIr(slot: number, name: string, id: string, onProgress?: (done: number, total: number) => void): Promise<string | null> {
     if (!this.tree) return t("editor.msg.notConnected");
@@ -1279,33 +1296,44 @@ export class AppStore {
     return ran ? out : { error: t("editor.msg.busy") };
   }
 
+  /**
+   * Delete what the dialog names, one at a time, stopping at the first failure. If the active preset is among them it goes
+   * last, and the next preset (else the previous one) is selected instead.
+   */
   async confirmDelete(): Promise<boolean> {
     const d = this.deleteDialog;
     const tree = this.tree;
     this.deleteDialog = null;
     if (!d || !tree) return false;
-    const wasActive = currentPreset(tree) === d.name;
+    const active = currentPreset(tree);
     const names = presetSlots(tree).map((p) => p.name);
-    const neighbour = wasActive
-      ? (names.slice(d.slot + 1).find(Boolean) ?? [...names.slice(0, d.slot)].reverse().find(Boolean))
-      : undefined;
-    let ok = false;
+    const doomed = (d.many ?? [{ slot: d.slot, name: d.name }])
+      .filter((p) => names[p.slot] === p.name) // still where it was when asked
+      .sort((a, b) => Number(a.name === active) - Number(b.name === active));
+    const stays = (n: string) => !!n && !doomed.some((p) => p.name === n);
+    const at = names.indexOf(active);
+    let done = 0;
+    let activeGone = false;
     await this.#exclusive(async () => {
       try {
-        this.#applyChanges(await this.#api.deletePreset(d.slot));
-        this.#setStompHidden(d.name, []);
-        ok = true;
-        this.notice = t("editor.msg.deleted", { name: d.name });
+        for (const p of doomed) {
+          this.#applyChanges(await this.#api.deletePreset(p.slot));
+          this.#setStompHidden(p.name, []);
+          done++;
+          activeGone ||= p.name === active;
+        }
       } catch (e) {
         this.writeError = e instanceof Error ? e.message : String(e);
       }
     });
-    if (ok && neighbour) {
+    if (done) this.notice = d.many ? tn("editor.msg.deletedMany", done) : t("editor.msg.deleted", { name: d.name });
+    const neighbour = activeGone ? (names.slice(at + 1).find(stays) ?? names.slice(0, at).reverse().find(stays)) : undefined;
+    if (neighbour) {
       this.dirty = false; // the edits belonged to the preset that was just deleted
       this.#resetHistory();
       await this.selectPreset(neighbour);
     }
-    return ok;
+    return done > 0 && done === doomed.length;
   }
 
   /** Point Live knob `n` (1-4) at a parameter ("" resets it to the default mapping). Simulator only: the storage is a guess. */
@@ -1437,6 +1465,7 @@ export class AppStore {
   saveToLibrary(name?: string) { return this.#library.saveCurrent(name); }
   addToLibrary(snaps: Snapshot[]) { return this.#library.add(snaps); }
   removeFromLibrary(id: string) { this.#library.remove(id); }
+  clearLibrary() { this.#library.clear(); }
   setLibraryNote(id: string, note: string) { this.#library.setNote(id, note); }
   exportSnapshot(snap: Snapshot) { return this.#library.exportSnapshot(snap); }
   exportPreset(name: string) { return this.#library.exportPreset(name); }
