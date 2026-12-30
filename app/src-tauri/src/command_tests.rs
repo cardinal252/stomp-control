@@ -51,7 +51,7 @@ fn commands_report_not_connected_before_a_session_exists() {
     let e = run(connect("nope".into(), None, None, h())).err().unwrap();
     assert!(e.contains("unknown source"));
     // setting the lock and disconnecting with no session are harmless
-    run(set_editing(false, None, h())).unwrap();
+    run(set_editing(false, None, None, h())).unwrap();
     run(disconnect(None, h())).unwrap();
 }
 
@@ -157,7 +157,7 @@ fn the_device_commands_reach_the_session() {
     assert_eq!(run(pedal_lock_state(None, h())).unwrap(), "unknown");
 
     // the lock turns every editing command off, and disconnecting drops the session
-    run(set_editing(false, None, h())).unwrap();
+    run(set_editing(false, None, None, h())).unwrap();
     assert_eq!(
         run(save_preset(None, h())).unwrap_err(),
         "editing is not enabled"
@@ -352,8 +352,8 @@ fn two_units_are_separate_pedals() {
     let b = || Some("b".to_string());
     run(connect("sim".into(), None, None, h())).unwrap();
     run(connect("sim".into(), None, b(), h())).unwrap();
-    run(set_editing(false, None, h())).unwrap();
-    run(set_editing(true, b(), h())).unwrap();
+    run(set_editing(false, None, None, h())).unwrap();
+    run(set_editing(true, None, b(), h())).unwrap();
     let path = "root\\app\\delay\\fdbk";
     let read = |unit: Option<String>| {
         let st = app.state::<Units>().slot(unit.as_deref()).unwrap();

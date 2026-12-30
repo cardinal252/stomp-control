@@ -37,6 +37,7 @@ fn session_on(transport: Boxed) -> Session {
         tree: sim.tree,
         source: "sim".into(),
         editing: true,
+        live: false,
         broken: true, // keeps close_session from writing a tuner-off to the fake
     }
 }

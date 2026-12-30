@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **The MIDI bridge keeps working in Live mode**, in the Controls, Stomp and Notes views. Opening Live locks editing, and that lock also stopped bridge rules that move a parameter or switch a block, so a footswitch or expression pedal did nothing until you left Live. The lock is now for the screen only; the padlock closed in the editor still stops the bridge.
+- A block switched on the pedal at the moment the MIDI bridge writes is no longer missed on screen.
+
+### Unverified
+- The bridge in Live was tested with the simulator only, not yet with a real controller and a pedal.
+
 ## 1.0.11 - 2026-12-30
 
 ### Added

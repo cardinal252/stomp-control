@@ -178,6 +178,7 @@
             tree,
             source: "usb".into(),
             editing: true,
+            live: false,
             broken: false,
         })));
         let restore = |st: &AppState| {
@@ -259,6 +260,7 @@
             tree,
             source: "usb".into(),
             editing: true,
+            live: false,
             broken: false,
         })));
         let shared = Shared::default();
@@ -342,6 +344,7 @@
             tree,
             source: "usb".into(),
             editing: true,
+            live: false,
             broken: false,
         };
         // A: each value moved 0.01 into its range (away from whichever limit it sits at); the "one by one" rounds

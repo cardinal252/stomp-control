@@ -14,6 +14,9 @@ pub(crate) struct Session {
     pub(crate) source: String,
     /// Mirrors the UI's "Enable editing" lock; every write command refuses while it is off.
     pub(crate) editing: bool,
+    /// The lock is on because Live mode is open, not because the user closed the padlock: the MIDI bridge still writes
+    /// (`write_bridge_in`), and nothing else does.
+    pub(crate) live: bool,
     /// Set when a request timed out or hit an I/O error ([`note_link`]): the link is probably dead, so cleanup and
     /// the MIDI bridge must not try to write to it (that would block until the transport times out). A reply the
     /// pedal refused leaves it unset.
@@ -508,6 +511,7 @@ pub(crate) fn open_session(
             tree,
             source: source.to_string(),
             editing: true,
+            live: false,
             broken: false,
         },
         Snapshot {
@@ -653,6 +657,16 @@ pub(crate) fn require_editing(s: &Session) -> Result<(), String> {
     }
 }
 
+/// The lock as the MIDI bridge sees it: Live mode does not stop it (a footswitch is what Live is for), a padlock the
+/// user closed in the editor does.
+pub(crate) fn require_editing_or_live(s: &Session) -> Result<(), String> {
+    if s.live {
+        Ok(())
+    } else {
+        require_editing(s)
+    }
+}
+
 pub(crate) fn changes(list: Vec<(String, Value)>) -> Vec<ValueChange> {
     list.into_iter()
         .map(|(path, value)| ValueChange { path, value })
@@ -668,15 +682,23 @@ pub(crate) fn editable(session: Option<&mut Session>) -> Result<&mut Session, St
 #[tauri::command]
 pub async fn set_editing<R: Runtime>(
     on: bool,
+    live: Option<bool>,
     unit: Option<String>,
     app: AppHandle<R>,
 ) -> Result<(), String> {
-    with_session(app, unit, move |s| set_editing_in(s, on)).await
+    let live = live.unwrap_or(false);
+    with_session(app, unit, move |s| set_editing_in(s, on, live)).await
 }
 
-pub(crate) fn set_editing_in(session: Option<&mut Session>, on: bool) -> Result<(), String> {
+/// `live`: the lock goes on for Live mode. Every other change of the lock clears it.
+pub(crate) fn set_editing_in(
+    session: Option<&mut Session>,
+    on: bool,
+    live: bool,
+) -> Result<(), String> {
     if let Some(s) = session {
         s.editing = on;
+        s.live = live && !on;
     }
     Ok(())
 }

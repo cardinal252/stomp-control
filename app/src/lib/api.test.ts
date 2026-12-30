@@ -155,7 +155,9 @@ describe("desktop app (Tauri)", () => {
     await api.pedalLockState();
     expect(invoke).toHaveBeenLastCalledWith("pedal_lock_state", undefined);
     await api.setEditing(true);
-    expect(invoke).toHaveBeenLastCalledWith("set_editing", { on: true });
+    expect(invoke).toHaveBeenLastCalledWith("set_editing", { on: true, live: false });
+    await api.setEditing(false, true);
+    expect(invoke).toHaveBeenLastCalledWith("set_editing", { on: false, live: true });
     await api.selectPreset("A");
     expect(invoke).toHaveBeenLastCalledWith("select_preset", { name: "A" });
     await api.selectModel("p", "m");

@@ -47,6 +47,7 @@ fn session() -> Session {
         tree,
         source: "sim".into(),
         editing: true,
+        live: false,
         broken: false,
     }
 }
@@ -970,7 +971,7 @@ fn connect_disconnect_and_editing_work_on_the_shared_state() {
     // connecting again replaces the session
     connect_in(&state, &poll, "sim", None).unwrap();
     assert_eq!(poll.0.load(Ordering::SeqCst), 2);
-    with_state(&state, |s| set_editing_in(s, false)).unwrap();
+    with_state(&state, |s| set_editing_in(s, false, false)).unwrap();
     assert!(!state.0.lock().unwrap().as_ref().unwrap().editing);
     assert!(with_state(&state, wifi_state_in).is_ok());
     assert!(with_state(&state, wifi_network_in).is_ok());
@@ -980,7 +981,7 @@ fn connect_disconnect_and_editing_work_on_the_shared_state() {
         with_state(&state, wifi_state_in).unwrap_err(),
         "not connected"
     );
-    assert!(with_state(&state, |s| set_editing_in(s, true)).is_ok());
+    assert!(with_state(&state, |s| set_editing_in(s, true, false)).is_ok());
     assert!(connect_in(&state, &poll, "nonsense", None).is_err());
 }
 
@@ -1161,6 +1162,7 @@ fn a_meter_read_hands_the_app_the_changes_it_found_and_does_not_swallow_them() {
         tree,
         source: "usb".into(),
         editing: true,
+        live: false,
         broken: false,
     };
     let vol = "root\\app\\output\\vol";

@@ -196,9 +196,10 @@ export async function writeLiveBlock(path: string, value: unknown): Promise<Valu
 const need = () => demo ?? (() => { throw new Error("not connected"); })();
 const PRESET = "root\\app\\preset";
 
-/** Tell the backend whether editing is unlocked; it refuses every write while locked. */
-export async function setEditing(on: boolean): Promise<void> {
-  if (inTauri()) await invoke("set_editing", { on });
+/** Tell the backend whether editing is unlocked; it refuses every write while locked. `live`: locked for Live mode, where the
+ *  MIDI bridge still writes. */
+export async function setEditing(on: boolean, live = false): Promise<void> {
+  if (inTauri()) await invoke("set_editing", { on, live });
 }
 
 /** Switch preset by name; resolves to every value that changed under root\app. */
