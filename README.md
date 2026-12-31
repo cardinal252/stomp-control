@@ -44,6 +44,11 @@ This is the browser build, which only offers the demo; the desktop apps enable U
 
 Building from source, running the tests and the command-line tool are covered in [docs/development.md](docs/development.md).
 
+## New in 1.0.12
+
+- **The MIDI bridge keeps working in Live mode:** a footswitch still switches its block and an expression pedal still moves its parameter while Live locks the screen ([guide](docs/guide/live-and-tuner.md)). Tested with the simulator only, not yet with a real controller and a pedal.
+- **VxAmp has its own faceplate** (firmware 2.5.3): a tone-match head with the loaded match's name on its screen ([guide](docs/guide/editing.md)). Tried in a desktop browser only, not on a pedal or with a real tone match loaded.
+
 ## New in 1.0.11
 
 - **Live follows the pedal:** a block switched on the pedal now shows in Live's Stomp view, and in the grid and Faces views afterwards ([guide](docs/guide/live-and-tuner.md)). Tried on a real pedal over USB only.
