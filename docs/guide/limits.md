@@ -80,6 +80,7 @@ From earlier versions:
 - **Undo, redo and A/B**, and recalling or placing effect templates (recalling one writes ordinary effect values, which a pedal accepts).
 - **Backups**: the whole-pedal backup (**Back up whole pedal…**), its mute (the global volume goes to minimum and back while it runs) and the whole-setup bundle.
 - **Dual Amp controls** and the Global EQ band resets.
+- **New in 1.0.12:** MIDI bridge rules that move a parameter or switch a block in Live mode were tested with the simulator only, not with a real controller and a pedal. The VxAmp faceplate was tried in a desktop browser with a VxAmp added to the demo data, not on a pedal or with a real tone match loaded.
 - **New in 1.0.11:** Live following blocks switched on the pedal was tried over USB only. Adding a VxAmp, and the moves behind *Move here* and *Swap* in Captures and IRs (amp, drive and IR lists), were tried on a pedal over USB by test programs, not from the app; no VxAmp model was loaded. The Faces panel following the strip was tried in an iPad simulator only.
 - **Recalling effect templates from the MIDI bridge**, one or several on a press (a development feature): what Live mode sends was tried on a pedal over USB (2026-12-30: Graphic EQ templates, and an amp template with its capture), but not from the app, with a real controller, over Bluetooth or Wi-Fi, or by ear.
 - **The MIDI bridge's** tuner rule, setlist and screen actions, and listening to two physical controllers at once.

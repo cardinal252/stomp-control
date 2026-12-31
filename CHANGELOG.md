@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.0.12 - 2026-12-31
 
 ### Added
 - **VxAmp has its own faceplate** (firmware 2.5.3), in the editor, the Faces view and Live's Stomp view: a tone-match head with the loaded match's name on its screen and knobs for Gain, Bass, Mid, Treble, Sag and Volume. The match is still chosen from the menu below it.
 
 ### Fixed
-- **The MIDI bridge keeps working in Live mode**, in the Controls, Stomp and Notes views. Opening Live locks editing, and that lock also stopped bridge rules that move a parameter or switch a block, so a footswitch or expression pedal did nothing until you left Live. The lock is now for the screen only; the padlock closed in the editor still stops the bridge.
+- **The MIDI bridge keeps working in Live mode**, in the Controls, Stomp and Notes views. Opening Live locks editing, and that lock also stopped bridge rules that move a parameter or switch a block, so a footswitch or expression pedal did nothing until you left Live. In Live the lock is now for the screen only, also when you had closed the padlock before opening Live. In the editor, a closed padlock still stops the bridge.
 - A block switched on the pedal at the moment the MIDI bridge writes is no longer missed on screen.
 
 ### Unverified
